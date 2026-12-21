@@ -28,7 +28,7 @@ struct ChecklistView: View {
                                 NavigationLink {
                                     CategoryDetailView(data: data, category: cat)
                                 } label: {
-                                    CategoryRow(category: cat)
+                                    CategoryRow(category: cat, icon: data.iconURL(for: cat))
                                 }
                             }
                         }
@@ -60,11 +60,13 @@ func formatCount(_ value: Int, _ category: ChecklistCategory) -> String {
 
 struct CategoryRow: View {
     let category: ChecklistCategory
+    var icon: URL? = nil
     @EnvironmentObject var progress: ProgressStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
+                if icon != nil { LayerIcon(url: icon, color: .clear) }
                 Text(category.name).font(.subheadline.weight(.semibold))
                 if category.mandatory { MandatoryBadge() }
                 Spacer()

@@ -246,8 +246,15 @@ struct MapIndex: Decodable {
     let source: String
     let sourceUrl: String
     let license: String
+    let iconBase: String?
     let tiles: MapTiles
     let layers: [MapLayerInfo]
+
+    /// The source map's own marker symbol for a layer (loaded from GTAVIMap like the screenshots).
+    func iconURL(_ layer: MapLayerInfo) -> URL? {
+        guard let base = iconBase, let icon = layer.icon else { return nil }
+        return URL(string: base + icon + ".png")
+    }
 }
 
 struct MapTiles: Decodable {
@@ -260,6 +267,7 @@ struct MapLayerInfo: Decodable, Identifiable {
     let name: String
     let group: String
     let groupName: String
+    let icon: String?
     let category: String?
     let collectible: Bool
     let file: String
@@ -302,6 +310,12 @@ struct GameData {
     let mapPoints: [String: [MapPoint]]
 
     func category(_ id: String) -> ChecklistCategory? { checklist.categories.first { $0.id == id } }
+
+    /// Map symbol of the first map layer that belongs to a checklist category.
+    func iconURL(for category: ChecklistCategory) -> URL? {
+        guard let map, let layer = map.layers.first(where: { $0.category == category.id && $0.icon != nil }) else { return nil }
+        return map.iconURL(layer)
+    }
 
     func chapterName(_ n: Int?) -> String {
         guard let n else { return "Unknown" }

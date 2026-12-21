@@ -72,7 +72,7 @@ struct NowView: View {
                         CategoryDetailView(data: data, category: cat)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            CategoryRow(category: cat)
+                            CategoryRow(category: cat, icon: data.iconURL(for: cat))
                             if let n = availableOpenItems(cat), n > 0 {
                                 Text("\(n) listed entries available now")
                                     .font(.caption).foregroundStyle(Theme.cyan)

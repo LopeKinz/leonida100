@@ -196,3 +196,26 @@ final class TileLoader: ObservableObject {
         }
     }
 }
+
+/// Marker symbols, fetched once per launch (URLCache keeps them on disk between launches).
+@MainActor
+final class IconLoader: ObservableObject {
+    @Published private(set) var revision = 0
+    private var images: [URL: UIImage] = [:]
+    private var requested = Set<URL>()
+
+    func image(_ url: URL?) -> UIImage? { url.flatMap { images[$0] } }
+
+    func request(_ url: URL?) {
+        guard let url, !requested.contains(url) else { return }
+        requested.insert(url)
+        Task {
+            guard let result = try? await URLSession.shared.data(from: url), let image = UIImage(data: result.0) else {
+                requested.remove(url)  // retry on next request
+                return
+            }
+            images[url] = image
+            revision += 1
+        }
+    }
+}

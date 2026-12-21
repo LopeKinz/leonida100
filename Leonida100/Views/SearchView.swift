@@ -37,7 +37,7 @@ struct SearchView: View {
         if !hits.isEmpty {
             Section("Checklist categories") {
                 ForEach(hits) { cat in
-                    NavigationLink { CategoryDetailView(data: data, category: cat) } label: { CategoryRow(category: cat) }
+                    NavigationLink { CategoryDetailView(data: data, category: cat) } label: { CategoryRow(category: cat, icon: data.iconURL(for: cat)) }
                 }
             }
         }

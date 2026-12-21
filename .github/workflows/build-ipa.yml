@@ -88,6 +88,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # An older build that finishes late must not replace a newer one.
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "Commit $GITHUB_SHA is no longer the tip of main; not publishing."
+            exit 0
+          fi
           PREV=$(gh release view latest --json body --jq .body 2>/dev/null | sed -n 's/^Commit: \([0-9a-f]\{40\}\).*/\1/p' | head -1)
           if [ "$PREV" = "$GITHUB_SHA" ]; then
             echo "Commit $GITHUB_SHA is already published by another runner; not overwriting."
@@ -106,7 +111,7 @@ jobs:
             echo "${CHANGES:-- No code changes (rebuild)}"
             echo
             echo "Commit: $GITHUB_SHA"
-            echo "Built on: ${{ matrix.runner }}, $(xcodebuild -version | head -1)"
+            echo "Built on: ${{ matrix.runner }}, $(xcodebuild -version | sed -n 1p)"
           } > notes.md
           # Recreate instead of replacing the asset: GitHub shows a release's creation date,
           # so a re-used release looks stale. The tag moves to the built commit; the

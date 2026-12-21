@@ -52,6 +52,7 @@ struct MapScreen: View {
     let data: GameData
     @EnvironmentObject var progress: ProgressStore
     @StateObject private var tiles = TileLoader()
+    @StateObject private var icons = IconLoader()
 
     @State private var selectedLayers: Set<String>
     @State private var zoom: Double
@@ -80,7 +81,7 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let revision = tiles.revision
+            let revision = tiles.revision + icons.revision
             Canvas { context, size in
                 _ = revision
                 drawTiles(context, size)
@@ -89,7 +90,11 @@ struct MapScreen: View {
             .background(Color(red: 0.10, green: 0.16, blue: 0.22))
             .gesture(panGesture.simultaneously(with: zoomGesture))
             .simultaneousGesture(SpatialTapGesture().onEnded { tap(at: $0.location, size: geo.size) })
-            .onAppear { requestTiles(geo.size) }
+            .onAppear {
+                requestTiles(geo.size)
+                requestIcons()
+            }
+            .onChange(of: selectedLayers) { requestIcons() }
             .onChange(of: zoom) { requestTiles(geo.size) }
             .onChange(of: center) { requestTiles(geo.size) }
             .onChange(of: geo.size) { requestTiles(geo.size) }
@@ -222,10 +227,16 @@ struct MapScreen: View {
         }
     }
 
+    private func requestIcons() {
+        for layer in layers { icons.request(data.map?.iconURL(layer)) }
+    }
+
     private func drawMarkers(_ context: GraphicsContext, _ markers: [Marker]) {
         for m in markers {
             let color: Color = m.found ? .gray : (m.mixed ? .white : layerColor(m.layer.key))
-            if m.count > 1 {
+            if !m.mixed, let icon = icons.image(data.map?.iconURL(m.layer)) {
+                drawIcon(context, icon, m)
+            } else if m.count > 1 {
                 let r: CGFloat = min(22, 11 + CGFloat(m.count).squareRoot() * 1.5)
                 let circle = Path(ellipseIn: CGRect(x: m.position.x - r, y: m.position.y - r, width: r * 2, height: r * 2))
                 context.fill(circle, with: .color(color.opacity(0.9)))
@@ -242,6 +253,22 @@ struct MapScreen: View {
                 context.stroke(dot, with: .color(.black.opacity(0.7)), lineWidth: 1.5)
             }
         }
+    }
+
+    /// The game's own symbol; clusters keep it and get a count badge, found markers fade.
+    private func drawIcon(_ context: GraphicsContext, _ icon: UIImage, _ m: Marker) {
+        var ctx = context
+        if m.found { ctx.opacity = 0.35 }
+        let side: CGFloat = m.count > 1 ? 30 : (zoom < 11 ? 18 : (zoom < 13 ? 24 : 30))
+        ctx.draw(Image(uiImage: icon),
+                 in: CGRect(x: m.position.x - side / 2, y: m.position.y - side / 2, width: side, height: side))
+        guard m.count > 1 else { return }
+        let badge = CGPoint(x: m.position.x + side / 2 - 2, y: m.position.y - side / 2 + 2)
+        let label = context.resolve(Text("\(m.count)").font(.caption2.bold()).foregroundColor(.black))
+        let w = max(16, label.measure(in: CGSize(width: 100, height: 20)).width + 8)
+        let pill = Path(roundedRect: CGRect(x: badge.x - w / 2, y: badge.y - 8, width: w, height: 16), cornerRadius: 8)
+        ctx.fill(pill, with: .color(.white))
+        ctx.draw(label, at: badge)
     }
 
     // MARK: - Interaction
@@ -392,7 +419,7 @@ private struct LayerPicker: View {
                                 set: { on in if on { selected.insert(layer.key) } else { selected.remove(layer.key) } }
                             )) {
                                 HStack {
-                                    Circle().fill(layerColor(layer.key)).frame(width: 10, height: 10)
+                                    LayerIcon(url: data.map?.iconURL(layer), color: layerColor(layer.key))
                                     Text(layer.name)
                                     Spacer()
                                     Text(countLabel(layer)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -423,5 +450,20 @@ private struct LayerPicker: View {
                 }
             }
         }
+    }
+}
+
+/// The layer's map symbol in lists, or its color dot when the layer has none.
+struct LayerIcon: View {
+    let url: URL?
+    let color: Color
+
+    var body: some View {
+        AsyncImage(url: url) { image in
+            image.resizable().scaledToFit()
+        } placeholder: {
+            Circle().fill(color).frame(width: 10, height: 10)
+        }
+        .frame(width: 22, height: 22)
     }
 }
