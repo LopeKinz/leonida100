@@ -24,6 +24,8 @@ struct Leonida100App: App {
 
 struct RootView: View {
     @EnvironmentObject var dataStore: DataStore
+    @EnvironmentObject var progress: ProgressStore
+    @State private var recap: ChapterRecap?
 
     var body: some View {
         if let data = dataStore.data {
@@ -40,6 +42,9 @@ struct RootView: View {
                     .tabItem { Label("Story", systemImage: "book.fill") }
             }
             .minimizingTabBar()
+            .onChange(of: progress.checked) { old, new in advanceIfChapterDone(data, old, new) }
+            .sheet(item: $recap) { r in ChapterRecapView(data: data, recap: r) }
+            .sensoryFeedback(.success, trigger: recap?.chapter)
         } else {
             VStack(spacing: 12) {
                 ProgressView()
@@ -52,5 +57,22 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.bg.ignoresSafeArea())
         }
+    }
+
+    /// Ticking the last open mission of a chapter moves "Now" on to the next chapter and
+    /// shows a recap of what that chapter still had to offer.
+    private func advanceIfChapterDone(_ data: GameData, _ old: Set<String>, _ new: Set<String>) {
+        func done(_ chapter: Int, _ ticks: Set<String>) -> Bool {
+            let ids = data.missions.missions.filter { $0.chapter == chapter }.map(\.id)
+            return !ids.isEmpty && ids.allSatisfy { ticks.contains($0) }
+        }
+        // Only a single new tick counts; switching or importing profiles changes many at once.
+        guard new.subtracting(old).count == 1, new.count == old.count + 1 else { return }
+        let chapters = data.chapters.chapters.map(\.number)
+        guard let finished = chapters.filter({ done($0, new) && !done($0, old) }).max(),
+              finished >= progress.currentChapter else { return }
+        let next = chapters.filter { $0 > finished }.min()
+        if let next { progress.currentChapter = next }
+        recap = ChapterRecap(chapter: finished, next: next)
     }
 }

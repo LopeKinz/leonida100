@@ -201,3 +201,107 @@ struct MissableDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+struct ChapterRecap: Identifiable {
+    let chapter: Int
+    let next: Int?
+    var id: Int { chapter }
+}
+
+/// Shown when a chapter's last mission is ticked: what was done, and what is easy to forget.
+struct ChapterRecapView: View {
+    let data: GameData
+    let recap: ChapterRecap
+    @EnvironmentObject var progress: ProgressStore
+    @Environment(\.dismiss) private var dismiss
+
+    private var missions: [Mission] { data.missions.missions.filter { $0.chapter == recap.chapter } }
+    private var trophies: [Trophy] { data.trophies.trophies.filter { $0.chapter == recap.chapter } }
+    private var missables: [Missable] { data.missables.missables.filter { $0.chapter == recap.chapter } }
+    private var warnings: [ChecklistCategory] {
+        data.checklist.categories.filter { cat in
+            (cat.unlockChapter ?? 99) <= recap.chapter && cat.beforeContinuing != nil && !progress.isComplete(cat)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 48))
+                            .foregroundStyle(Theme.cyan)
+                        Text("\(data.chapterName(recap.chapter)) complete").font(.title3.bold())
+                        Text("All \(missions.count) story missions done")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        if let next = recap.next {
+                            Text("\"Now\" switched to \(data.chapterName(next)).")
+                                .font(.caption).foregroundStyle(Theme.cyan)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+                let earned = trophies.filter { progress.isEarned($0, data) }
+                if !earned.isEmpty {
+                    Section("Trophies unlocked") {
+                        ForEach(earned) { t in
+                            Label(t.name, systemImage: "trophy.fill").foregroundStyle(gradeColor(t.grade))
+                        }
+                    }
+                }
+                let open = trophies.filter { !progress.isEarned($0, data) }
+                if !missables.isEmpty || !open.isEmpty {
+                    Section {
+                        ForEach(missables) { m in
+                            HStack {
+                                CheckButton(checked: progress.isChecked(m.id)) { progress.toggle(m.id) }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(m.title).font(.subheadline.weight(.semibold))
+                                    Text("If missed: \(m.consequence)").font(.caption).foregroundStyle(Theme.magenta).lineLimit(2)
+                                }
+                            }
+                        }
+                        ForEach(open) { t in
+                            HStack {
+                                TrophyCheck(trophy: t, data: data)
+                                TrophyRow(trophy: t)
+                            }
+                        }
+                    } header: {
+                        Text("Did you also do this?")
+                    } footer: {
+                        Text("Tick what you did. Missables are gone once the chapter is over.")
+                    }
+                }
+                if !warnings.isEmpty {
+                    Section("Before you continue") {
+                        ForEach(warnings) { cat in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(cat.name).font(.subheadline.weight(.semibold))
+                                Text(cat.beforeContinuing ?? "").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .screenBackground()
+            .navigationTitle("Chapter recap")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(recap.next == nil ? "Done" : "Continue") { dismiss() }
+                }
+                if recap.next != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Stay in this chapter") {
+                            progress.currentChapter = recap.chapter
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
