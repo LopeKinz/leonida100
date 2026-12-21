@@ -79,6 +79,15 @@ struct Item: Decodable, Identifiable {
     let video: String
     let sources: [String]
     let group: String?
+    /// Story mission after which this entry becomes available.
+    let unlockedBy: String?
+}
+
+/// A place copied from an existing map point (the data check rejects invented coordinates).
+struct MapSpot: Decodable {
+    let x: Double
+    let y: Double
+    let label: String
 }
 
 struct ChaptersFile: Decodable {
@@ -113,6 +122,8 @@ struct Mission: Decodable, Identifiable {
     let unlocks: [String]?
     let giver: String?
     let missables: [String]?
+    let description: String?
+    let location: MapSpot?
     let sources: [String]
 }
 
@@ -132,6 +143,7 @@ struct Missable: Decodable, Identifiable {
     let trophyRisk: String?
     let status: String
     let note: String?
+    let location: MapSpot?
     let sources: [String]
 }
 
@@ -318,6 +330,15 @@ struct GameData {
         guard let map else { return nil }
         if let icon = category.icon, let base = map.iconBase { return URL(string: base + icon + ".png") }
         return map.layers.first { $0.category == category.id && $0.icon != nil }.flatMap(map.iconURL)
+    }
+
+    /// Entries that open up after a mission, and the map layers holding their markers.
+    func itemsUnlocked(by mission: Mission) -> [Item] {
+        itemsByCategory.values.flatMap(\.items).filter { $0.unlockedBy == mission.id }
+    }
+
+    func layers(showing items: Set<String>) -> Set<String> {
+        Set(mapPoints.filter { _, points in points.contains { $0.item.map(items.contains) ?? false } }.keys)
     }
 
     func chapterName(_ n: Int?) -> String {

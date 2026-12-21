@@ -94,12 +94,15 @@ struct MissionDetailView: View {
                     }
                 }
                 InfoLine(label: "Chapter", text: data.chapterName(mission.chapter))
+                InfoLine(label: "What you do", text: mission.description)
                 InfoLine(label: "Character", text: mission.character)
                 InfoLine(label: "Location", text: mission.region)
+                mapLink
                 InfoLine(label: "Mission giver", text: mission.giver)
                 InfoLine(label: "How it starts", text: mission.trigger)
                 InfoLine(label: "Unlocks", text: mission.unlocks?.joined(separator: "\n"))
                 InfoLine(label: "Missable", text: mission.missables?.joined(separator: "\n"), color: Theme.magenta)
+                InfoLine(label: "Unlocked after this mission", text: unlockedSummary)
                 ForEach(Array(data.choices.decisions.filter { $0.mission == mission.name }.enumerated()), id: \.offset) { _, decision in
                     DecisionCard(decision: decision)
                 }
@@ -111,6 +114,32 @@ struct MissionDetailView: View {
         .screenBackground()
         .navigationTitle("Mission")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var unlocked: [Item] { data.itemsUnlocked(by: mission) }
+
+    private var unlockedSummary: String? {
+        let byCategory = Dictionary(grouping: unlocked) { item in
+            data.checklist.categories.first { data.itemsByCategory[$0.id]?.items.contains { $0.id == item.id } ?? false }?.name ?? "Other"
+        }
+        guard !byCategory.isEmpty else { return nil }
+        return byCategory.map { "\($0.value.count) × \($0.key)" }.sorted().joined(separator: "\n")
+    }
+
+    /// Mission start plus the collectibles it unlocks that have map markers.
+    @ViewBuilder private var mapLink: some View {
+        let items = Set(unlocked.map(\.id))
+        let layers = data.layers(showing: items)
+        if data.map != nil, mission.location != nil || !layers.isEmpty {
+            NavigationLink {
+                MapScreen(data: data, initialLayers: layers,
+                          pins: mission.location.map { [MapPin(spot: $0)] } ?? [], onlyItems: items)
+            } label: {
+                Label(layers.isEmpty ? "Show on map" : "Show on map with unlocked collectibles", systemImage: "map.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.cyan)
+            }
+        }
     }
 }
 

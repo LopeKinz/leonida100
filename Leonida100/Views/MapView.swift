@@ -20,6 +20,13 @@ private struct MapSelection: Identifiable {
     var id: String { point.id ?? "\(layer.key)-\(point.x)-\(point.y)" }
 }
 
+/// A place drawn on top of the layers, e.g. a mission start or a missable.
+struct MapPin {
+    let spot: MapSpot
+    var symbol = "flag.fill"
+    var color = Theme.magenta
+}
+
 /// A drawn marker: a single point or, when zoomed out, a cluster of nearby points.
 private struct Marker {
     let position: CGPoint
@@ -76,12 +83,35 @@ struct MapScreen: View {
         (UserDefaults.standard.array(forKey: savedLayersKey) as? [String]).map(Set.init)
     }
 
-    init(data: GameData, initialLayers: Set<String>, focus: MapPoint? = nil, remembersLayers: Bool = false) {
+    /// Extra places drawn above all layers.
+    private let pins: [MapPin]
+    /// When set, only markers of these checklist entries are drawn.
+    private let onlyItems: Set<String>?
+
+    init(data: GameData, initialLayers: Set<String>, focus: MapPoint? = nil, remembersLayers: Bool = false,
+         pins: [MapPin] = [], onlyItems: Set<String>? = nil) {
         self.data = data
         self.remembersLayers = remembersLayers
+        self.pins = pins
+        self.onlyItems = onlyItems
         _selectedLayers = State(initialValue: initialLayers)
-        _zoom = State(initialValue: focus == nil ? 9.6 : 14)
-        _center = State(initialValue: focus.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.55))
+        // Frame the focus point, else everything the caller asked to highlight.
+        var spots = focus.map { [CGPoint(x: $0.x, y: $0.y)] } ?? pins.map { CGPoint(x: $0.spot.x, y: $0.spot.y) }
+        if focus == nil, let onlyItems {
+            spots += initialLayers.flatMap { data.mapPoints[$0] ?? [] }
+                .filter { $0.item.map(onlyItems.contains) ?? false }
+                .map { CGPoint(x: $0.x, y: $0.y) }
+        }
+        if let minX = spots.map(\.x).min(), let maxX = spots.map(\.x).max(),
+           let minY = spots.map(\.y).min(), let maxY = spots.map(\.y).max() {
+            let span = max(maxX - minX, maxY - minY, 0.004)
+            // ~300 pt across for the highlighted area: 256 * 2^(zoom-8) * span = 300.
+            _zoom = State(initialValue: focus != nil ? 14 : min(14, max(9, 8 + log2(300 / (256 * Double(span))))))
+            _center = State(initialValue: CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2))
+        } else {
+            _zoom = State(initialValue: 9.6)
+            _center = State(initialValue: CGPoint(x: 0.5, y: 0.55))
+        }
     }
 
     private var scale: CGFloat { 256 * pow(2, CGFloat(zoom - 8)) }
@@ -95,6 +125,7 @@ struct MapScreen: View {
                 _ = revision
                 drawTiles(context, size)
                 drawMarkers(context, markers(size))
+                drawPins(context, size)
             }
             .background(Color(red: 0.10, green: 0.16, blue: 0.22))
             .gesture(panGesture.simultaneously(with: zoomGesture))
@@ -189,6 +220,7 @@ struct MapScreen: View {
 
         for layer in layers {
             for point in data.mapPoints[layer.key] ?? [] {
+                if let onlyItems, !(point.item.map(onlyItems.contains) ?? false) { continue }
                 let found = progress.isFound(point)
                 if found && hideFound { continue }
                 let p = toScreen(point.x, point.y, size)
@@ -264,6 +296,25 @@ struct MapScreen: View {
                 context.fill(dot, with: .color(color))
                 context.stroke(dot, with: .color(.black.opacity(0.7)), lineWidth: 1.5)
             }
+        }
+    }
+
+    private func drawPins(_ context: GraphicsContext, _ size: CGSize) {
+        for pin in pins {
+            let p = toScreen(pin.spot.x, pin.spot.y, size)
+            let r: CGFloat = 15
+            let disc = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+            context.fill(disc, with: .color(pin.color))
+            context.stroke(disc, with: .color(.white), lineWidth: 2)
+            var symbol = context.resolve(Image(systemName: pin.symbol))
+            symbol.shading = .color(.white)
+            context.draw(symbol, in: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16))
+            let label = context.resolve(Text(pin.spot.label).font(.caption.bold()).foregroundColor(.white))
+            let w = label.measure(in: CGSize(width: 220, height: 40)).width + 12
+            let below = CGPoint(x: p.x, y: p.y + r + 12)
+            context.fill(Path(roundedRect: CGRect(x: below.x - w / 2, y: below.y - 10, width: w, height: 20), cornerRadius: 10),
+                         with: .color(.black.opacity(0.75)))
+            context.draw(label, at: below)
         }
     }
 

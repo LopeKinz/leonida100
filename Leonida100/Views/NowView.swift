@@ -221,6 +221,15 @@ struct MissableDetailView: View {
                 InfoLine(label: "Trophy risk", text: missable.trophyRisk)
                 InfoLine(label: "Status", text: missable.status)
                 InfoLine(label: "Note", text: missable.note)
+                if let spot = missable.location, data.map != nil {
+                    NavigationLink {
+                        MapScreen(data: data, initialLayers: [], pins: [MapPin(spot: spot, symbol: "exclamationmark")], onlyItems: [])
+                    } label: {
+                        Label("Show on map: \(spot.label)", systemImage: "map.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.cyan)
+                    }
+                }
                 SourceLinks(sources: missable.sources)
             }
             .card()
