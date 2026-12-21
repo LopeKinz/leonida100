@@ -5,11 +5,22 @@ struct DashboardView: View {
     @EnvironmentObject var progress: ProgressStore
     @EnvironmentObject var dataStore: DataStore
     @State private var confirmReset = false
+    @State private var showProfiles = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    Button {
+                        showProfiles = true
+                    } label: {
+                        Label(progress.active.name, systemImage: "person.crop.circle")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                     ring
                     groups
                     stats
@@ -22,15 +33,24 @@ struct DashboardView: View {
             .screenBackground()
             .navigationTitle("Leonida 100%")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        SearchView(data: data)
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("Reset progress", role: .destructive) { confirmReset = true }
+                        Button("Profiles & backup") { showProfiles = true }
+                        Button("Reset this profile", role: .destructive) { confirmReset = true }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
                 }
             }
-            .confirmationDialog("Reset all progress?", isPresented: $confirmReset, titleVisibility: .visible) {
+            .sheet(isPresented: $showProfiles) { ProfilesView(data: data) }
+            .confirmationDialog("Reset all progress of “\(progress.active.name)”?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Reset", role: .destructive) { progress.reset() }
             }
         }
@@ -147,7 +167,7 @@ struct DashboardView: View {
                         .font(.subheadline.weight(.semibold))
                 }
             }
-            Text("\(dataStore.sourceLabel) · updated \(data.manifest.updated)")
+            Text("\(dataStore.sourceLabel) · updated \(data.manifest.updated.prefix(10))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let error = dataStore.lastError {

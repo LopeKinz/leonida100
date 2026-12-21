@@ -20,6 +20,32 @@ private struct MapSelection: Identifiable {
     var id: String { point.id ?? "\(layer.key)-\(point.x)-\(point.y)" }
 }
 
+/// A drawn marker: a single point or, when zoomed out, a cluster of nearby points.
+private struct Marker {
+    let position: CGPoint
+    let layer: MapLayerInfo
+    let point: MapPoint?
+    let count: Int
+    let found: Bool
+    let mixed: Bool
+}
+
+extension ProgressStore {
+    /// Map points that are also checklist entries share the entry's tick (and its counter).
+    func isFound(_ point: MapPoint) -> Bool {
+        guard let id = point.item ?? point.id else { return false }
+        return isChecked(id)
+    }
+
+    func toggle(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
+        if let item = point.item, let category = layer.category.flatMap(data.category) {
+            toggle(item, category: category)
+        } else if let id = point.id {
+            toggle(id)
+        }
+    }
+}
+
 /// Zoomable game map. World coordinates are the unit square that maps onto the single
 /// zoom-8 PMTiles tile (127, 127); deeper zoom levels subdivide it.
 struct MapScreen: View {
@@ -28,8 +54,8 @@ struct MapScreen: View {
     @StateObject private var tiles = TileLoader()
 
     @State private var selectedLayers: Set<String>
-    @State private var zoom = 9.6
-    @State private var center = CGPoint(x: 0.5, y: 0.55)
+    @State private var zoom: Double
+    @State private var center: CGPoint
     @State private var dragStart: CGPoint?
     @State private var zoomStart: Double?
     @State private var hideFound = false
@@ -38,10 +64,14 @@ struct MapScreen: View {
 
     private static let baseTile = 127
     private static let minZoom = 8.0, maxZoom = 18.0
+    /// Below this zoom, nearby markers merge into numbered clusters.
+    private static let clusterZoom = 12.5
 
-    init(data: GameData, initialLayers: Set<String>) {
+    init(data: GameData, initialLayers: Set<String>, focus: MapPoint? = nil) {
         self.data = data
         _selectedLayers = State(initialValue: initialLayers)
+        _zoom = State(initialValue: focus == nil ? 9.6 : 14)
+        _center = State(initialValue: focus.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.55))
     }
 
     private var scale: CGFloat { 256 * pow(2, CGFloat(zoom - 8)) }
@@ -54,11 +84,11 @@ struct MapScreen: View {
             Canvas { context, size in
                 _ = revision
                 drawTiles(context, size)
-                drawPoints(context, size)
+                drawMarkers(context, markers(size))
             }
             .background(Color(red: 0.10, green: 0.16, blue: 0.22))
             .gesture(panGesture.simultaneously(with: zoomGesture))
-            .simultaneousGesture(SpatialTapGesture().onEnded { select(at: $0.location, size: geo.size) })
+            .simultaneousGesture(SpatialTapGesture().onEnded { tap(at: $0.location, size: geo.size) })
             .onAppear { requestTiles(geo.size) }
             .onChange(of: zoom) { requestTiles(geo.size) }
             .onChange(of: center) { requestTiles(geo.size) }
@@ -126,22 +156,62 @@ struct MapScreen: View {
         tiles.use(url)
         for level in Set([8, tileLevel]) {
             guard let range = visibleRange(level: level, size: size) else { continue }
-            let (xs, ys) = range
             let n = 1 << (level - 8)
-            for x in xs { for y in ys { tiles.request(z: level, x: Self.baseTile * n + x, y: Self.baseTile * n + y) } }
+            for x in range.0 { for y in range.1 { tiles.request(z: level, x: Self.baseTile * n + x, y: Self.baseTile * n + y) } }
         }
     }
 
-    // MARK: - Drawing
+    // MARK: - Markers
+
+    private func markers(_ size: CGSize) -> [Marker] {
+        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -20, dy: -20)
+        let clustering = zoom < Self.clusterZoom
+        let cell: CGFloat = 40
+        var result: [Marker] = []
+        var cells: [Int: (sum: CGPoint, count: Int, first: Marker, mixed: Bool, allFound: Bool)] = [:]
+
+        for layer in layers {
+            for point in data.mapPoints[layer.key] ?? [] {
+                let found = progress.isFound(point)
+                if found && hideFound { continue }
+                let p = toScreen(point.x, point.y, size)
+                guard bounds.contains(p) else { continue }
+                let marker = Marker(position: p, layer: layer, point: point, count: 1, found: found, mixed: false)
+                guard clustering else {
+                    result.append(marker)
+                    continue
+                }
+                let key = Int(floor(p.x / cell)) * 100_000 + Int(floor(p.y / cell))
+                if var c = cells[key] {
+                    c.sum.x += p.x
+                    c.sum.y += p.y
+                    c.count += 1
+                    c.mixed = c.mixed || c.first.layer.key != layer.key
+                    c.allFound = c.allFound && found
+                    cells[key] = c
+                } else {
+                    cells[key] = (p, 1, marker, false, found)
+                }
+            }
+        }
+        for c in cells.values {
+            if c.count == 1 {
+                result.append(c.first)
+            } else {
+                result.append(Marker(position: CGPoint(x: c.sum.x / CGFloat(c.count), y: c.sum.y / CGFloat(c.count)),
+                                     layer: c.first.layer, point: nil, count: c.count, found: c.allFound, mixed: c.mixed))
+            }
+        }
+        return result
+    }
 
     private func drawTiles(_ context: GraphicsContext, _ size: CGSize) {
         // Coarser levels first so they show through until the sharp tiles arrive.
         for level in 8...tileLevel {
             guard let range = visibleRange(level: level, size: size) else { continue }
-            let (xs, ys) = range
             let n = 1 << (level - 8)
-            for x in xs {
-                for y in ys {
+            for x in range.0 {
+                for y in range.1 {
                     guard let image = tiles.image(z: level, x: Self.baseTile * n + x, y: Self.baseTile * n + y) else { continue }
                     let origin = toScreen(Double(x) / Double(n), Double(y) / Double(n), size)
                     let side = scale / CGFloat(n)
@@ -152,22 +222,24 @@ struct MapScreen: View {
         }
     }
 
-    private func drawPoints(_ context: GraphicsContext, _ size: CGSize) {
-        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -12, dy: -12)
-        for layer in layers {
-            let color = layerColor(layer.key)
-            let isWildlife = layer.group == "wildlife"
-            for point in data.mapPoints[layer.key] ?? [] {
-                let found = point.id.map { progress.isChecked($0) } ?? false
-                if found && hideFound { continue }
-                let p = toScreen(point.x, point.y, size)
-                guard bounds.contains(p) else { continue }
-                let r: CGFloat = isWildlife ? 3 : 7
-                let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-                context.fill(dot, with: .color(found ? .gray : color))
-                if !isWildlife {
-                    context.stroke(dot, with: .color(.black.opacity(0.7)), lineWidth: 1.5)
-                }
+    private func drawMarkers(_ context: GraphicsContext, _ markers: [Marker]) {
+        for m in markers {
+            let color: Color = m.found ? .gray : (m.mixed ? .white : layerColor(m.layer.key))
+            if m.count > 1 {
+                let r: CGFloat = min(22, 11 + CGFloat(m.count).squareRoot() * 1.5)
+                let circle = Path(ellipseIn: CGRect(x: m.position.x - r, y: m.position.y - r, width: r * 2, height: r * 2))
+                context.fill(circle, with: .color(color.opacity(0.9)))
+                context.stroke(circle, with: .color(.black.opacity(0.7)), lineWidth: 2)
+                context.draw(Text("\(m.count)").font(.caption2.bold()).foregroundColor(.black), at: m.position)
+            } else if m.layer.group == "wildlife" {
+                let r: CGFloat = zoom < 11 ? 2 : 3
+                context.fill(Path(ellipseIn: CGRect(x: m.position.x - r, y: m.position.y - r, width: r * 2, height: r * 2)),
+                             with: .color(color))
+            } else {
+                let r: CGFloat = zoom < 11 ? 4 : (zoom < 13 ? 6 : 8)
+                let dot = Path(ellipseIn: CGRect(x: m.position.x - r, y: m.position.y - r, width: r * 2, height: r * 2))
+                context.fill(dot, with: .color(color))
+                context.stroke(dot, with: .color(.black.opacity(0.7)), lineWidth: 1.5)
             }
         }
     }
@@ -195,17 +267,20 @@ struct MapScreen: View {
             .onEnded { _ in zoomStart = nil }
     }
 
-    private func select(at location: CGPoint, size: CGSize) {
-        var best: (MapSelection, CGFloat)?
-        for layer in layers {
-            for point in data.mapPoints[layer.key] ?? [] {
-                if hideFound, let id = point.id, progress.isChecked(id) { continue }
-                let p = toScreen(point.x, point.y, size)
-                let d = hypot(p.x - location.x, p.y - location.y)
-                if d < 24 && d < (best?.1 ?? .infinity) { best = (MapSelection(layer: layer, point: point), d) }
-            }
+    private func tap(at location: CGPoint, size: CGSize) {
+        let hit = markers(size)
+            .map { ($0, hypot($0.position.x - location.x, $0.position.y - location.y)) }
+            .filter { $0.1 < 26 }
+            .min { $0.1 < $1.1 }?.0
+        guard let hit else { return }
+        if let point = hit.point {
+            selection = MapSelection(layer: hit.layer, point: point)
+        } else {
+            // Cluster: zoom in around it.
+            center = CGPoint(x: center.x + (hit.position.x - size.width / 2) / scale,
+                             y: center.y + (hit.position.y - size.height / 2) / scale)
+            zoom = min(Self.maxZoom, max(zoom + 2, Self.clusterZoom))
         }
-        selection = best?.0
     }
 }
 
@@ -230,8 +305,8 @@ private struct MarkerDetail: View {
                         Text("\(layer.groupName) · \(layer.name)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if let id = point.id {
-                        CheckButton(checked: progress.isChecked(id)) { progress.toggle(id) }
+                    if point.id != nil || point.item != nil {
+                        CheckButton(checked: progress.isFound(point)) { progress.toggle(point, layer: layer, data: data) }
                     }
                 }
                 if let images = point.images, !images.isEmpty {
@@ -255,7 +330,8 @@ private struct MarkerDetail: View {
                 InfoLine(label: "Description", text: point.desc)
                 InfoLine(label: "Door code", text: point.code, color: Theme.magenta)
                 if let id = layer.category, let cat = data.category(id) {
-                    InfoLine(label: "100% checklist", text: "\(cat.name) (\(formatCount(progress.count(cat), cat)))")
+                    InfoLine(label: "100% checklist", text: "\(cat.name) (\(formatCount(progress.count(cat), cat)))"
+                             + (point.item != nil ? " — ticking this also ticks the checklist entry." : ""))
                 }
                 if layer.group == "wildlife" {
                     InfoLine(label: "Wildlife", text: "Spawn area of this species. Study it with the camera for the Animals line.")
@@ -273,6 +349,7 @@ private struct MarkerDetail: View {
 private struct LayerPicker: View {
     let data: GameData
     @Binding var selected: Set<String>
+    @EnvironmentObject var progress: ProgressStore
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
 
@@ -286,9 +363,27 @@ private struct LayerPicker: View {
         return (checklist.isEmpty ? [] : [("100% checklist", checklist)]) + rest.map { ($0.key, $0.value) }
     }
 
+    /// "found/total" for trackable layers, plain total otherwise.
+    private func countLabel(_ layer: MapLayerInfo) -> String {
+        let points = data.mapPoints[layer.key] ?? []
+        guard points.contains(where: { $0.id != nil || $0.item != nil }) else { return "\(layer.count)" }
+        return "\(points.filter { progress.isFound($0) }.count)/\(layer.count)"
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    HStack {
+                        Button("Show all") { selected = Set((data.map?.layers ?? []).map(\.key)) }
+                            .buttonStyle(.bordered)
+                        Button("Hide all") { selected.removeAll() }
+                            .buttonStyle(.bordered)
+                        Spacer()
+                        Text("\(selected.count) of \(data.map?.layers.count ?? 0)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 ForEach(sections, id: \.0) { section in
                     Section {
                         ForEach(section.1) { layer in
@@ -300,7 +395,7 @@ private struct LayerPicker: View {
                                     Circle().fill(layerColor(layer.key)).frame(width: 10, height: 10)
                                     Text(layer.name)
                                     Spacer()
-                                    Text("\(layer.count)").font(.caption).foregroundStyle(.secondary)
+                                    Text(countLabel(layer)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -308,8 +403,12 @@ private struct LayerPicker: View {
                         HStack {
                             Text(section.0)
                             Spacer()
-                            Button("All") { section.1.forEach { selected.insert($0.key) } }
-                                .font(.caption)
+                            let keys = Set(section.1.map(\.key))
+                            let allOn = keys.isSubset(of: selected)
+                            Button(allOn ? "None" : "All") {
+                                if allOn { selected.subtract(keys) } else { selected.formUnion(keys) }
+                            }
+                            .font(.caption)
                         }
                     }
                 }
@@ -319,9 +418,6 @@ private struct LayerPicker: View {
             .navigationTitle("Layers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Clear") { selected.removeAll() }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }

@@ -70,7 +70,7 @@ final class DataStore: ObservableObject {
             }.value
             try save(files)
             data = fresh
-            sourceLabel = "GitHub (\(manifest.updated))"
+            sourceLabel = "GitHub"
             lastError = nil
         } catch {
             lastError = "Update failed: \(error.localizedDescription)"

@@ -269,6 +269,8 @@ struct MapLayer: Decodable {
 /// x/y are normalized to the map square (0...1, y pointing south).
 struct MapPoint: Decodable {
     let id: String?
+    /// Id of the matching checklist entry (same object); ticks are shared.
+    let item: String?
     let title: String?
     let x: Double
     let y: Double

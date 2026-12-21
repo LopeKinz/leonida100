@@ -102,14 +102,15 @@ struct FlowchartView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 16) {
-                Label("Step", systemImage: "rectangle").foregroundStyle(Theme.cyan)
-                Label("Decision", systemImage: "rectangle.fill").foregroundStyle(Theme.magenta)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3).stroke(Theme.cyan, lineWidth: 1).frame(width: 14, height: 10)
+                    Text("Step").font(.caption2)
+                    RoundedRectangle(cornerRadius: 3).stroke(Theme.magenta, lineWidth: 2).frame(width: 14, height: 10)
+                    Text("Decision").font(.caption2)
+                }
             }
-            .font(.caption)
-            .padding(8)
-            .background(.ultraThinMaterial, in: Capsule())
         }
     }
 }

@@ -54,7 +54,7 @@ func formatCount(_ value: Int, _ category: ChecklistCategory) -> String {
     if category.isMoney {
         return "$\(value.formatted()) / $\(category.required.formatted())"
     }
-    let total = category.total.map { " (of \($0))" } ?? ""
+    let total = category.total.flatMap { $0 == category.required ? nil : " (of \($0))" } ?? ""
     return "\(value)/\(category.required)\(total)"
 }
 
