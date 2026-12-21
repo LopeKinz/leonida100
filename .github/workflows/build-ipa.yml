@@ -20,6 +20,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history for the release changelog
 
       # The app bundles a snapshot of the content as offline fallback; at runtime it
       # updates itself from the same repository.
@@ -81,17 +83,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view latest --json body --jq .body 2>/dev/null | grep -q "$GITHUB_SHA"; then
+          PREV=$(gh release view latest --json body --jq .body 2>/dev/null | sed -n 's/^Commit: \([0-9a-f]\{40\}\).*/\1/p' | head -1)
+          if [ "$PREV" = "$GITHUB_SHA" ]; then
             echo "Commit $GITHUB_SHA is already published by another runner; not overwriting."
             exit 0
           fi
-          NOTES="Unsigned IPA, install with FlekDeck / LiveContainer.
-
-          Commit: $GITHUB_SHA
-          Built on: ${{ matrix.runner }}, $(xcodebuild -version | head -1)"
+          # Changelog = commits since the previously published build (last 20 if unknown).
+          if [ -n "$PREV" ] && git cat-file -e "$PREV^{commit}" 2>/dev/null; then
+            CHANGES=$(git log --no-merges --pretty='- %s (%h)' "$PREV..$GITHUB_SHA")
+          else
+            CHANGES=$(git log --no-merges --pretty='- %s (%h)' -20 "$GITHUB_SHA")
+          fi
+          {
+            echo "Unsigned IPA, install with FlekDeck / LiveContainer."
+            echo
+            echo "## Changes"
+            echo "${CHANGES:-- No code changes (rebuild)}"
+            echo
+            echo "Commit: $GITHUB_SHA"
+            echo "Built on: ${{ matrix.runner }}, $(xcodebuild -version | head -1)"
+          } > notes.md
           # Recreate instead of replacing the asset: GitHub shows a release's creation date,
           # so a re-used release looks stale. The tag moves to the built commit; the
           # download URL stays the same.
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
           gh release create latest Leonida100.ipa --target "$GITHUB_SHA" --prerelease \
-            --title "Latest build $(date -u '+%Y-%m-%d %H:%M') UTC" --notes "$NOTES"
+            --title "Latest build $(date -u '+%Y-%m-%d %H:%M') UTC" --notes-file notes.md

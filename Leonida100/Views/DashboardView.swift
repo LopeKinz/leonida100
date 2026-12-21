@@ -43,6 +43,8 @@ struct DashboardView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Profiles & backup") { showProfiles = true }
+                        Link("Suggest a feature", destination: Feedback.feature)
+                        Link("Report missing data", destination: Feedback.data)
                         Button("Reset this profile", role: .destructive) { confirmReset = true }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -176,8 +178,20 @@ struct DashboardView: View {
             Text("Fan-made guide compiled from public sources. Unverified details are marked as such.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                Link(destination: Feedback.data) { Label("Report missing data", systemImage: "exclamationmark.bubble") }
+                Link(destination: Feedback.feature) { Label("Suggest a feature", systemImage: "lightbulb") }
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
     }
+}
+
+/// GitHub issue forms: app ideas go to the app repo, content gaps to the data repo.
+enum Feedback {
+    static let feature = URL(string: "https://github.com/LopeKinz/leonida100/issues/new?labels=enhancement&title=Feature%3A%20")!
+    static let data = URL(string: "https://github.com/LopeKinz/leonida100-data/issues/new?title=Missing%20data%3A%20&body=What%20is%20missing%20or%20wrong%3F%0A%0ACategory%20%2F%20mission%20%2F%20map%20layer%3A%0A%0ASource%20(link%20to%20guide%2C%20video%20or%20screenshot)%3A%0A")!
 }
