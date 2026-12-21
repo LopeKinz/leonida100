@@ -6,6 +6,9 @@ on:
     paths-ignore: ["*.md"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     # GitHub's macOS pools are often congested; build on every image in parallel and
@@ -64,3 +67,14 @@ jobs:
           name: Leonida100-ipa-${{ matrix.runner }}
           path: Leonida100.ipa
           if-no-files-found: error
+
+      # Direct download link without login, e.g. on the iPhone:
+      # https://github.com/<owner>/<repo>/releases/download/latest/Leonida100.ipa
+      - name: Publish to "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --prerelease --title "Latest build" \
+              --notes "Unsigned IPA from the newest successful CI build. Install with FlekDeck / LiveContainer."
+          gh release upload latest Leonida100.ipa --clobber
