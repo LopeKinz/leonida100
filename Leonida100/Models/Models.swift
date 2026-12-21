@@ -1,0 +1,298 @@
+import Foundation
+
+// Mirrors data/*.json. Unknown keys are ignored by Decodable, so new fields in the
+// GitHub data never break older app builds; only renamed/removed required keys do.
+
+struct Manifest: Codable {
+    let schemaVersion: Int
+    let updated: String
+    let files: [String]
+}
+
+struct ChecklistFile: Decodable {
+    let groups: [CategoryGroup]
+    let quickTips: [String]
+    let categories: [ChecklistCategory]
+    let fences: [Fence]
+    let fencingHowItWorks: String
+}
+
+struct CategoryGroup: Decodable, Identifiable {
+    let id: String
+    let name: String
+}
+
+struct ChecklistCategory: Decodable, Identifiable {
+    let id: String
+    let group: String
+    let name: String
+    let required: Int
+    let total: Int?
+    let unit: String
+    let weight: Int
+    let mandatory: Bool
+    let hours: Double
+    let unlockChapter: Int?
+    let unlockNote: String
+    let trigger: String?
+    let beforeContinuing: String?
+    let howItWorks: String?
+    let tools: String?
+    let tracking: String?
+    let tip: String
+    let video: String
+    let notes: String?
+    let sources: [String]
+    let countsTowards: [String]?
+
+    var isMoney: Bool { unit == "usd" }
+}
+
+struct Fence: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let region: String?
+    let location: String?
+    let chapter: Int?
+    let tip: String
+    let sources: [String]
+}
+
+struct ItemFile: Decodable {
+    let category: String
+    let found: Int
+    let notes: String?
+    let status: String?
+    let items: [Item]
+}
+
+struct Item: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let region: String?
+    let location: String?
+    let chapter: Int?
+    let chapterNote: String?
+    let trigger: String?
+    let tip: String?
+    let video: String
+    let sources: [String]
+    let group: String?
+}
+
+struct ChaptersFile: Decodable {
+    let chapters: [Chapter]
+    let regions: [String]
+    let regionNote: String
+    let characterNotes: String
+}
+
+struct Chapter: Decodable, Identifiable {
+    let number: Int
+    let name: String
+    let pointOfNoReturn: String?
+    let note: String?
+    var id: Int { number }
+    var label: String { number == 0 ? name : "Ch. \(number): \(name)" }
+}
+
+struct MissionsFile: Decodable {
+    let missions: [Mission]
+    let countNote: String
+}
+
+struct Mission: Decodable, Identifiable {
+    let number: Int
+    let id: String
+    let name: String
+    let chapter: Int
+    let character: String
+    let region: String
+    let trigger: String
+    let unlocks: [String]?
+    let giver: String?
+    let missables: [String]?
+    let sources: [String]
+}
+
+struct MissablesFile: Decodable {
+    let missables: [Missable]
+}
+
+struct Missable: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let chapter: Int?
+    let character: String?
+    let deadline: String
+    let trigger: String?
+    let consequence: String
+    let blocks100: Bool?
+    let trophyRisk: String?
+    let status: String
+    let note: String?
+    let sources: [String]
+}
+
+struct TrophiesFile: Decodable {
+    let trophies: [Trophy]
+    let roadmap: [String]
+    let notes: String
+}
+
+struct Trophy: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let grade: String
+    let gamerscore: Int
+    let description: String
+    let hidden: Bool
+    let howToGet: String
+    let chapter: Int?
+    let chapterNote: String?
+    let missable: Bool?
+    let missableReason: String?
+    let tips: String?
+    let comesWith100: Bool?
+    let sources: [String]
+}
+
+struct ChoicesFile: Decodable {
+    let systems: [GameSystem]
+    let relationshipLevels: [RelationshipLevel]
+    let criminalProfiles: [String]
+    let profileNote: String
+    let decisions: [Decision]
+    let endings: [Ending]
+    let endingsNote: String
+    let bestEnding: BestEnding
+    let flowcharts: [Flowchart]
+}
+
+struct GameSystem: Decodable {
+    let name: String
+    let howItChanges: String
+    let effects: String
+    let sources: [String]
+}
+
+struct RelationshipLevel: Decodable {
+    let level: Int
+    let name: String
+    let note: String?
+}
+
+struct Decision: Decodable {
+    let mission: String
+    let chapter: Int
+    let options: [DecisionOption]
+    let sources: [String]
+}
+
+struct DecisionOption: Decodable {
+    let choice: String
+    let immediate: String
+    let longTerm: String
+}
+
+struct Ending: Decodable {
+    let name: String
+    let requirements: String
+    let trophies: String
+    let sources: [String]
+}
+
+struct BestEnding: Decodable {
+    let jason: String
+    let lucia: String
+    let relationship: String
+    let mendez: String
+    let bridge: String
+    let savings: Int
+    let deadline: String
+    let note: String
+    let sources: [String]
+}
+
+struct Flowchart: Decodable {
+    let chapter: Int
+    let nodes: [FlowNode]
+    let edges: [FlowEdge]
+}
+
+struct FlowNode: Decodable, Identifiable {
+    let id: String
+    let label: String
+    let kind: String
+}
+
+struct FlowEdge: Decodable {
+    let from: String
+    let to: String
+    let label: String?
+}
+
+struct MapIndex: Decodable {
+    let source: String
+    let sourceUrl: String
+    let license: String
+    let tiles: MapTiles
+    let layers: [MapLayerInfo]
+}
+
+struct MapTiles: Decodable {
+    let day: String
+    let night: String
+}
+
+struct MapLayerInfo: Decodable, Identifiable {
+    let key: String
+    let name: String
+    let group: String
+    let groupName: String
+    let category: String?
+    let collectible: Bool
+    let file: String
+    let count: Int
+    var id: String { key }
+}
+
+struct MapFile: Decodable {
+    let layers: [MapLayer]
+}
+
+struct MapLayer: Decodable {
+    let key: String
+    let points: [MapPoint]
+}
+
+/// x/y are normalized to the map square (0...1, y pointing south).
+struct MapPoint: Decodable {
+    let id: String?
+    let title: String?
+    let x: Double
+    let y: Double
+    let desc: String?
+    let code: String?
+    let images: [String]?
+}
+
+struct GameData {
+    let manifest: Manifest
+    let checklist: ChecklistFile
+    let itemsByCategory: [String: ItemFile]
+    let chapters: ChaptersFile
+    let missions: MissionsFile
+    let missables: MissablesFile
+    let trophies: TrophiesFile
+    let choices: ChoicesFile
+    let map: MapIndex?
+    let mapPoints: [String: [MapPoint]]
+
+    func category(_ id: String) -> ChecklistCategory? { checklist.categories.first { $0.id == id } }
+
+    func chapterName(_ n: Int?) -> String {
+        guard let n else { return "Unknown" }
+        return chapters.chapters.first { $0.number == n }?.label ?? "Ch. \(n)"
+    }
+}

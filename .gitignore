@@ -1,0 +1,10 @@
+build/
+Payload/
+*.ipa
+*.xcodeproj/
+DerivedData/
+.DS_Store
+
+# Content lives in the leonida100-data repository (checked out here by CI).
+data/
+test.txt

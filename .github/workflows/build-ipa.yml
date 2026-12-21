@@ -1,0 +1,60 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The app bundles a snapshot of the content as offline fallback; at runtime it
+      # updates itself from the same repository.
+      - name: Fetch bundled data
+        uses: actions/checkout@v4
+        with:
+          repository: LopeKinz/leonida100-data
+          path: data-repo
+      - run: mv data-repo/data data && test -f data/manifest.json
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Leonida100.xcodeproj \
+            -scheme Leonida100 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Leonida100.app Payload/
+          test -f Payload/Leonida100.app/Info.plist
+          zip -qry Leonida100.ipa Payload
+          ls -lh Leonida100.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Leonida100-ipa
+          path: Leonida100.ipa
+          if-no-files-found: error
