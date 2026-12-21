@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Missing or wrong game data
+    url: https://github.com/LopeKinz/leonida100-data/issues/new/choose
+    about: Collectibles, missions, trophies, map markers and other content live in the data repository.

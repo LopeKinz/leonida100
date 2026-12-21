@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a new feature or an improvement for the app
+title: "Feature: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Missing or wrong game content (collectibles, missions, map markers)? Please report it in the [data repository](https://github.com/LopeKinz/leonida100-data/issues/new/choose) instead.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the feature and the problem it solves.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Dashboard, Now, Map, Checklist, Story / Flowcharts, Trophies, Search, Profiles & backup, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, mock-ups or examples from other apps.

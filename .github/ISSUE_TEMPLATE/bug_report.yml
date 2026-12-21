@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in the app is broken or behaves unexpectedly
+title: "Bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Map tab
+        2. Tap "Hide all"
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: input
+    id: device
+    attributes:
+      label: Device and iOS version
+      placeholder: iPhone 16 Pro, iOS 26.2
+  - type: input
+    id: build
+    attributes:
+      label: App build
+      description: The title of the release you installed, e.g. "Latest build 2026-12-21 19:13 UTC".
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
