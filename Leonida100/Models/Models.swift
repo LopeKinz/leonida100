@@ -26,6 +26,7 @@ struct ChecklistCategory: Decodable, Identifiable {
     let id: String
     let group: String
     let name: String
+    let icon: String?
     let required: Int
     let total: Int?
     let unit: String
@@ -311,10 +312,11 @@ struct GameData {
 
     func category(_ id: String) -> ChecklistCategory? { checklist.categories.first { $0.id == id } }
 
-    /// Map symbol of the first map layer that belongs to a checklist category.
+    /// The category's chosen map symbol, else the symbol of its first map layer.
     func iconURL(for category: ChecklistCategory) -> URL? {
-        guard let map, let layer = map.layers.first(where: { $0.category == category.id && $0.icon != nil }) else { return nil }
-        return map.iconURL(layer)
+        guard let map else { return nil }
+        if let icon = category.icon, let base = map.iconBase { return URL(string: base + icon + ".png") }
+        return map.layers.first { $0.category == category.id && $0.icon != nil }.flatMap(map.iconURL)
     }
 
     func chapterName(_ n: Int?) -> String {
