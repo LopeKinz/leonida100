@@ -12,7 +12,7 @@ struct TrophiesView: View {
         data.trophies.trophies.filter { t in
             let keep: Bool
             switch filter {
-            case "open": keep = !progress.isChecked(t.id)
+            case "open": keep = !progress.isEarned(t, data)
             case "missable": keep = t.missable == true
             case "100": keep = t.comesWith100 == true
             case "hidden": keep = t.hidden
@@ -24,7 +24,7 @@ struct TrophiesView: View {
     }
 
     var body: some View {
-        let earned = data.trophies.trophies.filter { progress.isChecked($0.id) }.count
+        let earned = data.trophies.trophies.filter { progress.isEarned($0, data) }.count
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -48,7 +48,7 @@ struct TrophiesView: View {
                 Section("Trophies (\(trophies.count))") {
                     ForEach(trophies) { trophy in
                         HStack(alignment: .top, spacing: 10) {
-                            CheckButton(checked: progress.isChecked(trophy.id)) { progress.toggle(trophy.id) }
+                            TrophyCheck(trophy: trophy, data: data)
                             NavigationLink {
                                 TrophyDetailView(trophy: trophy)
                             } label: {
@@ -104,10 +104,11 @@ struct TrophyDetailView: View {
                     Image(systemName: "trophy.fill").font(.title2).foregroundStyle(gradeColor(trophy.grade))
                     Text(trophy.name).font(.title3.bold())
                     Spacer()
-                    CheckButton(checked: progress.isChecked(trophy.id)) { progress.toggle(trophy.id) }
+                    TrophyCheck(trophy: trophy, data: dataStore.data)
                 }
                 Text("\(trophy.grade) · \(trophy.gamerscore)G" + (trophy.hidden ? " · Hidden" : ""))
                     .font(.caption).foregroundStyle(.secondary)
+                InfoLine(label: "Earned automatically", text: dataStore.data.flatMap { progress.autoReason(trophy, $0) })
                 InfoLine(label: "Description", text: trophy.description)
                 InfoLine(label: "How to get it", text: trophy.howToGet)
                 InfoLine(label: "Chapter", text: trophy.chapter.map { dataStore.data?.chapterName($0) ?? "Ch. \($0)" })
@@ -123,5 +124,50 @@ struct TrophyDetailView: View {
         .screenBackground()
         .navigationTitle("Trophy")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Manual tick, or a sealed tick when the trophy follows from ticked missions/counters.
+struct TrophyCheck: View {
+    let trophy: Trophy
+    let data: GameData?
+    @EnvironmentObject var progress: ProgressStore
+
+    var body: some View {
+        if let data, progress.autoReason(trophy, data) != nil {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.title2)
+                .foregroundStyle(Theme.cyan)
+                .accessibilityLabel("Earned automatically")
+        } else {
+            CheckButton(checked: progress.isChecked(trophy.id)) { progress.toggle(trophy.id) }
+        }
+    }
+}
+
+extension ProgressStore {
+    /// Why a trophy is earned without a manual tick, or nil. Derived, never stored, so
+    /// unticking the mission un-earns the trophy again.
+    func autoReason(_ trophy: Trophy, _ data: GameData) -> String? {
+        let complete = overall(data) >= 99.999
+        if complete && trophy.comesWith100 == true { return "100% completion" }
+        guard let rule = trophy.autoEarn else { return nil }
+        if let ids = rule.missions, !ids.isEmpty, ids.allSatisfy({ isChecked($0) }) {
+            let names = ids.compactMap { id in data.missions.missions.first { $0.id == id }?.name }
+            return "Mission done: " + names.joined(separator: ", ")
+        }
+        if let id = rule.category, let need = rule.count, let cat = data.category(id), count(cat) >= need {
+            return "\(cat.name): \(count(cat))/\(need)"
+        }
+        if rule.rule == "100%" && complete { return "100% completion" }
+        if rule.rule == "platinum",
+           data.trophies.trophies.allSatisfy({ $0.id == trophy.id || isEarned($0, data) }) {
+            return "All other trophies earned"
+        }
+        return nil
+    }
+
+    func isEarned(_ trophy: Trophy, _ data: GameData) -> Bool {
+        isChecked(trophy.id) || autoReason(trophy, data) != nil
     }
 }

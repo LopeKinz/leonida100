@@ -110,7 +110,7 @@ struct NowView: View {
     }
 
     @ViewBuilder private var trophiesSection: some View {
-        let trophies = data.trophies.trophies.filter { $0.chapter == chapter && !progress.isChecked($0.id) }
+        let trophies = data.trophies.trophies.filter { $0.chapter == chapter && !progress.isEarned($0, data) }
         if !trophies.isEmpty {
             Section("Trophies in this chapter") {
                 ForEach(trophies) { trophy in

@@ -114,7 +114,7 @@ struct DashboardView: View {
 
     private var trophiesLink: some View {
         let all = data.trophies.trophies
-        let earned = all.filter { progress.isChecked($0.id) }.count
+        let earned = all.filter { progress.isEarned($0, data) }.count
         return NavigationLink {
             TrophiesView(data: data)
         } label: {

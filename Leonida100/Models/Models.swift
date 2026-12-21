@@ -154,7 +154,17 @@ struct Trophy: Decodable, Identifiable {
     let missableReason: String?
     let tips: String?
     let comesWith100: Bool?
+    let autoEarn: AutoEarn?
     let sources: [String]
+}
+
+/// When the app can tick a trophy by itself: all listed missions done, a checklist
+/// counter reached, or a rule ("100%" = full checklist, "platinum" = all other trophies).
+struct AutoEarn: Decodable {
+    let missions: [String]?
+    let category: String?
+    let count: Int?
+    let rule: String?
 }
 
 struct ChoicesFile: Decodable {
