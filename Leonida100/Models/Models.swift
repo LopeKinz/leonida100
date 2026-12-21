@@ -269,6 +269,7 @@ struct MapLayerInfo: Decodable, Identifiable {
     let group: String
     let groupName: String
     let icon: String?
+    let color: String?
     let category: String?
     let collectible: Bool
     let file: String
@@ -333,7 +334,7 @@ extension MapIndex {
         for l in layers {
             if let m = merged[l.key] {
                 merged[l.key] = MapLayerInfo(key: m.key, name: m.name, group: m.group, groupName: m.groupName,
-                                             icon: m.icon ?? l.icon, category: m.category ?? l.category,
+                                             icon: m.icon ?? l.icon, color: m.color ?? l.color, category: m.category ?? l.category,
                                              collectible: m.collectible || l.collectible, file: m.file, count: m.count + l.count)
             } else {
                 order.append(l.key)

@@ -259,6 +259,8 @@ struct MapScreen: View {
     private func drawIcon(_ context: GraphicsContext, _ icon: UIImage, _ m: Marker) {
         var ctx = context
         if m.found { ctx.opacity = 0.35 }
+        // Same as the source map: white/grey icons take the layer's color.
+        if let tint = Color(hex: m.layer.color) { ctx.addFilter(.colorMultiply(tint)) }
         let side: CGFloat = m.count > 1 ? 30 : (zoom < 11 ? 18 : (zoom < 13 ? 24 : 30))
         ctx.draw(Image(uiImage: icon),
                  in: CGRect(x: m.position.x - side / 2, y: m.position.y - side / 2, width: side, height: side))
@@ -267,8 +269,10 @@ struct MapScreen: View {
         let label = context.resolve(Text("\(m.count)").font(.caption2.bold()).foregroundColor(.black))
         let w = max(16, label.measure(in: CGSize(width: 100, height: 20)).width + 8)
         let pill = Path(roundedRect: CGRect(x: badge.x - w / 2, y: badge.y - 8, width: w, height: 16), cornerRadius: 8)
-        ctx.fill(pill, with: .color(.white))
-        ctx.draw(label, at: badge)
+        var plain = context
+        if m.found { plain.opacity = 0.35 }
+        plain.fill(pill, with: .color(.white))
+        plain.draw(label, at: badge)
     }
 
     // MARK: - Interaction
@@ -421,7 +425,7 @@ private struct LayerPicker: View {
                                 set: { on in if on { selected.insert(layer.key) } else { selected.remove(layer.key) } }
                             )) {
                                 HStack {
-                                    LayerIcon(url: data.map?.iconURL(layer), color: layerColor(layer.key))
+                                    LayerIcon(url: data.map?.iconURL(layer), color: layerColor(layer.key), tint: Color(hex: layer.color))
                                     Text(layer.name)
                                     Spacer()
                                     Text(countLabel(layer)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -459,10 +463,12 @@ private struct LayerPicker: View {
 struct LayerIcon: View {
     let url: URL?
     let color: Color
+    var tint: Color? = nil
 
     var body: some View {
         AsyncImage(url: url) { image in
-            image.resizable().scaledToFit()
+            // .original: inside buttons/list rows SwiftUI would otherwise paint it in the accent color.
+            image.renderingMode(.original).resizable().scaledToFit().colorMultiply(tint ?? .white)
         } placeholder: {
             Circle().fill(color).frame(width: 10, height: 10)
         }

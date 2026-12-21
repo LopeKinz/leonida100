@@ -1,5 +1,13 @@
 import SwiftUI
 
+extension Color {
+    /// "#rrggbb" from the data files.
+    init?(hex: String?) {
+        guard let hex, hex.count == 7, hex.hasPrefix("#"), let v = Int(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(red: Double(v >> 16 & 0xff) / 255, green: Double(v >> 8 & 0xff) / 255, blue: Double(v & 0xff) / 255)
+    }
+}
+
 enum Theme {
     static let bg = Color(red: 13 / 255, green: 13 / 255, blue: 18 / 255)
     static let magenta = Color(red: 1, green: 46 / 255, blue: 147 / 255)
