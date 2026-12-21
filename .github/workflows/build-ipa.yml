@@ -30,8 +30,13 @@ jobs:
           path: data-repo
       - run: mv data-repo/data data && test -f data/manifest.json
 
-      - name: Show Xcode
-        run: xcodebuild -version
+      # Images ship several Xcodes and the default is often an older one; take the newest
+      # so every runner builds with the latest SDK (Liquid Glass needs the iOS 26 SDK).
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -70,11 +75,23 @@ jobs:
 
       # Direct download link without login, e.g. on the iPhone:
       # https://github.com/<owner>/<repo>/releases/download/latest/Leonida100.ipa
+      # First runner to finish a commit publishes it; later runners of the same commit
+      # see the commit id in the release notes and leave the release alone.
       - name: Publish to "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || \
-            gh release create latest --prerelease --title "Latest build" \
-              --notes "Unsigned IPA from the newest successful CI build. Install with FlekDeck / LiveContainer."
-          gh release upload latest Leonida100.ipa --clobber
+          if gh release view latest --json body --jq .body 2>/dev/null | grep -q "$GITHUB_SHA"; then
+            echo "Commit $GITHUB_SHA is already published by another runner; not overwriting."
+            exit 0
+          fi
+          NOTES="Unsigned IPA, install with FlekDeck / LiveContainer.
+
+          Commit: $GITHUB_SHA
+          Built on: ${{ matrix.runner }}, $(xcodebuild -version | head -1)"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Leonida100.ipa --clobber
+            gh release edit latest --notes "$NOTES"
+          else
+            gh release create latest Leonida100.ipa --prerelease --title "Latest build" --notes "$NOTES"
+          fi

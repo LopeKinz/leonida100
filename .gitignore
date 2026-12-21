@@ -8,3 +8,4 @@ DerivedData/
 # Content lives in the leonida100-data repository (checked out here by CI).
 data/
 test.txt
+Leonida100/Info.plist
