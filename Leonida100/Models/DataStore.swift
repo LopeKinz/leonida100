@@ -103,9 +103,9 @@ final class DataStore: ObservableObject {
         let manifest = try load(Manifest.self, "manifest.json", readFile)
         var mapPoints: [String: [MapPoint]] = [:]
         for name in manifest.files where name.hasPrefix("map/") && name != "map/index.json" {
-            for layer in try load(MapFile.self, name, readFile).layers { mapPoints[layer.key] = layer.points }
+            for layer in try load(MapFile.self, name, readFile).layers { mapPoints[layer.key, default: []] += layer.points }
         }
-        let map = manifest.files.contains("map/index.json") ? try load(MapIndex.self, "map/index.json", readFile) : nil
+        let map = manifest.files.contains("map/index.json") ? try load(MapIndex.self, "map/index.json", readFile).mergingDuplicateLayers() : nil
         var items: [String: ItemFile] = [:]
         for name in manifest.files where name.hasPrefix("items/") {
             let file = try load(ItemFile.self, name, readFile)

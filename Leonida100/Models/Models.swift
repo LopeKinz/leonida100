@@ -324,3 +324,31 @@ struct GameData {
         return chapters.chapters.first { $0.number == n }?.label ?? "Ch. \(n)"
     }
 }
+
+extension MapIndex {
+    /// The source splits some layers across two files under one key; treat each key as one layer.
+    func mergingDuplicateLayers() -> MapIndex {
+        var order: [String] = []
+        var merged: [String: MapLayerInfo] = [:]
+        for l in layers {
+            if let m = merged[l.key] {
+                merged[l.key] = MapLayerInfo(key: m.key, name: m.name, group: m.group, groupName: m.groupName,
+                                             icon: m.icon ?? l.icon, category: m.category ?? l.category,
+                                             collectible: m.collectible || l.collectible, file: m.file, count: m.count + l.count)
+            } else {
+                order.append(l.key)
+                merged[l.key] = l
+            }
+        }
+        return MapIndex(source: source, sourceUrl: sourceUrl, license: license, iconBase: iconBase,
+                        tiles: tiles, layers: order.compactMap { merged[$0] })
+    }
+
+    /// Everything except wildlife and ordinary vehicle spawns; exotic vehicles stay visible.
+    var defaultLayers: Set<String> {
+        let exotic: Set<String> = ["native_vehicle_unique", "native_vehicle_cars_super", "native_vehicle_cars_hyper"]
+        return Set(layers.filter { l in
+            l.group != "wildlife" && (!l.group.hasPrefix("native_vehicle_") || exotic.contains(l.group))
+        }.map(\.key))
+    }
+}

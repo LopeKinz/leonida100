@@ -6,7 +6,7 @@ struct MapTab: View {
     var body: some View {
         NavigationStack {
             if data.map != nil {
-                MapScreen(data: data, initialLayers: ["native_cocaine_flamingos"])
+                MapScreen(data: data, initialLayers: data.map?.defaultLayers ?? [])
             } else {
                 Text("No map data available.").foregroundStyle(.secondary)
             }
@@ -405,6 +405,8 @@ private struct LayerPicker: View {
                         Button("Show all") { selected = Set((data.map?.layers ?? []).map(\.key)) }
                             .buttonStyle(.bordered)
                         Button("Hide all") { selected.removeAll() }
+                            .buttonStyle(.bordered)
+                        Button("Default") { selected = data.map?.defaultLayers ?? [] }
                             .buttonStyle(.bordered)
                         Spacer()
                         Text("\(selected.count) of \(data.map?.layers.count ?? 0)")
