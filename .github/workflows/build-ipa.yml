@@ -89,9 +89,9 @@ jobs:
 
           Commit: $GITHUB_SHA
           Built on: ${{ matrix.runner }}, $(xcodebuild -version | head -1)"
-          if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest Leonida100.ipa --clobber
-            gh release edit latest --notes "$NOTES"
-          else
-            gh release create latest Leonida100.ipa --prerelease --title "Latest build" --notes "$NOTES"
-          fi
+          # Recreate instead of replacing the asset: GitHub shows a release's creation date,
+          # so a re-used release looks stale. The tag moves to the built commit; the
+          # download URL stays the same.
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest Leonida100.ipa --target "$GITHUB_SHA" --prerelease \
+            --title "Latest build $(date -u '+%Y-%m-%d %H:%M') UTC" --notes "$NOTES"
