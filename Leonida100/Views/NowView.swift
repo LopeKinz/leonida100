@@ -12,6 +12,7 @@ struct NowView: View {
         NavigationStack {
             List {
                 chapterSection
+                saveSection
                 missablesSection
                 openSection
                 missionsSection
@@ -36,6 +37,25 @@ struct NowView: View {
                 InfoLine(label: "Point of no return", text: "Starting \"\(pnr)\" ends this chapter. Finish the items below first.", color: Theme.magenta)
             }
             InfoLine(label: "Note", text: chapterInfo?.note)
+        }
+    }
+
+    /// GTA 6 has no mission replay and no New Game+, so a separate save is the only way back.
+    @ViewBuilder private var saveSection: some View {
+        if let next = data.missions.missions.first(where: { $0.chapter == chapter && !progress.isChecked($0.id) }),
+           let reasons = saveReasons(next, data) {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Save before \"\(next.name)\"", systemImage: "externaldrive.fill.badge.plus")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.magenta)
+                    Text("Make a manual save in a new slot first. There is no mission replay and no New Game+, and saving is blocked during missions.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(reasons, id: \.self) { Text("• \($0)").font(.caption) }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Next mission")
+            }
         }
     }
 
@@ -155,6 +175,16 @@ struct NowView: View {
         guard let file = data.itemsByCategory[cat.id] else { return nil }
         return file.items.filter { ($0.chapter ?? 0) <= chapter && !progress.isChecked($0.id) }.count
     }
+}
+
+/// Why a backup save before this mission is worth it, or nil if nothing is lost by starting it.
+func saveReasons(_ mission: Mission, _ data: GameData) -> [String]? {
+    var reasons = mission.missables ?? []
+    if data.chapters.chapters.contains(where: { $0.number == mission.chapter && $0.pointOfNoReturn == mission.name }),
+       !reasons.contains(where: { $0.contains("POINT OF NO RETURN") }) {
+        reasons.insert("Point of no return: starting it ends the chapter.", at: 0)
+    }
+    return reasons.isEmpty ? nil : reasons
 }
 
 struct LockedRow: View {

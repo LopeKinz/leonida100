@@ -67,8 +67,9 @@ struct MissionRow: View {
                         .strikethrough(progress.isChecked(mission.id))
                     Text("\(mission.character) · \(mission.region)")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    if !(mission.missables ?? []).isEmpty {
-                        Text("Has missable content").font(.caption2.bold()).foregroundStyle(Theme.magenta)
+                    if saveReasons(mission, data) != nil && !progress.isChecked(mission.id) {
+                        Label("Save before starting", systemImage: "externaldrive.fill.badge.plus")
+                            .font(.caption2.bold()).foregroundStyle(Theme.magenta)
                     }
                 }
             }

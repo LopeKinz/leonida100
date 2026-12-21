@@ -4,6 +4,7 @@ struct ChecklistView: View {
     let data: GameData
     @EnvironmentObject var progress: ProgressStore
     @State private var filter = "all"
+    @AppStorage("fastest100") private var fastest = false
 
     private let filters = [("all", "All"), ("open", "Open"), ("mandatory", "Mandatory"), ("done", "Done")]
 
@@ -20,6 +21,13 @@ struct ChecklistView: View {
                     }
                 }
                 .listRowBackground(Color.clear)
+                if fastest {
+                    Section {
+                        InfoLine(label: "Fastest 100%",
+                                 text: "Only what the in-game checklist needs: finished categories are hidden, and entries beyond the requirement don't count. About \(Int(progress.remainingHours(data).rounded())) h left.",
+                                 color: Theme.cyan)
+                    }
+                }
                 ForEach(data.checklist.groups) { group in
                     let cats = data.checklist.categories.filter { $0.group == group.id && matches($0) }
                     if !cats.isEmpty {
@@ -37,10 +45,17 @@ struct ChecklistView: View {
             }
             .screenBackground()
             .navigationTitle("100% Checklist")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Toggle(isOn: $fastest) { Label("Fastest 100%", systemImage: "hare.fill") }
+                        .toggleStyle(.button)
+                }
+            }
         }
     }
 
     private func matches(_ cat: ChecklistCategory) -> Bool {
+        if fastest && progress.isComplete(cat) { return false }
         switch filter {
         case "open": return !progress.isComplete(cat)
         case "mandatory": return cat.mandatory
@@ -90,12 +105,13 @@ struct CategoryDetailView: View {
     @State private var search = ""
     @State private var onlyAvailable = false
     @State private var hideDone = false
+    @AppStorage("fastest100") private var fastest = false
 
     private var itemFile: ItemFile? { data.itemsByCategory[category.id] }
 
     private var items: [Item] {
         (itemFile?.items ?? []).filter { item in
-            if hideDone && progress.isChecked(item.id) { return false }
+            if (hideDone || fastest) && progress.isChecked(item.id) { return false }
             if onlyAvailable, let ch = item.chapter, ch > progress.currentChapter { return false }
             guard !search.isEmpty else { return true }
             return [item.title, item.region, item.location, item.group].compactMap { $0 }
@@ -145,15 +161,20 @@ struct CategoryDetailView: View {
                     }
                 }
             }
-            if let itemFile, !itemFile.items.isEmpty {
+            if fastest && progress.isComplete(category) {
+                Section {
+                    Label("Requirement met. The remaining entries don't count towards 100%.", systemImage: "hare.fill")
+                        .font(.subheadline).foregroundStyle(Theme.cyan)
+                }
+            } else if let itemFile, !itemFile.items.isEmpty {
                 Section {
                     Toggle("Only available up to \(data.chapterName(progress.currentChapter))", isOn: $onlyAvailable)
-                    Toggle("Hide completed", isOn: $hideDone)
+                    if !fastest { Toggle("Hide completed", isOn: $hideDone) }
                     ForEach(items) { item in
                         ItemRow(data: data, item: item, category: category)
                     }
                 } header: {
-                    Text("Entries (\(items.count))")
+                    Text(fastest ? "Entries (\(items.count)) · \(category.required - progress.count(category)) more needed" : "Entries (\(items.count))")
                 }
             }
         }
