@@ -6,7 +6,7 @@ struct MapTab: View {
     var body: some View {
         NavigationStack {
             if data.map != nil {
-                MapScreen(data: data, initialLayers: data.map?.defaultLayers ?? [])
+                MapScreen(data: data, initialLayers: MapScreen.savedLayers ?? data.map?.defaultLayers ?? [], remembersLayers: true)
             } else {
                 Text("No map data available.").foregroundStyle(.secondary)
             }
@@ -68,8 +68,17 @@ struct MapScreen: View {
     /// Below this zoom, nearby markers merge into numbered clusters.
     private static let clusterZoom = 12.5
 
-    init(data: GameData, initialLayers: Set<String>, focus: MapPoint? = nil) {
+    /// Only the Map tab remembers its layer choice; maps opened from a category or search don't.
+    private let remembersLayers: Bool
+    private static let savedLayersKey = "mapLayers"
+
+    static var savedLayers: Set<String>? {
+        (UserDefaults.standard.array(forKey: savedLayersKey) as? [String]).map(Set.init)
+    }
+
+    init(data: GameData, initialLayers: Set<String>, focus: MapPoint? = nil, remembersLayers: Bool = false) {
         self.data = data
+        self.remembersLayers = remembersLayers
         _selectedLayers = State(initialValue: initialLayers)
         _zoom = State(initialValue: focus == nil ? 9.6 : 14)
         _center = State(initialValue: focus.map { CGPoint(x: $0.x, y: $0.y) } ?? CGPoint(x: 0.5, y: 0.55))
@@ -94,7 +103,10 @@ struct MapScreen: View {
                 requestTiles(geo.size)
                 requestIcons()
             }
-            .onChange(of: selectedLayers) { requestIcons() }
+            .onChange(of: selectedLayers) {
+                requestIcons()
+                if remembersLayers { UserDefaults.standard.set(Array(selectedLayers), forKey: Self.savedLayersKey) }
+            }
             .onChange(of: zoom) { requestTiles(geo.size) }
             .onChange(of: center) { requestTiles(geo.size) }
             .onChange(of: geo.size) { requestTiles(geo.size) }
