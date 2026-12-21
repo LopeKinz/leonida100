@@ -39,6 +39,7 @@ struct RootView: View {
                 StoryView(data: data)
                     .tabItem { Label("Story", systemImage: "book.fill") }
             }
+            .minimizingTabBar()
         } else {
             VStack(spacing: 12) {
                 ProgressView()

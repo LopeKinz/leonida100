@@ -247,7 +247,7 @@ struct ItemDetailView: View {
                 InfoLine(label: "Tip", text: item.tip)
                 SourceLinks(sources: item.sources, video: item.video)
             }
-            .glassCard()
+            .card()
             .padding()
         }
         .screenBackground()

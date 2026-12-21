@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# A newer push supersedes a running build, so an older commit can't publish over a newer one.
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
 jobs:
   build:
     # GitHub's macOS pools are often congested; build on every image in parallel and

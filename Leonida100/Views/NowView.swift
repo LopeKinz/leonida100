@@ -193,7 +193,7 @@ struct MissableDetailView: View {
                 InfoLine(label: "Note", text: missable.note)
                 SourceLinks(sources: missable.sources)
             }
-            .glassCard()
+            .card()
             .padding()
         }
         .screenBackground()

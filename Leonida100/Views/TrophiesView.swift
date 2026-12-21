@@ -118,7 +118,7 @@ struct TrophyDetailView: View {
                 InfoLine(label: "Comes with 100%", text: trophy.comesWith100 == true ? "Yes — unlocks naturally on the way to A Long Road." : nil)
                 SourceLinks(sources: trophy.sources)
             }
-            .glassCard()
+            .card()
             .padding()
         }
         .screenBackground()

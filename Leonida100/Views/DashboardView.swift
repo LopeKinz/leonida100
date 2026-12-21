@@ -71,6 +71,9 @@ struct DashboardView: View {
             VStack(spacing: 2) {
                 Text(String(format: "%.1f%%", value))
                     .font(.system(size: 44, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: value))
+                    .animation(.spring(duration: 0.5), value: value)
                 Text("A Long Road")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -97,7 +100,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .glassCard()
+        .card()
     }
 
     private var stats: some View {
@@ -109,7 +112,7 @@ struct DashboardView: View {
             stat("~\(Int(progress.remainingHours(data).rounded())) h", "remaining")
             stat(chapter, "current")
         }
-        .glassCard()
+        .card()
     }
 
     private var trophiesLink: some View {
@@ -126,7 +129,7 @@ struct DashboardView: View {
                 }
                 Image(systemName: "chevron.right").foregroundStyle(.secondary)
             }
-            .glassCard()
+            .card()
         }
         .buttonStyle(.plain)
     }
@@ -154,7 +157,7 @@ struct DashboardView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
+        .card()
     }
 
     private var dataInfo: some View {
@@ -186,7 +189,7 @@ struct DashboardView: View {
             .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
+        .card()
     }
 }
 

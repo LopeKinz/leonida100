@@ -4,35 +4,54 @@ enum Theme {
     static let bg = Color(red: 13 / 255, green: 13 / 255, blue: 18 / 255)
     static let magenta = Color(red: 1, green: 46 / 255, blue: 147 / 255)
     static let cyan = Color(red: 0, green: 229 / 255, blue: 1)
+    static let surface = Color.white.opacity(0.055)
     static let gradient = LinearGradient(colors: [magenta, cyan], startPoint: .leading, endPoint: .trailing)
 }
 
-struct GlassCard: ViewModifier {
+/// Content-layer surface. Liquid Glass belongs to floating controls only (bars, map
+/// overlays), never to cards inside a scroll view, so cards get a quiet fill instead.
+struct Card: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        // Liquid Glass needs the iOS 26 SDK (Swift 6.2 toolchain); older toolchains get the material fallback.
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content
-                .padding()
-                .glassEffect(.regular, in: shape)
-        } else {
-            content
-                .padding()
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(Color.white.opacity(0.08), lineWidth: 1))
-        }
-        #else
         content
             .padding()
-            .background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(Color.white.opacity(0.08), lineWidth: 1))
+            .background(Theme.surface, in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+    }
+}
+
+/// Floating control over full-bleed content (the map): Liquid Glass on iOS 26, material before.
+struct FloatingGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        // Liquid Glass needs the iOS 26 SDK (Swift 6.2 toolchain).
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: Capsule())
+        } else {
+            content.background(.ultraThinMaterial, in: Capsule())
+        }
+        #else
+        content.background(.ultraThinMaterial, in: Capsule())
         #endif
     }
 }
 
 extension View {
-    func glassCard() -> some View { modifier(GlassCard()) }
+    func card() -> some View { modifier(Card()) }
+    func floatingGlass() -> some View { modifier(FloatingGlass()) }
+
+    /// iOS 26: the tab bar shrinks while scrolling so lists get the screen.
+    @ViewBuilder func minimizingTabBar() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
 }
 
 struct ProgressBar: View {
@@ -113,9 +132,15 @@ struct CheckButton: View {
             Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
                 .foregroundStyle(checked ? Theme.cyan : .white.opacity(0.35))
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: checked)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.success, trigger: checked)
+        .accessibilityLabel(checked ? "Done" : "Not done")
+        .accessibilityAddTraits(checked ? .isSelected : [])
     }
 }
 

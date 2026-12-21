@@ -128,7 +128,7 @@ struct MapScreen: View {
         .font(.caption2)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(.ultraThinMaterial, in: Capsule())
+        .floatingGlass()
         .padding(.bottom, 8)
     }
 

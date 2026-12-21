@@ -104,7 +104,7 @@ struct MissionDetailView: View {
                 }
                 SourceLinks(sources: mission.sources)
             }
-            .glassCard()
+            .card()
             .padding()
         }
         .screenBackground()
