@@ -103,6 +103,7 @@ struct MissionDetailView: View {
                 InfoLine(label: "Unlocks", text: mission.unlocks?.joined(separator: "\n"))
                 InfoLine(label: "Missable", text: mission.missables?.joined(separator: "\n"), color: Theme.magenta)
                 InfoLine(label: "Unlocked after this mission", text: unlockedSummary)
+                InfoLine(label: "Side quests gone once this starts", text: closedSideQuests, color: Theme.magenta)
                 ForEach(Array(data.choices.decisions.filter { $0.mission == mission.name }.enumerated()), id: \.offset) { _, decision in
                     DecisionCard(decision: decision)
                 }
@@ -117,6 +118,11 @@ struct MissionDetailView: View {
     }
 
     private var unlocked: [Item] { data.itemsUnlocked(by: mission) }
+
+    private var closedSideQuests: String? {
+        let gone = (data.itemsByCategory["optional"]?.items ?? []).filter { $0.availableUntil == mission.id && !progress.isChecked($0.id) }
+        return gone.isEmpty ? nil : gone.map(\.title).joined(separator: "\n")
+    }
 
     private var unlockedSummary: String? {
         let byCategory = Dictionary(grouping: unlocked) { item in

@@ -81,6 +81,8 @@ struct Item: Decodable, Identifiable {
     let group: String?
     /// Story mission after which this entry becomes available.
     let unlockedBy: String?
+    /// Story mission that makes this entry disappear (missable side jobs).
+    let availableUntil: String?
 }
 
 /// A place copied from an existing map point (the data check rejects invented coordinates).
@@ -340,6 +342,8 @@ struct GameData {
     func layers(showing items: Set<String>) -> Set<String> {
         Set(mapPoints.filter { _, points in points.contains { $0.item.map(items.contains) ?? false } }.keys)
     }
+
+    func mission(_ id: String) -> Mission? { missions.missions.first { $0.id == id } }
 
     func chapterName(_ n: Int?) -> String {
         guard let n else { return "Unknown" }

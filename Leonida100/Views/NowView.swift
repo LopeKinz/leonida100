@@ -14,6 +14,7 @@ struct NowView: View {
                 chapterSection
                 saveSection
                 missablesSection
+                sideQuestsSection
                 openSection
                 missionsSection
                 decisionsSection
@@ -72,6 +73,35 @@ struct NowView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.title).font(.subheadline.weight(.semibold))
                                 Text("Deadline: \(m.deadline)").font(.caption).foregroundStyle(Theme.magenta)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Side quests only show up once they can actually be started, and vanish when done or gone.
+    @ViewBuilder private var sideQuestsSection: some View {
+        if let optional = data.category("optional") {
+            let quests = (data.itemsByCategory["optional"]?.items ?? []).filter { !progress.isChecked($0.id) && progress.isAvailable($0, data) }
+            if !quests.isEmpty {
+                Section("Side quests you can do now (\(quests.count))") {
+                    ForEach(quests) { quest in
+                        HStack(alignment: .top, spacing: 10) {
+                            CheckButton(checked: false) { progress.toggle(quest.id, category: optional) }
+                            NavigationLink {
+                                ItemDetailView(data: data, item: quest, category: optional)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(quest.title).font(.subheadline.weight(.semibold))
+                                    if let place = [quest.group, quest.region].compactMap({ $0 }).first {
+                                        Text(place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                    if let until = quest.availableUntil.flatMap(data.mission) {
+                                        Text("Gone once you start \"\(until.name)\"").font(.caption2.bold()).foregroundStyle(Theme.magenta)
+                                    }
+                                }
                             }
                         }
                     }
@@ -185,6 +215,19 @@ func saveReasons(_ mission: Mission, _ data: GameData) -> [String]? {
         reasons.insert("Point of no return: starting it ends the chapter.", at: 0)
     }
     return reasons.isEmpty ? nil : reasons
+}
+
+extension ProgressStore {
+    /// Unlocked (by its mission, else by chapter) and not yet gone. Unknown chapter = not shown.
+    func isAvailable(_ item: Item, _ data: GameData) -> Bool {
+        if let until = item.availableUntil.flatMap(data.mission),
+           isChecked(until.id) || until.chapter < currentChapter { return false }
+        if let mission = item.unlockedBy.flatMap(data.mission) {
+            return isChecked(mission.id) || mission.chapter < currentChapter
+        }
+        guard let chapter = item.chapter else { return false }
+        return chapter <= currentChapter
+    }
 }
 
 struct LockedRow: View {
