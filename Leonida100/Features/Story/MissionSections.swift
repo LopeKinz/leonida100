@@ -1,0 +1,413 @@
+import SwiftUI
+
+/// What has to be played before this mission opens.
+struct PrerequisiteSection: View {
+    let play: Playthrough
+    let mission: Mission
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let toGo = play.path(to: mission).filter { !play.isDone($0.id) }.count - 1
+        PageSection("Not open yet", detail: toGo == 1 ? "1 mission to go" : "\(toGo) missions to go") {
+            VStack(spacing: 0) {
+                ForEach(play.prerequisites(of: mission)) { needed in
+                    if play.isDone(needed.id) { row(needed, isDone: true).accessibilityElement(children: .combine).accessibilityValue("Done") } else {
+                        Button { router.open(.mission(needed.id)) } label: { row(needed, isDone: false) }
+                            .buttonStyle(.row)
+                            .accessibilityValue("Not done")
+                    }
+                }
+            }
+            .padding(.horizontal, Space.margin)
+        }
+    }
+
+    private func row(_ needed: Mission, isDone: Bool) -> some View {
+        HStack(spacing: 12) {
+            MissionShield(number: needed.number, size: 21).opacity(isDone ? 0.55 : 1)
+            Text(needed.name)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(isDone ? .inkTertiary : .ink)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: isDone ? "checkmark" : "chevron.right")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(isDone ? Color.go : .track)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: 54)
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+}
+
+struct NoReturnBand: View {
+    let mission: Mission
+    let chapter: Chapter?
+    let isDone: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var text: String {
+        let name = chapter?.shortLabel ?? "the chapter"
+        return isDone ? "This mission ended \(name)." : "This mission ends \(name). Save in a new slot first."
+    }
+
+    var body: some View {
+        let columns = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        HazardBand {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Point of no return").headingFont(26).foregroundStyle(.caution).accessibilityAddTraits(.isHeader)
+                Text(text).font(.callout).foregroundStyle(.ink)
+                columns {
+                    list("You lose", mission.loses, symbol: "xmark", color: .caution)
+                    list("You keep", mission.keeps, symbol: "checkmark", color: .go)
+                }
+                .padding(.top, 12)
+            }
+        }
+    }
+
+    @ViewBuilder private func list(_ title: String, _ lines: [String]?, symbol: String, color: Color) -> some View {
+        if let lines, !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).headingFont(20).foregroundStyle(color)
+                ForEach(lines, id: \.self) { line in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: symbol).font(.footnote.weight(.bold)).foregroundStyle(color).frame(minWidth: 18).accessibilityHidden(true)
+                        Text(line).font(.subheadline.weight(.medium)).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+// MARK: - Before and during the mission
+
+/// What this mission takes away is a road that ends where the mission starts. Its own hints
+/// belong on that road only when the mission closes a chapter; otherwise they happen on the way.
+struct PreparationSection: View {
+    let data: GameData
+    let mission: Mission
+    @Environment(ProgressStore.self) private var progress
+
+    private enum Stop: Identifiable {
+        case deadline(Playthrough.Deadline)
+        case hint(id: String, text: String)
+
+        var id: String {
+            switch self {
+            case .deadline(let deadline): return deadline.id
+            case .hint(let id, _): return id
+            }
+        }
+    }
+
+    /// The text is part of the id: after an update that adds or moves a hint, a tick must not end up on another one.
+    private var hints: [Stop] {
+        distinct(mission.missables ?? []).map { .hint(id: "todo-\(mission.id)-\($0)", text: $0) }
+    }
+
+    var body: some View {
+        let play = progress.play(data), endsChapter = play.endsChapter(mission)
+        // Ticked ones stay on the road.
+        let before = play.endings(with: mission).map(Stop.deadline) + (endsChapter ? hints : [])
+        if !before.isEmpty {
+            let done = before.map { isDone($0, play) }
+            PageSection("Do this first", detail: count(done)) {
+                VStack(spacing: 0) {
+                    ForEach(Array(before.enumerated()), id: \.element.id) { i, stop in
+                        let above: RoadPiece = i == 0 ? .none : done[i - 1] ? .lit : .open, below: RoadPiece = done[i] ? .lit : .open
+                        switch stop {
+                        case .deadline(let deadline): DeadlineStop(data: data, deadline: deadline, above: above, below: below)
+                        case .hint(let id, let text): HintStop(id: id, text: text, above: above, below: below)
+                        }
+                    }
+                    RoadStop(above: done.last == true ? .lit : .open, below: .none) { HazardGate() } content: {
+                        Text("\(mission.name) starts here")
+                            .headingFont(20)
+                            .foregroundStyle(.caution)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 52)
+                    }
+                }
+            }
+        }
+        if !endsChapter, !hints.isEmpty {
+            PageSection("Do not miss", detail: count(hints.map { isDone($0, play) })) {
+                VStack(spacing: 0) {
+                    ForEach(hints) { stop in
+                        if case .hint(let id, let text) = stop { HintStop(id: id, text: text, above: .none, below: .none) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func isDone(_ stop: Stop, _ play: Playthrough) -> Bool {
+        switch stop {
+        case .deadline(let deadline): return play.isDone(deadline)
+        case .hint(let id, _): return play.isDone(id)
+        }
+    }
+
+    private func count(_ done: [Bool]) -> String { "\(done.filter { $0 }.count) of \(done.count)" }
+}
+
+/// A hint from the mission's own text, with a tick but no page behind it.
+private struct HintStop: View {
+    let id: String
+    let text: String
+    let above: RoadPiece
+    let below: RoadPiece
+    @Environment(ProgressStore.self) private var progress
+
+    var body: some View {
+        let isDone = progress.active.checked.contains(id)
+        let toggle = {
+            withAnimation(.snappy(duration: 0.35)) {
+                progress.undoable(isDone ? "Step is open again" : "Step done") { progress.toggle(id) }
+            }
+        }
+        RoadStop(above: above, below: below) {
+            TickButton(isOn: isDone, label: text, ring: .caution, size: 30, onRoad: above != .none || below != .none, action: toggle)
+        } content: {
+            Button(action: toggle) {
+                Text(text)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(isDone ? .inkTertiary : .ink)
+                    .multilineTextAlignment(.leading)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            }
+            .buttonStyle(.row)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+// MARK: - Story
+
+/// What happens and what your choices lead to. Hidden for missions further down the road.
+struct MissionStorySection: View {
+    let mission: Mission
+    let decisions: [Decision]
+    /// Finished or startable now.
+    let isOpen: Bool
+    @Binding var isRevealed: Bool
+
+    var body: some View {
+        if mission.description != nil || !decisions.isEmpty {
+            if isOpen || isRevealed {
+                if let description = mission.description {
+                    PageSection("What you do") {
+                        Text(description).font(.body).lineSpacing(3).foregroundStyle(.ink).padding(.horizontal, Space.margin)
+                    }
+                }
+                if !decisions.isEmpty {
+                    PageSection(decisions.count == 1 ? "Your choice" : "Your choices") {
+                        VStack(alignment: .leading, spacing: 24) {
+                            ForEach(decisions) { DecisionCards(decision: $0) }
+                        }
+                        .padding(.horizontal, Space.margin)
+                    }
+                }
+            } else {
+                PageSection("What you do") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(decisions.isEmpty ? "Hidden because it tells you what happens." : "Hidden because it tells you what happens and what your choice leads to.")
+                            .font(.body).foregroundStyle(.inkSecondary)
+                        Button { withAnimation(.easeOut(duration: 0.25)) { isRevealed = true } } label: { Label("Show spoilers", systemImage: "eye.fill") }
+                            .buttonStyle(.secondary)
+                    }
+                    .padding(.horizontal, Space.margin)
+                }
+            }
+        }
+    }
+}
+
+private struct DecisionCards: View {
+    let decision: Decision
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let title = decision.title { Text(title).font(.headline).foregroundStyle(.ink).accessibilityAddTraits(.isHeader) }
+            ForEach(decision.options) { option in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(option.choice).font(.headline).foregroundStyle(.ink)
+                    if !option.immediate.isEmpty { Text(option.immediate) }
+                    if !option.longTerm.isEmpty { Text("Later: ").fontWeight(.semibold).foregroundStyle(Color.ink) + Text(option.longTerm) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        ChoiceTags(option: option)
+                    }
+                    .padding(.top, 2)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.inkSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+// MARK: - Afterwards
+
+struct AfterwardsSection: View {
+    let data: GameData
+    let mission: Mission
+
+    /// Entries that open, by category. Later parts of a side-quest chain wait for the part before them.
+    private var opened: [(category: ChecklistCategory, items: [Item])] {
+        let items = Dictionary(grouping: data.itemsUnlocked(by: mission).filter { $0.after == nil }) { data.category(ofItem: $0.id)?.id ?? "" }
+        return data.checklist.categories.compactMap { category in items[category.id].map { (category, $0) } }
+    }
+
+    var body: some View {
+        let opened = opened, trophies = data.trophies(earnedBy: mission)
+        let rewards = mission.rewards ?? [], unlocks = mission.unlocks ?? []
+        if !(opened.isEmpty && trophies.isEmpty && rewards.isEmpty && unlocks.isEmpty) {
+            PageSection("Afterwards") {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !rewards.isEmpty { facts("You get", rewards, symbol: "gift.fill") }
+                    if !unlocks.isEmpty { facts("Opens up", unlocks, symbol: "lock.open.fill") }
+                    ForEach(opened, id: \.category.id) { group in
+                        // A long list has its own screen.
+                        if group.category.id == "optional" || group.items.count <= 3 {
+                            ForEach(group.items) { EntryRow(data: data, item: $0) }
+                        } else {
+                            OpenedCategoryRow(data: data, category: group.category, count: group.items.count)
+                        }
+                    }
+                    ForEach(trophies) { TrophyEarnedRow(data: data, trophy: $0) }
+                }
+            }
+        }
+    }
+
+    private func facts(_ title: String, _ lines: [String], symbol: String) -> some View {
+        FactRow(symbol: symbol) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.footnote.weight(.medium)).foregroundStyle(.inkTertiary)
+                ForEach(lines, id: \.self) { Text($0).font(.callout.weight(.medium)).foregroundStyle(.ink) }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.vertical, 5)
+        .overlay(alignment: .bottom) { Hairline() }
+        .padding(.horizontal, Space.margin)
+    }
+}
+
+private struct OpenedCategoryRow: View {
+    let data: GameData
+    let category: ChecklistCategory
+    let count: Int
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        LinkRow(title: category.name, detail: "\(count) open up") { router.open(.category(category.id)) } icon: {
+            SymbolDisc(category, data: data, size: 36)
+        }
+    }
+}
+
+private struct TrophyEarnedRow: View {
+    let data: GameData
+    let trophy: Trophy
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let isEarned = progress.play(data).isEarned(trophy)
+        LinkRow(title: trophy.name, detail: isEarned ? "\(trophy.grade) trophy, earned" : "\(trophy.grade) trophy") { router.open(.trophy(trophy.id)) } icon: {
+            Medal(grade: Grade(trophy.grade), isEarned: isEarned, size: 36) { Image(systemName: "trophy.fill").font(.system(size: 15)) }
+        }
+    }
+}
+
+private struct LinkRow<Icon: View>: View {
+    let title: String
+    let detail: String
+    let action: () -> Void
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                icon
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.semibold)).foregroundStyle(.ink)
+                    Text(detail).font(.subheadline).foregroundStyle(.inkSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.track).accessibilityHidden(true)
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 60)
+        }
+        .buttonStyle(.row)
+        .overlay(alignment: .bottom) { Hairline() }
+        .padding(.horizontal, Space.margin)
+    }
+}
+
+// MARK: - Neighbours
+
+/// The missions before and after this one in story order.
+struct NeighbourButtons: View {
+    let previous: Mission?
+    let next: Mission?
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            if let previous { button(previous, isNext: false) }
+            if let next { button(next, isNext: true) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Space.margin)
+        .padding(.top, Space.section)
+    }
+
+    private func button(_ mission: Mission, isNext: Bool) -> some View {
+        Button { open(mission) } label: {
+            HStack(spacing: 8) {
+                if !isNext { chevron("chevron.left") }
+                VStack(alignment: isNext ? .trailing : .leading, spacing: 1) {
+                    Text("\(mission.number)").font(.footnote.weight(.medium)).foregroundStyle(.inkTertiary)
+                    Text(mission.name).font(.subheadline.weight(.semibold)).foregroundStyle(.ink)
+                }
+                .multilineTextAlignment(isNext ? .trailing : .leading)
+                .frame(maxWidth: .infinity, alignment: isNext ? .trailing : .leading)
+                if isNext { chevron("chevron.right") }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity)
+            .background(.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.row)
+        .accessibilityLabel("\(isNext ? "Next" : "Previous") mission, \(mission.number), \(mission.name)")
+    }
+
+    /// Going back and forth must not pile up screens: the one you came from is a step back.
+    private func open(_ mission: Mission) {
+        let path = router.paths[router.tab] ?? []
+        if path.dropLast().last == .mission(mission.id) { router.paths[router.tab] = Array(path.dropLast()) } else { router.open(.mission(mission.id)) }
+    }
+
+    private func chevron(_ name: String) -> some View {
+        Image(systemName: name).font(.footnote.weight(.bold)).foregroundStyle(.inkSecondary)
+    }
+}
