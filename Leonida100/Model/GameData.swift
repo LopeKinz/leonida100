@@ -52,6 +52,7 @@ final class GameData: Sendable {
     struct PlacedMarker {
         let layer: MapLayerInfo
         let point: MapPoint
+        var position: CGPoint { CGPoint(x: point.x, y: point.y) }
     }
 
     enum LoadError: Error {
@@ -185,6 +186,19 @@ final class GameData: Sendable {
         guard let id = point.id else { return false }
         if let item = itemByPoint[id] { return checked.contains(item) }
         return itemsByPoint[id]?.allSatisfy(checked.contains) ?? checked.contains(id)
+    }
+
+    /// Whether place and directions of an entry fit this marker of it. They do not for one copy of a magazine among many.
+    func describes(_ item: Item, _ point: MapPoint) -> Bool {
+        markers(of: item).allSatisfy { hypot($0.point.x - point.x, $0.point.y - point.y) * MapDistance.metres < 500 }
+    }
+
+    /// The nearest town or district on the map, if there is one within 2.5 km.
+    func nearestName(to point: MapPoint) -> String? {
+        let named = mapPlaces.filter { ["town", "district", "place"].contains($0.kind) }
+            .map { (name: $0.name, metres: hypot($0.x - point.x, $0.y - point.y) * MapDistance.metres) }
+            .min { $0.metres < $1.metres }
+        return named.flatMap { $0.metres < 2500 ? "Near \($0.name)" : nil }
     }
 
     /// The entry a whole layer stands for (a card album), unless several share it (races on one track).

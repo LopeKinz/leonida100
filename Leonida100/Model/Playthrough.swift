@@ -217,12 +217,20 @@ struct Playthrough {
 
     /// Open markers around a place that still count: nothing the checklist has enough of or that opens in a later chapter.
     func openSpots(near place: MapSpot, within metres: Double = 250) -> Int {
+        guard chapter > 0 else { return 0 }  // no free roam in the Prologue
         let wanted = Set(data.checklist.categories.filter { $0.group == "exploration" && !isComplete($0) && ($0.unlockChapter ?? 0) <= chapter }.map(\.id))
         let radius = metres / MapDistance.metres
         return (data.map?.layers ?? []).reduce(0) { sum, layer in
             guard let category = layer.category, wanted.contains(category), let points = data.points[layer.key] else { return sum }
-            return sum + points.filter { hypot($0.x - place.x, $0.y - place.y) < radius && !isFound($0) }.count
+            return sum + points.filter { hypot($0.x - place.x, $0.y - place.y) < radius && !isFound($0) && counts($0, in: layer) }.count
         }
+    }
+
+    /// A find that moves a counter: for its entry, for one it hosts or for the set its layer is. A pool table without an opponent does not.
+    private func counts(_ point: MapPoint, in layer: MapLayerInfo) -> Bool {
+        if let item = data.item(of: point) { return item.amount != 0 }
+        let hosted = data.items(at: point)
+        return hosted.isEmpty ? layer.collectible && data.album(layer) != nil : hosted.contains { $0.amount != 0 }
     }
 }
 

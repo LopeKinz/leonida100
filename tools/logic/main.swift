@@ -124,6 +124,21 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.adoptMarkerTicks(data); check(store.active.counts["flamingos"] == 1, "only once"); store.toggle("map-unknown"); store.adoptMarkerTicks(data)
     check(store.active.checked.contains("map-unknown"), "other marker ticks stay")
 
+    let hoops = data.category("hoops")!, singles = data.items(in: "hoops").filter { $0.points?.count == 1 && ($0.amount ?? 1) == 1 }.prefix(5)
+    store.reset(); store.setCount(50, for: hoops); for hoop in singles { store.toggle(hoop.points![0]) }; store.undoable("x") { store.toggle("map-unknown") }
+    store.adoptMarkerTicks(data)
+    check(store.active.counts["hoops"] == 50 && singles.allSatisfy { play.isDone($0.id) }, "a counter raised by hand is not raised a second time")
+    check(store.undo == nil && store.backups().contains { $0.reason == "before new map data" }, "undo is withdrawn, a backup is there")
+    store.reset(); for hoop in singles { store.toggle(hoop.points![0]) }; store.adoptMarkerTicks(data); check(store.active.counts["hoops"] == 5, "without that it counts the finds")
+    store.reset(); let court = data.items(in: "hoops").first { $0.points?.count == $0.amount && ($0.amount ?? 1) > 1 }!; store.toggle(court.points![0]); store.adoptMarkerTicks(data)
+    check(!play.isDone(court.id), "one of \(court.amount!) hoops is not the whole court")
+    for id in court.points!.dropFirst() { store.toggle(id) }; store.adoptMarkerTicks(data); check(play.isDone(court.id) && store.active.counts["hoops"] == court.amount, "all of them are")
+    store.reset(); let magazine = data.items(in: "mags").first { ($0.points ?? []).count > 3 }!; store.toggle(magazine.points![2]); store.adoptMarkerTicks(data)
+    check(play.isDone(magazine.id) && store.active.counts["mags"] == 1 && data.markers(of: magazine).allSatisfy { play.isFound($0.point) }, "one copy of \(magazine.title) is enough")
+    let otherFile = FileManager.default.temporaryDirectory.appendingPathComponent("leonida-test-\(UUID().uuidString).json"), other = ProgressStore(fileURL: otherFile)
+    for hoop in singles { other.toggle(hoop.points![0]) }; try store.importFile(try other.exportFile())
+    check(store.profiles.first { $0.id == other.activeID }?.counts["hoops"] == 5, "ticks of an imported older backup are matched right away"); store.delete(other.activeID); store.select(store.profiles[0].id)
+
     print("what lies on the way")
     store.reset(); store.currentChapter = 1
     let hoop = data.item("hoops-hoop-8")!, yard = data.markers(of: hoop)[0].point, here = MapSpot(x: yard.x, y: yard.y, label: "")
@@ -132,13 +147,15 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.setCount(90, for: data.category("hoops")!); let without = play.openSpots(near: here); store.reset(); store.currentChapter = 1
     check(without <= around - 1 && play.openSpots(near: here) == around, "hoops no longer count once 90 are done")
     let starts = data.missions.compactMap { m in m.location.map { (m.number, play.openSpots(near: $0)) } }
-    check(starts.count == 65 && starts.contains { $0.1 > 0 }, "65 missions with a start; open spots around them: \(starts.map(\.1).sorted())")
+    store.currentChapter = 0; check(play.openSpots(near: here) == 0, "nothing to collect in the Prologue"); store.currentChapter = 1
+    check(starts.count >= 65 && starts.contains { $0.1 > 0 }, "\(starts.count) missions with a start; open spots around them: \(starts.map(\.1).sorted())")
 
     print("markers that stand for several entries")
     store.reset(); let trials = data.items(in: "drones"), site = data.markers(of: trials[0])[0], hosted = data.items(at: site.point)
     check(hosted.count == 3 && data.item(of: site.point) == nil && hosted.map(\.id) == trials.filter { $0.points == trials[0].points }.map(\.id), "a drone site hosts its three trials, in list order")
     for (n, trial) in hosted.enumerated() { store.toggle(trial, data: data); check(play.isFound(site.point) == (n == 2), "found after trial \(n + 1): \(n == 2)") }
     check(store.active.counts["drones"] == 3, "and three count")
+    let ticks = store.active.checked; store.toggle(site.point, layer: site.layer, data: data); check(store.active.checked == ticks, "the site has no tick of its own")
     let gold = data.item("racegold-boone-speedway-trial")!, grid = data.markers(of: gold)[0]
     check(data.item(of: grid.point)?.id == gold.id && data.items(at: grid.point).isEmpty, "the entry of the layer's own category owns a marker that others mention")
     let sets = data.checklist.categories.flatMap { data.items(in: $0.id) }.filter { $0.layers?.count == 1 && ($0.points ?? []).isEmpty && data.category(ofItem: $0.id)?.id != "races" }

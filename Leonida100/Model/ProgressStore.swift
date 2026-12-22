@@ -26,14 +26,6 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-extension Profile {
-    mutating func toggle(_ id: String, in category: ChecklistCategory, amount: Int) {
-        let step = checked.contains(id) ? -amount : amount
-        checked.formSymmetricDifference([id])
-        for target in [category.id] + (category.countsTowards ?? []) { counts[target] = max(0, (counts[target] ?? 0) + step) }
-    }
-}
-
 /// Everything the user owns, as written to Documents/progress.json and used for export/import.
 struct ProgressFile: Codable, Sendable {
     static let currentVersion = 1
@@ -81,6 +73,8 @@ final class ProgressStore {
     }
 
     @ObservationIgnored private let fileURL: URL
+    /// The data that ticks were last matched with, for profiles that are imported later.
+    @ObservationIgnored private var data: GameData?
     /// Encoding and writing happen here, in order, so a tick never waits for the disk.
     @ObservationIgnored private let disk = DispatchQueue(label: "progress.save", qos: .userInitiated)
     /// A write is on its way; changes made meanwhile go out together afterwards.
@@ -143,25 +137,44 @@ final class ProgressStore {
 
     /// Ticks or unticks an entry that counts towards a category (and, say, a vault towards bank jobs).
     func toggle(_ id: String, in category: ChecklistCategory, amount: Int = 1) {
-        change { $0.toggle(id, in: category, amount: amount) }
-    }
-
-    /// A data update can turn a map marker into part of a checklist entry. What was ticked on the
-    /// map before then counts for the entry, once all of its markers are found.
-    func adoptMarkerTicks(_ data: GameData) {
-        var adopted = false
-        for i in profiles.indices {
-            for item in Dictionary(grouping: profiles[i].checked.compactMap(data.entry(ofMarker:)), by: \.id).compactMap(\.value.first) {
-                let markers = item.points ?? []
-                guard markers.allSatisfy(profiles[i].checked.contains) else { continue }
-                profiles[i].checked.subtract(markers)
-                adopted = true
-                if !profiles[i].checked.contains(item.id), let category = data.category(ofItem: item.id) {
-                    profiles[i].toggle(item.id, in: category, amount: item.amount ?? 1)
-                }
+        change { profile in
+            let step = profile.checked.contains(id) ? -amount : amount
+            profile.checked.formSymmetricDifference([id])
+            for target in [category.id] + (category.countsTowards ?? []) {
+                profile.counts[target] = max(0, (profile.counts[target] ?? 0) + step)
             }
         }
-        if adopted { save() }
+    }
+
+    /// A data update can turn a map marker into a checklist entry: what was ticked on the map before is then a find of
+    /// that entry. One copy of a magazine is enough, a court with several hoops needs all of them.
+    func adoptMarkerTicks(_ data: GameData) {
+        self.data = data
+        let finds = profiles.map { profile in
+            Dictionary(profile.checked.compactMap(data.entry(ofMarker:)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }).values
+                .filter { ($0.amount ?? 1) < 2 || ($0.points ?? []).allSatisfy(profile.checked.contains) }
+        }
+        guard finds.contains(where: { !$0.isEmpty }) else { return }
+        backUp("before-new-map-data")
+        for (i, items) in finds.enumerated() {
+            for item in items {
+                profiles[i].checked.subtract(item.points ?? [])
+                profiles[i].checked.insert(item.id)
+            }
+            // These finds did not move a counter so far, but the player may have raised it by hand. So it is not added to,
+            // it only has to reach what is ticked.
+            for target in Set(items.flatMap { item in data.category(ofItem: item.id).map { [$0.id] + ($0.countsTowards ?? []) } ?? [] }) {
+                profiles[i].counts[target] = max(profiles[i].counts[target] ?? 0, ticked(for: target, by: profiles[i], data: data))
+            }
+        }
+        undo = nil  // it would take the finds away again
+        save()
+    }
+
+    /// What the ticked entries add up to for a category, with those of others that count for it as well.
+    private func ticked(for target: String, by profile: Profile, data: GameData) -> Int {
+        data.checklist.categories.filter { $0.id == target || $0.countsTowards?.contains(target) == true }
+            .flatMap { data.items(in: $0.id) }.filter { profile.checked.contains($0.id) }.reduce(0) { $0 + ($1.amount ?? 1) }
     }
 
     func toggle(_ item: Item, data: GameData) {
@@ -193,7 +206,8 @@ final class ProgressStore {
     /// album) the entry follows once the last marker of its layer is found.
     func toggle(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
         if let item = data.item(of: point) { return toggle(item, data: data) }
-        guard let id = point.id else { return }
+        // One that stands for several entries has no tick of its own.
+        guard let id = point.id, data.items(at: point).isEmpty else { return }
         guard layer.collectible, let set = data.album(layer) else { return toggle(id) }
         let members = (data.points[layer.key] ?? []).compactMap(\.id)
         // Only the last marker moves the entry: one ticked as a whole stays ticked.
@@ -376,6 +390,7 @@ final class ProgressStore {
         }
         if profiles.contains(where: { $0.id == incoming.activeID }) { activeID = incoming.activeID }
         save()
+        if let data { adoptMarkerTicks(data) }
         return incoming.profiles.count
     }
 }
