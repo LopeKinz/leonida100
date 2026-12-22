@@ -1,0 +1,168 @@
+import SwiftUI
+
+/// One checklist entry in a list: tick, name, place. Tapping the text opens it.
+struct EntryRow: View {
+    let data: GameData
+    let item: Item
+    /// Second line; nil = the place.
+    var detail: String?
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var amount: Text? { (item.amount ?? 1) > 1 ? Text("counts \(item.amount ?? 1)").font(.footnote) : nil }
+
+    var body: some View {
+        let isDone = progress.active.checked.contains(item.id), line = detail ?? item.region
+        let isFind = data.category(ofItem: item.id)?.isCollected == true
+        HStack(spacing: 6) {
+            TickButton(isOn: isDone, label: item.title) { progress.tick(item, data: data) }
+            Button { router.open(.item(item.id)) } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
+                        if let line, !line.isEmpty {
+                            if detail == nil { Text(line).placeFont(.callout).foregroundStyle(.inkSecondary) } else { Text(line).font(.subheadline).foregroundStyle(.inkSecondary) }
+                        }
+                        if typeSize.isAccessibilitySize { amount.foregroundStyle(.inkTertiary) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { amount.foregroundStyle(.inkTertiary) }
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.track)
+                }
+                .padding(.vertical, 7)
+                .frame(minHeight: 60)
+            }
+            .buttonStyle(.row)
+        }
+        .padding(.leading, Space.margin - 8)
+        .padding(.trailing, Space.margin)
+        .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([item.title, line, (item.amount ?? 1) > 1 ? "counts \(item.amount ?? 1)" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(isFind ? (isDone ? "Found" : "Not found") : isDone ? "Done" : "Not done")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { router.open(.item(item.id)) }
+        .accessibilityAction(named: isDone ? "Mark as open" : isFind ? "Mark as found" : "Mark as done") { progress.tick(item, data: data) }
+    }
+}
+
+/// One checklist category with its counter and bar. Tapping opens it.
+struct CategoryRow: View {
+    let data: GameData
+    let category: ChecklistCategory
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Large text, and dollar amounts sooner, leave no room for the name on the same line.
+        let isStacked = typeSize > (category.isMoney ? .large : .xxxLarge)
+        let line = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        let value = progress.active.counts[category.id] ?? 0, isDone = value >= category.required
+        Button { router.open(.category(category.id)) } label: {
+            HStack(alignment: .top, spacing: 14) {
+                SymbolDisc(category, data: data)
+                VStack(alignment: .leading, spacing: 6) {
+                    line {
+                        Text(category.name).font(.body.weight(.semibold)).foregroundStyle(.ink).multilineTextAlignment(.leading)
+                        if !isStacked { Spacer(minLength: 0) }
+                        CountLabel(value: category.amountText(value), needed: category.amountText(category.required), isDone: isDone)
+                            .minimumScaleFactor(0.7)
+                            .layoutPriority(1)
+                    }
+                    CountBar(value: value, needed: category.required, total: category.total)
+                    Text(category.status(value)).font(.subheadline).multilineTextAlignment(.leading).foregroundStyle(isDone ? Color.go : category.spare == 0 ? .caution : .inkTertiary)
+                }
+            }
+            .padding(.vertical, 13)
+        }
+        .buttonStyle(.row)
+        .padding(.horizontal, Space.margin)
+        .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 58) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(category.name)
+        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(category.status(value))")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { router.open(.category(category.id)) }
+    }
+}
+
+extension ChecklistCategory {
+    /// 18,000 as "$18,000" or "18000" as "18,000".
+    func amountText(_ value: Int) -> String { (isMoney ? "$" : "") + value.formatted(.number.locale(Locale(identifier: "en_US"))) }
+
+    /// What the number means right now.
+    func status(_ value: Int) -> String {
+        if value >= required { return "Complete" }
+        if let spare, !isMoney { return spare == 0 ? "Every one is needed" : "\(spare) spare" }
+        return "\(amountText(required - value)) to go"
+    }
+}
+
+/// A deadline as a stop on the road: ticking it drives the light on.
+struct DeadlineStop: View {
+    let data: GameData
+    let deadline: Playthrough.Deadline
+    let above: RoadPiece
+    let below: RoadPiece
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    private var isDone: Bool {
+        switch deadline {
+        case .missable(let m): return progress.play(data).isDone(m)
+        case .quest(let q): return progress.active.checked.contains(q.id)
+        }
+    }
+
+    private var detail: String? {
+        switch deadline {
+        case .missable(let m): return m.consequence
+        case .quest(let q): return data.missable(quest: q.id)?.consequence ?? data.mission(q.availableUntil).map { "Side quest. Gone once “\($0.name)” starts." }
+        }
+    }
+
+    private var trophy: String? {
+        switch deadline {
+        case .missable(let m): return m.trophyRisk
+        case .quest(let q): return data.missable(quest: q.id)?.trophyRisk
+        }
+    }
+
+    private func toggle() {
+        switch deadline {
+        case .missable(let m): progress.tick(m, data: data)
+        case .quest(let q): progress.tick(q, data: data)
+        }
+    }
+
+    var body: some View {
+        RoadStop(above: above, below: below) {
+            TickButton(isOn: isDone, label: deadline.title, ring: .caution, size: 30, onRoad: true, action: toggle)
+        } content: {
+            Button { router.open(deadline.route) } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
+                        if let detail, !isDone { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
+                        if trophy != nil, !isDone { CautionTag(text: "Trophy at risk", symbol: "trophy.fill").padding(.top, 3) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.track)
+                }
+                .padding(.vertical, 12)
+                .frame(minHeight: 60)
+            }
+            .buttonStyle(.row)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([deadline.title, isDone ? nil : detail, trophy == nil || isDone ? nil : "Trophy at risk"].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(isDone ? "Done" : "Not done")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { router.open(deadline.route) }
+        .accessibilityAction(named: isDone ? "Mark as open" : "Mark as done", toggle)
+    }
+}

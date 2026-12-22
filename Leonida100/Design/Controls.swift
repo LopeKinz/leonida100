@@ -1,0 +1,268 @@
+import SwiftUI
+
+/// The one button that ticks things off: an empty ring that fills. 44 pt target, spoken state.
+/// The haptic comes from RootView, because a ticked row may leave the screen at once.
+struct TickButton: View {
+    let isOn: Bool
+    /// What is being ticked, for VoiceOver.
+    let label: String
+    var ring: Color = .road
+    var size: CGFloat = 28
+    /// Sits on a road: opaque, with the road's dark casing around it.
+    var onRoad = false
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if onRoad {
+                    Circle().fill(.well).padding(-4)
+                    Circle().fill(.page)
+                }
+                Circle().strokeBorder(ring, lineWidth: 2.5).opacity(isOn ? 0 : 1)
+                Circle().fill(.go).scaleEffect(isOn || reduceMotion ? 1 : 0.4).opacity(isOn ? 1 : 0)
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.5, weight: .heavy))
+                    .foregroundStyle(.inkOnColor)
+                    .symbolEffect(.bounce, value: isOn && !reduceMotion)
+                    .opacity(isOn ? 1 : 0)
+            }
+            .frame(width: size, height: size)
+            .animation(.snappy(duration: 0.25), value: isOn)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(isOn ? "Done" : "Not done")
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// One line, or two at accessibility sizes, where no shrinking would make the words fit.
+private struct ButtonText: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 0.8)
+    }
+}
+
+/// Main action of a screen: teal, 54 pt high, one per screen.
+struct PrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+
+    private struct Face: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .modifier(ButtonText())
+                .foregroundStyle(isEnabled ? Color.inkOnColor : .inkSecondary)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(isEnabled ? Color.go : .surface, in: Capsule())
+                .opacity(configuration.isPressed ? 0.75 : 1)
+                .contentShape(Capsule())
+        }
+    }
+}
+
+/// Everything next to the main action.
+struct SecondaryButtonStyle: ButtonStyle {
+    var fill: Color = .well
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .modifier(ButtonText())
+            .foregroundStyle(.ink)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(fill, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.inkSecondary.opacity(0.3), lineWidth: 1.5))
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+}
+
+extension ButtonStyle where Self == SecondaryButtonStyle {
+    static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
+}
+
+/// Rows and cards that lead somewhere: dim while pressed instead of the list grey.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
+extension ButtonStyle where Self == RowButtonStyle {
+    static var row: RowButtonStyle { RowButtonStyle() }
+}
+
+/// Switch between two or three views of one screen.
+struct SegmentedSwitch<Value: Hashable>: View {
+    let title: String
+    let options: [(value: Value, name: String)]
+    @Binding var selection: Value
+    @Namespace private var thumb
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { option in
+                let selected = option.value == selection
+                Button {
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { selection = option.value }
+                } label: {
+                    Text(option.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .foregroundStyle(selected ? Color.inkOnColor : .inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background {
+                            if selected { Capsule().fill(.ink).matchedGeometryEffect(id: "thumb", in: thumb) }
+                        }
+                        .padding(.vertical, 3)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 3)
+        .background(.well, in: Capsule())
+        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityRepresentation {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
+            }
+        }
+    }
+}
+
+/// Filter chips above a list, with counts.
+struct FilterBar<Value: Hashable>: View {
+    let options: [(value: Value, name: String, count: Int?)]
+    @Binding var selection: Value
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(options, id: \.value) { option in
+                        let selected = option.value == selection
+                        Button {
+                            withAnimation(.snappy(duration: 0.25)) { selection = option.value }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(option.name)
+                                if let count = option.count {
+                                    Text("\(count)").monospacedDigit().foregroundStyle(selected ? Color.inkOnColor.opacity(0.65) : .inkTertiary)
+                                }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(selected ? Color.inkOnColor : .ink)
+                            .padding(.horizontal, 15)
+                            .frame(minHeight: 38)
+                            .background(selected ? Color.ink : .surface, in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, Space.margin)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: selection, initial: true) { proxy.scrollTo(selection, anchor: .center) }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+// MARK: - Floating controls (the only place for glass)
+
+private struct FloatingGlass<S: Shape>: ViewModifier {
+    let shape: S
+    @Environment(\.accessibilityReduceTransparency) private var isOpaque
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            fallback(content)
+        }
+        #else
+        fallback(content)
+        #endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content
+            .background(isOpaque ? AnyShapeStyle(Color.surface) : AnyShapeStyle(.ultraThinMaterial), in: shape)
+            .overlay(shape.stroke(Color.white.opacity(0.12), lineWidth: 1))
+    }
+}
+
+extension View {
+    /// Liquid Glass on iOS 26, material before. For controls floating over the map or a photo.
+    func floatingGlass<S: Shape>(in shape: S) -> some View { modifier(FloatingGlass(shape: shape)) }
+}
+
+/// Round floating button.
+struct GlassButton: View {
+    let title: String
+    let symbol: String
+    var isOn = false
+    var size: CGFloat = 48
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.4, weight: .semibold))
+                .foregroundStyle(isOn ? Color.go : .ink)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: size, height: size)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .floatingGlass(in: Circle())
+        // The symbol does not grow with the text size.
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Pinned actions of a detail screen, in thumb reach.
+struct ActionBar<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        HStack(spacing: 12) { content }
+            .padding(.horizontal, Space.margin)
+            .padding(.top, 28)
+            .padding(.bottom, 6)
+            .background {
+                LinearGradient(colors: [.page.opacity(0), .page.opacity(0.94), .page], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+    }
+}

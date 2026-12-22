@@ -1,0 +1,171 @@
+import Accessibility
+import SwiftUI
+
+struct RootView: View {
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        ZStack {
+            Color.page.ignoresSafeArea()
+            if let data = store.data {
+                MainTabs(data: data)
+            } else if let problem = store.problem {
+                VStack(spacing: 20) {
+                    EmptyHint(title: "No game data", text: problem, symbol: "exclamationmark.triangle.fill").fixedSize(horizontal: false, vertical: true)
+                    Button("Try again") { Task { await store.refresh() } }
+                        .buttonStyle(.primary)
+                        .disabled(store.refreshing)
+                        .frame(maxWidth: 240)
+                }
+                .padding(Space.margin)
+            } else {
+                ProgressView().tint(.inkSecondary).accessibilityLabel("Loading")
+            }
+        }
+    }
+}
+
+private struct MainTabs: View {
+    let data: GameData
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        @Bindable var router = router
+        tabs
+            .overlay(alignment: .bottom) { UndoToast().padding(.bottom, 92) }
+            .sheet(item: $router.sheet) { sheet in
+                switch sheet {
+                case .playthroughs: PlaythroughsSheet(data: data)
+                case .ask: AskSheet(data: data)
+                case .position: StartPositionSheet(data: data)
+                case .recap(let chapter): ChapterRecapSheet(data: data, chapter: chapter)
+                }
+            }
+            .onChange(of: progress.active.checked) { old, new in
+                guard let finished = Playthrough.finishedChapter(from: old, to: new, data: data), finished >= progress.currentChapter else { return }
+                if data.chapter(finished + 1) != nil { progress.moveOn(to: finished + 1) }
+                router.sheet = .recap(chapter: finished)
+            }
+            .sensoryFeedback(.selection, trigger: router.tab)
+            // For every tick in the app: the button itself may be gone by the time it would play.
+            .sensoryFeedback(trigger: progress.active.checked.count) { old, new -> SensoryFeedback? in
+                if abs(new - old) > 3 { return nil }
+                return new > old ? .success : .impact(weight: .light)
+            }
+    }
+
+    @ViewBuilder private var tabs: some View {
+        let selection = Binding(get: { router.tab }, set: { router.select($0) })
+        if #available(iOS 18.0, *) {
+            TabView(selection: selection) {
+                Tab("Now", systemImage: "location.north.fill", value: AppTab.now) { page(.now) }
+                Tab("Map", systemImage: "map.fill", value: AppTab.map) { page(.map) }
+                Tab("Progress", systemImage: "chart.pie.fill", value: AppTab.progress) { page(.progress) }
+                Tab("Story", systemImage: "book.fill", value: AppTab.story) { page(.story) }
+                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { page(.search) }
+            }
+            .shrinkingTabBar(router.tab != .map)
+        } else {
+            TabView(selection: selection) {
+                page(.now).tabItem { Label("Now", systemImage: "location.north.fill") }.tag(AppTab.now)
+                page(.map).tabItem { Label("Map", systemImage: "map.fill") }.tag(AppTab.map)
+                page(.progress).tabItem { Label("Progress", systemImage: "chart.pie.fill") }.tag(AppTab.progress)
+                page(.story).tabItem { Label("Story", systemImage: "book.fill") }.tag(AppTab.story)
+                page(.search).tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
+            }
+        }
+    }
+
+    private func page(_ tab: AppTab) -> some View {
+        NavigationStack(path: router.path(tab)) {
+            Group {
+                switch tab {
+                case .now: NowScreen(data: data)
+                case .map: MapScreen(data: data)
+                case .progress: ProgressScreen(data: data)
+                case .story: StoryScreen(data: data)
+                case .search: SearchScreen(data: data)
+                }
+            }
+            .navigationDestination(for: Route.self) { RouteScreen(route: $0, data: data) }
+        }
+    }
+}
+
+/// The screen behind a route; entries that a data update removed say so instead of crashing.
+private struct RouteScreen: View {
+    let route: Route
+    let data: GameData
+
+    var body: some View {
+        switch route {
+        case .mission(let id): if let mission = data.mission(id) { MissionScreen(data: data, mission: mission) } else { gone }
+        case .category(let id): if let category = data.category(id) { CategoryScreen(data: data, category: category) } else { gone }
+        case .item(let id): if let item = data.item(id) { EntryScreen(data: data, item: item) } else { gone }
+        case .missable(let id): if let missable = data.missable(id) { MissableScreen(data: data, missable: missable) } else { gone }
+        case .trophy(let id): if let trophy = data.trophy(id) { TrophyScreen(data: data, trophy: trophy) } else { gone }
+        case .roadmap: RoadmapScreen(data: data)
+        case .flowchart(let chapter): if let chart = data.choices.flowcharts.first(where: { $0.chapter == chapter }) { FlowchartScreen(data: data, chart: chart) } else { gone }
+        }
+    }
+
+    private var gone: some View {
+        EmptyHint(title: "Not in the data any more", text: "This entry was removed or renamed in an update.", symbol: "questionmark.folder.fill")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.page.ignoresSafeArea())
+    }
+}
+
+/// "Tourist Trap done", with a way back for a few seconds.
+private struct UndoToast: View {
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var isSpeaking
+    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitching
+
+    var body: some View {
+        ZStack {
+            if let undo = progress.undo {
+                HStack(spacing: 4) {
+                    Text(undo.message).font(.subheadline.weight(.medium)).foregroundStyle(.ink)
+                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 10)
+                    Button("Undo") { withAnimation(.snappy(duration: 0.3)) { progress.undoLast() } }
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.go)
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 6)
+                .floatingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.horizontal, Space.margin)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                // The time runs while the notice can be seen: the chapter recap covers it at first.
+                .task(id: router.sheet == nil) {
+                    guard router.sheet == nil else { return }
+                    AccessibilityNotification.Announcement(undo.message).post()
+                    try? await Task.sleep(for: .seconds(isSpeaking || isSwitching ? 30 : 10))
+                    guard !Task.isCancelled else { return }
+                    progress.dismissUndo(undo.id)
+                }
+                .id(undo.id)
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: progress.undo?.id)
+    }
+}
+
+private extension View {
+    /// The bar shrinks while scrolling down (iOS 26), but not while moving the map.
+    @ViewBuilder func shrinkingTabBar(_ isOn: Bool) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { tabBarMinimizeBehavior(isOn ? .onScrollDown : .never) } else { self }
+        #else
+        self
+        #endif
+    }
+}
