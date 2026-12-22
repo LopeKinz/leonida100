@@ -1,0 +1,138 @@
+import Foundation
+
+enum CategoryFilter: Hashable { case open, done, all }
+
+/// One line of a category's list: a checklist entry, or a mission in the story category.
+struct CategoryEntry: Identifiable {
+    enum Kind {
+        case item(Item)
+        case mission(Mission)
+    }
+
+    let kind: Kind
+    let group: String
+    /// Second line when the place alone does not say enough.
+    var detail: String?
+
+    var id: String {
+        switch kind {
+        case .item(let item): return item.id
+        case .mission(let mission): return mission.id
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let texts: [String?]
+        switch kind {
+        case .item(let item): texts = [item.title, item.region, item.location, item.group, item.kind]
+        case .mission(let mission): texts = [mission.name, mission.region, mission.area, mission.giver]
+        }
+        return texts.contains { $0?.localizedStandardContains(query) == true }
+    }
+}
+
+struct CategoryEntryGroup: Identifiable {
+    let name: String?
+    let entries: [CategoryEntry]
+    var id: String { name ?? "" }
+}
+
+/// Which entries of a category are shown, in which order.
+struct CategoryLister {
+    let play: Playthrough
+    let category: ChecklistCategory
+
+    private var data: GameData { play.data }
+
+    /// A search looks through everything, whatever the filter says.
+    func groups(filter: CategoryFilter, query: String) -> [CategoryEntryGroup] {
+        let all = category.id == "story"
+            ? data.missions.map { CategoryEntry(kind: .mission($0), group: data.chapter($0.chapter)?.label ?? "Elsewhere") }
+            : data.items(in: category.id).map { CategoryEntry(kind: .item($0), group: $0.group ?? area($0) ?? "Elsewhere", detail: detail($0)) }
+        let shown = all.filter { entry in
+            query.isEmpty ? filter == .all || play.isDone(entry.id) == (filter == .done) : entry.matches(query)
+        }
+        var names: [String] = []
+        for entry in shown where !names.contains(entry.group) { names.append(entry.group) }
+        let byName = Dictionary(grouping: shown, by: \.group)
+        return names.map { CategoryEntryGroup(name: names.count > 1 ? $0 : nil, entries: byName[$0] ?? []) }
+    }
+
+    /// Only as many open entries as the checklist still needs: what is reachable now by the shortest
+    /// way from one to the next, then what opens later.
+    func fastest(from last: Item?) -> [CategoryEntryGroup] {
+        let open = needed.filter { !play.isDone($0.id) && !play.isGone($0) }
+        let later = open.filter { !isReachable($0) }.enumerated()
+            .sorted { ($0.element.chapter ?? 0, $0.offset) < ($1.element.chapter ?? 0, $1.offset) }.map(\.element)
+        var missing = category.required - play.count(category)
+        var entries: [CategoryEntry] = []
+        let ordered = route(open.filter(isReachable), from: last) + later
+        for item in ordered.filter({ $0.amount == 0 }) + ordered.filter({ $0.amount != 0 }) {
+            guard missing > 0 else { break }
+            missing -= item.amount ?? 1
+            entries.append(CategoryEntry(kind: .item(item), group: "", detail: detail(item)))
+        }
+        return entries.isEmpty ? [] : [CategoryEntryGroup(name: nil, entries: entries)]
+    }
+
+    /// Open entries with a marker that can be done now, in list order.
+    var candidates: [Item] {
+        let ready = needed.filter { isReachable($0) && !spots($0).isEmpty }, steps = ready.filter { $0.amount == 0 }
+        return steps.isEmpty ? ready : steps
+    }
+
+    /// Entries that count 0 matter only where nothing is spare: there they are steps that come before
+    /// the one that counts (three posters before the fourth). Elsewhere they are extras.
+    private var needed: [Item] {
+        data.items(in: category.id).filter { category.spare == 0 || $0.amount != 0 }
+    }
+
+    /// The candidate closest to the last one found, with the way in metres; without a last one the first.
+    func nearest(of items: [Item], to last: Item?) -> (item: Item, metres: Double?)? {
+        guard let here = last.flatMap({ spots($0).first }) else { return items.first.map { ($0, nil) } }
+        let ways = items.map { item in (item, spots(item).map { distance($0, here) }.min() ?? .infinity) }
+        return ways.min { $0.1 < $1.1 }.map { ($0.0, $0.1 * 24_576) }
+    }
+
+    func spots(_ item: Item) -> [CGPoint] { data.markers(of: item).map { CGPoint(x: $0.point.x, y: $0.point.y) } }
+
+    private func isReachable(_ item: Item) -> Bool {
+        guard item.chapter == nil && item.unlockedBy == nil else { return play.isAvailable(item) }
+        // Most collectibles do not say when they open: those are there from the start.
+        return !play.isDone(item.id) && !play.isGone(item) && (item.after.map(play.isDone) ?? true)
+    }
+
+    private func route(_ items: [Item], from last: Item?) -> [Item] {
+        let all = items.map { (item: $0, spots: spots($0)) }
+        var open = all.filter { !$0.spots.isEmpty }
+        var here = last.flatMap { spots($0).first } ?? open.first?.spots.first ?? .zero
+        var result: [Item] = []
+        while !open.isEmpty {
+            var best = (index: 0, spot: here, way: Double.infinity)
+            for (i, stop) in open.enumerated() {
+                for spot in stop.spots {
+                    let way = distance(spot, here)
+                    if way < best.way { best = (i, spot, way) }
+                }
+            }
+            result.append(open.remove(at: best.index).item)
+            here = best.spot
+        }
+        return result + all.filter(\.spots.isEmpty).map(\.item)
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> Double { hypot(Double(a.x - b.x), Double(a.y - b.y)) }
+
+    /// "Featherstone Islands, Lummox County" belongs to Lummox County.
+    private func area(_ item: Item) -> String? { item.region?.components(separatedBy: ", ").last }
+
+    private func detail(_ item: Item) -> String? {
+        if !play.isDone(item.id) {
+            if play.isGone(item), let mission = play.lastChance(item) { return "Gone after “\(mission.name)”" }
+            if let number = item.chapter, number > play.chapter, let chapter = data.chapter(number) {
+                return [item.region, "Opens in \(chapter.shortLabel)"].compactMap { $0 }.joined(separator: ". ")
+            }
+        }
+        return item.region == nil ? item.kind ?? item.goal ?? item.location : nil
+    }
+}
