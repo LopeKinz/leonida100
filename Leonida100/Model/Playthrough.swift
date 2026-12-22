@@ -1,0 +1,227 @@
+import Foundation
+
+/// One player's state applied to the game data: what is done, what is open, what comes next
+/// and what is about to be lost. Pure functions, no UI, no storage.
+struct Playthrough {
+    let data: GameData
+    let profile: Profile
+
+    var chapter: Int { profile.currentChapter }
+    func isDone(_ id: String) -> Bool { profile.checked.contains(id) }
+
+    // MARK: - Checklist
+
+    func count(_ category: ChecklistCategory) -> Int { profile.counts[category.id] ?? 0 }
+    func fraction(_ category: ChecklistCategory) -> Double { min(1, Double(count(category)) / Double(max(category.required, 1))) }
+    func isComplete(_ category: ChecklistCategory) -> Bool { count(category) >= category.required }
+
+    /// Overall 100 % progress (0...1); the category weights add up to 100.
+    var overall: Double { data.checklist.categories.reduce(0) { $0 + Double($1.weight) * fraction($1) } / 100 }
+    var isFinished: Bool { data.checklist.categories.allSatisfy(isComplete) }
+    var completeCategories: Int { data.checklist.categories.filter(isComplete).count }
+
+    func fraction(ofGroup group: String) -> Double {
+        let categories = data.checklist.categories.filter { $0.group == group }
+        let weight = categories.reduce(0) { $0 + $1.weight }
+        return weight == 0 ? 0 : categories.reduce(0) { $0 + Double($1.weight) * fraction($1) } / Double(weight)
+    }
+
+    var remainingHours: Double { data.checklist.categories.reduce(0) { $0 + $1.hours * (1 - fraction($1)) } }
+    /// Whole hours, rounded up, so that every screen shows the same number.
+    var hoursToGo: Int { Int(remainingHours.rounded(.up)) }
+
+    /// Activities that are unlocked in the current chapter and not finished yet.
+    var openActivities: [ChecklistCategory] {
+        data.checklist.categories.filter { category in
+            category.id != "story" && category.id != "optional" && (category.unlockChapter ?? 99) <= chapter && !isComplete(category)
+        }
+    }
+
+    // MARK: - Story
+
+    var storyDone: Int { data.missions.filter { isDone($0.id) }.count }
+
+    /// Position on the story road: whole chapters plus the part of the current one.
+    var roadProgress: Double {
+        let p = progress(ofChapter: chapter)
+        return Double(chapter) + (p.total == 0 ? 0 : Double(p.done) / Double(p.total))
+    }
+
+    /// Everything that has to be finished before this mission, itself included, in story order.
+    func path(to mission: Mission) -> [Mission] {
+        var found: Set<String> = [], open = [mission]
+        while let next = open.popLast() {
+            if found.insert(next.id).inserted { open += prerequisites(of: next) }
+        }
+        // Whole chapters before it count as played, including strands nothing depends on.
+        return data.missions.filter { found.contains($0.id) || $0.chapter < mission.chapter }
+    }
+
+    func progress(ofChapter number: Int) -> (done: Int, total: Int) {
+        let missions = data.missions(in: number)
+        return (missions.filter { isDone($0.id) }.count, missions.count)
+    }
+
+    func isChapterDone(_ number: Int) -> Bool {
+        let p = progress(ofChapter: number)
+        return p.total > 0 && p.done == p.total
+    }
+
+    /// Prerequisites of a mission: the listed ones, else simply the mission before it.
+    func prerequisites(of mission: Mission) -> [Mission] {
+        if let requires = mission.requires { return requires.compactMap(data.mission) }
+        return data.mission(before: mission).map { [$0] } ?? []
+    }
+
+    func isReady(_ mission: Mission) -> Bool { prerequisites(of: mission).allSatisfy { isDone($0.id) } }
+
+    /// Open missions that can be started now, in story order.
+    var nextMissions: [Mission] { data.missions.filter { !isDone($0.id) && isReady($0) } }
+
+    // MARK: - Side quests and deadlines
+
+    /// Open right now: unlocked by its mission (else by chapter), its chain has got this far, and not gone yet.
+    func isAvailable(_ item: Item) -> Bool {
+        if isDone(item.id) || isGone(item) { return false }
+        if let after = item.after, !isDone(after) { return false }
+        if let mission = data.mission(item.unlockedBy) { return isDone(mission.id) || mission.chapter < chapter }
+        guard let opens = item.chapter else { return false }
+        return opens <= chapter
+    }
+
+    /// The mission that ends this chance; without an exact one, the point of no return of its chapter.
+    func lastChance(_ missable: Missable) -> Mission? {
+        data.mission(missable.before) ?? missable.chapter.flatMap { data.missions(in: $0).first(where: endsChapter) }
+    }
+
+    /// The mission that ends this entry, stated by itself or by the missable that describes it.
+    func lastChance(_ item: Item) -> Mission? { data.mission(item.availableUntil) ?? data.missable(quest: item.id).flatMap(lastChance) }
+
+    func lastChance(_ deadline: Deadline) -> Mission? {
+        switch deadline {
+        case .missable(let missable): return lastChance(missable)
+        case .quest(let quest): return lastChance(quest)
+        }
+    }
+
+    /// The story has moved past the mission that ends it.
+    func isGone(_ item: Item) -> Bool { hasPassed(lastChance(item)) }
+    func isGone(_ missable: Missable) -> Bool { !isDone(missable) && hasPassed(lastChance(missable)) }
+
+    /// Seven missables are side quests at the same time; those follow the tick of the quest.
+    func isDone(_ missable: Missable) -> Bool {
+        if let quests = missable.quests, !quests.isEmpty { return quests.allSatisfy(isDone) }
+        return isDone(missable.id)
+    }
+
+    private func hasPassed(_ mission: Mission?) -> Bool {
+        guard let mission else { return false }
+        return isDone(mission.id) || mission.chapter < chapter
+    }
+
+    /// Side quests that can be started now and do not run out (those are in `deadlines`).
+    var openSideQuests: [Item] {
+        data.items(in: "optional").filter { $0.availableUntil == nil && data.missable(quest: $0.id) == nil && isAvailable($0) }
+    }
+
+    /// Something that will be lost: a missable or a side quest with an end.
+    enum Deadline: Identifiable {
+        case missable(Missable)
+        case quest(Item)
+
+        var id: String {
+            switch self {
+            case .missable(let m): return m.id
+            case .quest(let q): return q.id
+            }
+        }
+    }
+
+    /// Missables that are side quests at the same time are listed as those.
+    private func isSideQuest(_ missable: Missable) -> Bool {
+        (missable.quests ?? []).contains { data.category(ofItem: $0)?.id == "optional" }
+    }
+
+    /// Everything still open that the current chapter takes away, soonest first.
+    var deadlines: [Deadline] {
+        let missables = data.missables.filter { !isSideQuest($0) && !isDone($0) && !isGone($0) && $0.chapter == chapter }
+        let quests = data.items(in: "optional").filter { ($0.availableUntil != nil || data.missable(quest: $0.id) != nil) && isAvailable($0) }
+        let all: [(Deadline, Int)] = missables.map { (.missable($0), lastChance($0)?.number ?? Int.max) }
+            + quests.map { (.quest($0), lastChance($0)?.number ?? Int.max) }
+        return all.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
+    }
+
+    /// Everything that can only be done before this mission starts, ticked or not.
+    func endings(with mission: Mission) -> [Deadline] {
+        let missables = data.missables.filter { lastChance($0)?.id == mission.id }, items = data.itemsEnding(with: mission)
+        // Some quests carry their deadline only in the missable that describes them.
+        let others = missables.filter(isSideQuest).flatMap { $0.quests ?? [] }.compactMap(data.item).filter { quest in !items.contains { $0.id == quest.id } }
+        return missables.filter { !isSideQuest($0) }.map(Deadline.missable)
+            + (items.filter { data.missable(quest: $0.id).map(isSideQuest) != false } + others).map(Deadline.quest)
+    }
+
+    /// What was not done in these chapters before the story took it away.
+    func leftBehind(in chapters: ClosedRange<Int>) -> [Deadline] {
+        let missables = data.missables.filter { $0.chapter.map(chapters.contains) == true && isGone($0) }
+        let quests = data.items(in: "optional").filter { quest in
+            data.missable(quest: quest.id) == nil && !isDone(quest.id) && isGone(quest) && lastChance(quest).map { chapters.contains($0.chapter) } == true
+        }
+        return missables.map(Deadline.missable) + quests.map(Deadline.quest)
+    }
+
+    /// What is still open and gone for good once this mission starts.
+    func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { !isDone($0) } }
+
+    func isDone(_ deadline: Deadline) -> Bool {
+        switch deadline {
+        case .missable(let missable): return isDone(missable)
+        case .quest(let quest): return isDone(quest.id)
+        }
+    }
+
+    func endsChapter(_ mission: Mission) -> Bool { data.chapter(mission.chapter)?.pointOfNoReturn == mission.name }
+
+    /// Worth a separate save: it ends free roam or something can still be lost.
+    func deservesBackupSave(_ mission: Mission) -> Bool { endsChapter(mission) || !lost(byStarting: mission).isEmpty }
+
+    // MARK: - Trophies
+
+    /// Why a trophy is earned without a manual tick, or nil. Derived, never stored, so
+    /// unticking the mission un-earns the trophy again.
+    func autoReason(_ trophy: Trophy) -> String? {
+        if trophy.comesWith100 == true && isFinished { return "100% completion" }
+        guard let rule = trophy.autoEarn else { return nil }
+        if let ids = rule.missions, !ids.isEmpty, ids.allSatisfy(isDone) {
+            return ids.compactMap { data.mission($0)?.name }.map { "“\($0)” done" }.joined(separator: ", ")
+        }
+        if let goal = counterGoal(of: trophy), goal.value >= goal.target { return "\(goal.category.name): \(min(goal.value, goal.target)) of \(goal.target)" }
+        if rule.rule == "100%" && isFinished { return "100% completion" }
+        if rule.rule == "platinum", data.trophies.trophies.allSatisfy({ $0.autoEarn?.rule == "platinum" || isEarned($0) }) {
+            return "All other trophies earned"
+        }
+        return nil
+    }
+
+    func isEarned(_ trophy: Trophy) -> Bool { isDone(trophy.id) || autoReason(trophy) != nil }
+    var earnedTrophies: Int { data.trophies.trophies.filter(isEarned).count }
+
+    /// Live counter behind a trophy, e.g. 8 of 42 gold medals.
+    func counterGoal(of trophy: Trophy) -> (category: ChecklistCategory, value: Int, target: Int)? {
+        guard let rule = trophy.autoEarn, let category = data.category(rule.category), let target = rule.count else { return nil }
+        return (category, count(category), target)
+    }
+
+    // MARK: - Map
+
+    func isFound(_ point: MapPoint) -> Bool { data.tickID(of: point).map(isDone) ?? false }
+}
+
+extension Playthrough {
+    /// The chapter whose last mission was just ticked, if this change was exactly one new tick.
+    /// Switching or importing profiles changes many ticks at once and must not count.
+    static func finishedChapter(from old: Set<String>, to new: Set<String>, data: GameData) -> Int? {
+        guard new.count == old.count + 1, new.subtracting(old).count == 1, let id = new.subtracting(old).first,
+              let mission = data.mission(id) else { return nil }
+        return data.missions(in: mission.chapter).allSatisfy { new.contains($0.id) } ? mission.chapter : nil
+    }
+}

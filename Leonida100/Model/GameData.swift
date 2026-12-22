@@ -1,0 +1,229 @@
+import Foundation
+
+/// The complete, immutable content of the app plus the lookups the screens need.
+/// A class, so passing it through hundreds of views costs one pointer.
+final class GameData: Sendable {
+    /// Newest data format this build understands.
+    static let supportedSchema = 1
+
+    let manifest: Manifest
+    let checklist: ChecklistFile
+    let chapters: [Chapter]
+    let chapterNotes: ChaptersFile
+    let missions: [Mission]
+    let missables: [Missable]
+    let trophies: TrophiesFile
+    let choices: ChoicesFile
+    let map: MapIndex?
+    let mapPlaces: [MapPlace]
+    /// Points of all layers that are decoded at launch; the rest is in `lazyFiles`.
+    let points: [String: [MapPoint]]
+    /// Map files that are only decoded once one of their layers is shown (wildlife alone has
+    /// 190,000 points), and the folder they are read from.
+    let lazyFiles: Set<String>
+    let directory: URL
+
+    private let itemsByCategory: [String: [Item]]
+    private let categoryByID: [String: ChecklistCategory]
+    private let itemByID: [String: Item]
+    private let itemCategory: [String: String]
+    private let missionByID: [String: Mission]
+    private let missableByID: [String: Missable]
+    private let trophyByID: [String: Trophy]
+    private let layerByKey: [String: MapLayerInfo]
+    private let missionsByChapter: [Int: [Mission]]
+    private let missionBefore: [String: Mission]
+    private let missionAfter: [String: Mission]
+    private let missableByQuest: [String: Missable]
+    private let decisionsByMission: [String: [Decision]]
+    private let trophiesByMission: [String: [Trophy]]
+    let route: StoryRoute
+    private let itemsByUnlock: [String: [Item]]
+    private let itemsByDeadline: [String: [Item]]
+    private let placesByItem: [String: [Place]]
+    private let itemByPoint: [String: String]
+    private let albumByLayer: [String: Item]
+
+    /// Position of a marker inside `points`.
+    private struct Place { let layer: String; let index: Int }
+
+    struct PlacedMarker {
+        let layer: MapLayerInfo
+        let point: MapPoint
+    }
+
+    enum LoadError: Error {
+        case broken(file: String, underlying: Error)
+        /// The data needs a newer app.
+        case newerSchema
+    }
+
+    /// Decodes a complete data set. `readFile` returns the raw file (from the bundle, the
+    /// cache or a fresh download); it throws when anything required is missing or broken.
+    init(directory: URL, readFile: @Sendable (String) throws -> Data) throws {
+        func load<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
+            do { return try JSONDecoder().decode(type, from: try readFile(name)) } catch { throw LoadError.broken(file: name, underlying: error) }
+        }
+        let manifest = try load(Manifest.self, "manifest.json")
+        guard manifest.schemaVersion <= Self.supportedSchema else { throw LoadError.newerSchema }
+        self.manifest = manifest
+        self.directory = directory
+        checklist = try load(ChecklistFile.self, "checklist.json")
+        chapterNotes = try load(ChaptersFile.self, "chapters.json")
+        chapters = chapterNotes.chapters
+        missions = try load(MissionsFile.self, "missions.json").missions.sorted { $0.number < $1.number }
+        missables = try load(MissablesFile.self, "missables.json").missables
+        trophies = try load(TrophiesFile.self, "trophies.json")
+        choices = try load(ChoicesFile.self, "choices.json")
+        mapPlaces = manifest.files.contains("places.json") ? try load(PlacesFile.self, "places.json").places : []
+
+        var items: [String: [Item]] = [:]
+        for name in manifest.files where name.hasPrefix("items/") {
+            let file = try load(ItemFile.self, name)
+            items[file.category] = file.items
+        }
+        itemsByCategory = items
+
+        // Map: decode every file with a layer that is visible by default or tied to the
+        // checklist; the others wait until they are needed.
+        let index = manifest.files.contains("map/index.json") ? try load(MapIndex.self, "map/index.json") : nil
+        map = index?.mergingDuplicateLayers()
+        let mapFiles = Set(manifest.files.filter { $0.hasPrefix("map/") && $0 != "map/index.json" })
+        let lazy = mapFiles.filter { file in
+            let inFile = (index?.layers ?? []).filter { $0.file == file }
+            return !inFile.isEmpty && inFile.allSatisfy(\.isWildlife)
+        }
+        lazyFiles = lazy
+        var points: [String: [MapPoint]] = [:]
+        for name in mapFiles.subtracting(lazy).sorted() {
+            for layer in try load(MapFile<MapPoint>.self, name).layers { points[layer.key, default: []] += layer.points }
+        }
+        self.points = points
+
+        // Lookups. Ids are unique (checked in the data repository); on a clash the first wins.
+        missionsByChapter = Dictionary(grouping: missions, by: \.chapter)
+        missionBefore = Dictionary(zip(missions.dropFirst().map(\.id), missions), uniquingKeysWith: { a, _ in a })
+        missionAfter = Dictionary(zip(missions.map(\.id), missions.dropFirst()), uniquingKeysWith: { a, _ in a })
+        missableByQuest = Dictionary(missables.flatMap { m in (m.quests ?? []).map { ($0, m) } }, uniquingKeysWith: { a, _ in a })
+        decisionsByMission = Dictionary(grouping: choices.decisions.filter { $0.missionId != nil }, by: { $0.missionId ?? "" })
+        trophiesByMission = Dictionary(grouping: trophies.trophies.filter { $0.autoEarn?.missions?.isEmpty == false }, by: { $0.autoEarn?.missions?.last ?? "" })
+        route = StoryRoute(chapters: chapters)
+        categoryByID = Self.index(checklist.categories, by: \.id)
+        missionByID = Self.index(missions, by: \.id)
+        missableByID = Self.index(missables, by: \.id)
+        trophyByID = Self.index(trophies.trophies, by: \.id)
+        layerByKey = Self.index(map?.layers ?? [], by: \.key)
+        let allItems = items.values.flatMap { $0 }
+        itemByID = Self.index(allItems, by: \.id)
+        itemCategory = Dictionary(items.flatMap { category, list in list.map { ($0.id, category) } }, uniquingKeysWith: { a, _ in a })
+        itemsByUnlock = Dictionary(grouping: allItems.filter { $0.unlockedBy != nil }, by: { $0.unlockedBy ?? "" })
+        itemsByDeadline = Dictionary(grouping: allItems.filter { $0.availableUntil != nil }, by: { $0.availableUntil ?? "" })
+
+        // Entries list their markers. A marker shares its tick with an entry only if it belongs to
+        // that one alone (a shooting range hosts 18 challenges).
+        var owner: [String: String] = [:], shared = Set<String>()
+        for item in allItems {
+            for id in item.points ?? [] where owner.updateValue(item.id, forKey: id) != nil { shared.insert(id) }
+        }
+        var position: [String: Place] = [:]
+        for (key, list) in points {
+            for (i, point) in list.enumerated() {
+                if let id = point.id, owner[id] != nil { position[id] = Place(layer: key, index: i) }
+            }
+        }
+        placesByItem = Dictionary(allItems.map { ($0.id, ($0.points ?? []).compactMap { position[$0] }) }, uniquingKeysWith: { a, _ in a })
+        itemByPoint = owner.filter { !shared.contains($0.key) }
+        let whole = allItems.filter { $0.layers?.count == 1 && ($0.points ?? []).isEmpty }
+        albumByLayer = Dictionary(grouping: whole, by: { $0.layers?.first ?? "" }).compactMapValues { $0.count == 1 ? $0[0] : nil }
+    }
+
+    private static func index<T>(_ list: [T], by key: KeyPath<T, String>) -> [String: T] {
+        Dictionary(list.map { ($0[keyPath: key], $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    // MARK: - Lookups
+
+    func category(_ id: String?) -> ChecklistCategory? { id.flatMap { categoryByID[$0] } }
+    func items(in category: String) -> [Item] { itemsByCategory[category] ?? [] }
+    func item(_ id: String) -> Item? { itemByID[id] }
+    func category(ofItem id: String) -> ChecklistCategory? { category(itemCategory[id]) }
+    func mission(_ id: String?) -> Mission? { id.flatMap { missionByID[$0] } }
+    func missable(_ id: String) -> Missable? { missableByID[id] }
+    /// The missable that describes what happens if this side quest is not done in time.
+    func missable(quest id: String) -> Missable? { missableByQuest[id] }
+    func trophy(_ id: String) -> Trophy? { trophyByID[id] }
+    func layer(_ key: String?) -> MapLayerInfo? { key.flatMap { layerByKey[$0] } }
+    func chapter(_ number: Int?) -> Chapter? { chapters.first { $0.number == number } }
+
+    func missions(in chapter: Int) -> [Mission] { missionsByChapter[chapter] ?? [] }
+    func mission(after mission: Mission) -> Mission? { missionAfter[mission.id] }
+    func mission(before mission: Mission) -> Mission? { missionBefore[mission.id] }
+
+    /// Entries (side quests, shops, collectibles ...) that open after a mission or end with it.
+    func itemsUnlocked(by mission: Mission) -> [Item] { itemsByUnlock[mission.id] ?? [] }
+    func itemsEnding(with mission: Mission) -> [Item] { itemsByDeadline[mission.id] ?? [] }
+    func decisions(in mission: Mission) -> [Decision] { decisionsByMission[mission.id] ?? [] }
+    func trophies(earnedBy mission: Mission) -> [Trophy] { trophiesByMission[mission.id] ?? [] }
+
+    /// The id whose tick a marker shows: its checklist entry, else the marker itself.
+    func tickID(of point: MapPoint) -> String? { point.id.map { itemByPoint[$0] ?? $0 } }
+    /// The checklist entry a marker stands for.
+    func item(of point: MapPoint) -> Item? { point.id.flatMap { itemByPoint[$0] }.flatMap { itemByID[$0] } }
+
+    /// The entry a whole layer stands for (a card album), unless several share it (races on one track).
+    func album(_ layer: MapLayerInfo) -> Item? { albumByLayer[layer.key] }
+
+    /// Markers of one entry (not the whole layers of sets and species).
+    func markers(of item: Item) -> [PlacedMarker] {
+        (placesByItem[item.id] ?? []).compactMap { place in
+            guard let layer = layerByKey[place.layer], let list = points[place.layer] else { return nil }
+            return PlacedMarker(layer: layer, point: list[place.index])
+        }
+    }
+
+    /// Layers showing the given entries, for a map that is limited to them.
+    func layers(showing items: Set<String>) -> Set<String> {
+        items.reduce(into: Set<String>()) { result, id in result.formUnion((placesByItem[id] ?? []).map(\.layer)) }
+    }
+
+
+    // MARK: - Map symbols
+
+    func iconURL(_ layer: MapLayerInfo) -> URL? { symbolURL(layer.icon) }
+
+    /// The category's chosen map symbol, else the symbol of its first map layer.
+    func iconURL(_ category: ChecklistCategory) -> URL? {
+        symbolURL(category.icon ?? map?.layers.first { $0.category == category.id && $0.icon != nil }?.icon)
+    }
+
+    private func symbolURL(_ name: String?) -> URL? {
+        guard let name, let base = map?.iconBase else { return nil }
+        return URL(string: base + name + ".png")
+    }
+}
+
+extension MapIndex {
+    /// The source splits some layers across two files under one key; treat each key as one layer.
+    func mergingDuplicateLayers() -> MapIndex {
+        var order: [String] = []
+        var merged: [String: MapLayerInfo] = [:]
+        for l in layers {
+            if let m = merged[l.key] {
+                merged[l.key] = MapLayerInfo(key: m.key, name: m.name, group: m.group, groupName: m.groupName,
+                                             icon: m.icon ?? l.icon, color: m.color ?? l.color, category: m.category ?? l.category,
+                                             collectible: m.collectible || l.collectible, file: m.file, count: m.count + l.count)
+            } else {
+                order.append(l.key)
+                merged[l.key] = l
+            }
+        }
+        return MapIndex(source: source, sourceUrl: sourceUrl, license: license, iconBase: iconBase,
+                        tiles: tiles, layers: order.compactMap { merged[$0] })
+    }
+
+    /// Everything except wildlife and ordinary vehicle spawns; exotic vehicles stay visible.
+    var defaultLayers: Set<String> {
+        let exotic: Set<String> = ["native_vehicle_unique", "native_vehicle_cars_super", "native_vehicle_cars_hyper"]
+        return Set(layers.filter { !$0.isWildlife && (!$0.isVehicleSpawn || exotic.contains($0.group)) }.map(\.key))
+    }
+}

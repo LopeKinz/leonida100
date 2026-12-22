@@ -1,5 +1,4 @@
 import Foundation
-import UIKit
 
 /// Minimal reader for a remote PMTiles v3 archive (https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md):
 /// header + directories via HTTP range requests, tiles fetched one by one.
@@ -18,8 +17,10 @@ actor PMTilesArchive {
         let runLength: UInt64
     }
 
-    private var header: Header?
-    private var directories: [UInt64: [Entry]] = [:]
+    // Tasks instead of values: many tiles are requested at once, and all of them wait for
+    // the same header and directory download instead of starting their own.
+    private var header: Task<Header, Error>?
+    private var directories: [UInt64: Task<[Entry], Error>] = [:]
 
     init(url: URL) { self.url = url }
 
@@ -32,44 +33,55 @@ actor PMTilesArchive {
             let entries = try await directory(offset: dirOffset, length: dirLength, compression: h.internalCompression)
             guard let entry = Self.find(entries, id) else { return nil }
             if entry.runLength > 0 {
-                return try await range(h.dataOffset + entry.offset, entry.length)
+                return try await range(h.dataOffset &+ entry.offset, entry.length)
             }
-            dirOffset = h.leafOffset + entry.offset
+            dirOffset = h.leafOffset &+ entry.offset
             dirLength = entry.length
         }
         return nil
     }
 
     private func loadHeader() async throws -> Header {
-        if let header { return header }
+        let task = header ?? Task { try await fetchHeader() }
+        header = task
+        do { return try await task.value } catch {
+            header = nil  // retry with the next tile
+            throw error
+        }
+    }
+
+    private func fetchHeader() async throws -> Header {
         let b = [UInt8](try await range(0, 127))
         guard b.count >= 127, String(bytes: b[0..<7], encoding: .ascii) == "PMTiles", b[7] == 3 else {
             throw URLError(.cannotParseResponse)
         }
         func u64(_ at: Int) -> UInt64 { (0..<8).reduce(UInt64(0)) { $0 | UInt64(b[at + $1]) << (8 * UInt64($1)) } }
-        let h = Header(rootOffset: u64(8), rootLength: u64(16), leafOffset: u64(40), dataOffset: u64(56),
-                       internalCompression: b[97])
-        header = h
-        return h
+        return Header(rootOffset: u64(8), rootLength: u64(16), leafOffset: u64(40), dataOffset: u64(56),
+                      internalCompression: b[97])
     }
 
     private func directory(offset: UInt64, length: UInt64, compression: UInt8) async throws -> [Entry] {
-        if let cached = directories[offset] { return cached }
-        var raw = try await range(offset, length)
-        if compression == 2 { raw = try Self.gunzip(raw) }
-        let entries = try Self.parseDirectory([UInt8](raw))
-        directories[offset] = entries
-        return entries
+        let task = directories[offset] ?? Task {
+            var raw = try await range(offset, length)
+            if compression == 2 { raw = try Self.gunzip(raw) }
+            return try Self.parseDirectory([UInt8](raw))
+        }
+        directories[offset] = task
+        do { return try await task.value } catch {
+            directories[offset] = nil
+            throw error
+        }
     }
 
+    /// Offsets and lengths come from the archive itself, so they are checked before use.
     private func range(_ offset: UInt64, _ length: UInt64) async throws -> Data {
+        let (last, overflow) = offset.addingReportingOverflow(length &- 1)
+        guard length > 0, length <= 4_000_000, !overflow else { throw URLError(.cannotParseResponse) }
         var request = URLRequest(url: url)
-        request.setValue("bytes=\(offset)-\(offset + length - 1)", forHTTPHeaderField: "Range")
-        request.timeoutInterval = 20
-        let (body, response) = try await URLSession.shared.data(for: request)
-        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 206 || status == 200 else {
-            throw URLError(.badServerResponse)
-        }
+        request.setValue("bytes=\(offset)-\(last)", forHTTPHeaderField: "Range")
+        let (body, response) = try await Net.session.data(for: request)
+        // 200 would mean the server ignored the range and is sending the whole 170 MB archive.
+        guard (response as? HTTPURLResponse)?.statusCode == 206 else { throw URLError(.badServerResponse) }
         return body
     }
 
@@ -87,16 +99,16 @@ actor PMTilesArchive {
                 shift += 7
             }
         }
-        let n = Int(try varint())
+        guard let n = Int(exactly: try varint()), n <= b.count else { throw URLError(.cannotParseResponse) }
         var ids = [UInt64](repeating: 0, count: n)
         var runs = ids, lengths = ids, offsets = ids
         var last: UInt64 = 0
-        for i in 0..<n { last += try varint(); ids[i] = last }
+        for i in 0..<n { last &+= try varint(); ids[i] = last }
         for i in 0..<n { runs[i] = try varint() }
         for i in 0..<n { lengths[i] = try varint() }
         for i in 0..<n {
             let v = try varint()
-            offsets[i] = (v == 0 && i > 0) ? offsets[i - 1] + lengths[i - 1] : v &- 1
+            offsets[i] = (v == 0 && i > 0) ? offsets[i - 1] &+ lengths[i - 1] : v &- 1
         }
         return (0..<n).map { Entry(tileId: ids[$0], offset: offsets[$0], length: lengths[$0], runLength: runs[$0]) }
     }
@@ -148,74 +160,5 @@ actor PMTilesArchive {
         guard pos < b.count - 8 else { throw URLError(.cannotDecodeContentData) }
         let deflate = Data(b[pos..<(b.count - 8)]) as NSData
         return try deflate.decompressed(using: .zlib) as Data
-    }
-}
-
-/// Loads and caches map tiles for the SwiftUI map; bumps `revision` so the canvas redraws.
-@MainActor
-final class TileLoader: ObservableObject {
-    @Published private(set) var revision = 0
-    private var archive: PMTilesArchive?
-    private let cache: NSCache<NSString, UIImage> = {
-        let c = NSCache<NSString, UIImage>()
-        c.countLimit = 250
-        return c
-    }()
-    private var inFlight = Set<String>()
-    private var missing = Set<String>()
-
-    func use(_ url: URL) {
-        if archive?.url != url {
-            archive = PMTilesArchive(url: url)
-            cache.removeAllObjects()
-            missing.removeAll()
-        }
-    }
-
-    func image(z: Int, x: Int, y: Int) -> UIImage? {
-        cache.object(forKey: "\(z)/\(x)/\(y)" as NSString)
-    }
-
-    func request(z: Int, x: Int, y: Int) {
-        let key = "\(z)/\(x)/\(y)"
-        guard let archive, cache.object(forKey: key as NSString) == nil,
-              !inFlight.contains(key), !missing.contains(key) else { return }
-        inFlight.insert(key)
-        Task {
-            defer { inFlight.remove(key) }
-            do {
-                if let body = try await archive.tile(z: z, x: x, y: y), let image = UIImage(data: body) {
-                    cache.setObject(image, forKey: key as NSString)
-                    revision += 1
-                } else {
-                    missing.insert(key)
-                }
-            } catch {
-                // Network hiccup: leave it out of `missing` so the next pan retries.
-            }
-        }
-    }
-}
-
-/// Marker symbols, fetched once per launch (URLCache keeps them on disk between launches).
-@MainActor
-final class IconLoader: ObservableObject {
-    @Published private(set) var revision = 0
-    private var images: [URL: UIImage] = [:]
-    private var requested = Set<URL>()
-
-    func image(_ url: URL?) -> UIImage? { url.flatMap { images[$0] } }
-
-    func request(_ url: URL?) {
-        guard let url, !requested.contains(url) else { return }
-        requested.insert(url)
-        Task {
-            guard let result = try? await URLSession.shared.data(from: url), let image = UIImage(data: result.0) else {
-                requested.remove(url)  // retry on next request
-                return
-            }
-            images[url] = image
-            revision += 1
-        }
     }
 }

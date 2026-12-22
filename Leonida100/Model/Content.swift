@@ -1,0 +1,404 @@
+import Foundation
+
+// Mirrors data/*.json. Unknown keys are ignored by Decodable, so new fields in the
+// GitHub data never break older app builds; only renamed/removed required keys do.
+
+struct Manifest: Codable, Sendable {
+    let schemaVersion: Int
+    let updated: String
+    let files: [String]
+}
+
+// MARK: - Checklist
+
+struct ChecklistFile: Decodable, Sendable {
+    let groups: [CategoryGroup]
+    let quickTips: [String]
+    let categories: [ChecklistCategory]
+    let fences: [Fence]
+    let fencingHowItWorks: String
+}
+
+struct CategoryGroup: Decodable, Identifiable, Sendable {
+    let id: String
+    let name: String
+}
+
+struct ChecklistCategory: Decodable, Identifiable, Sendable {
+    let id: String
+    let group: String
+    let name: String
+    /// One line that says exactly what counts.
+    let summary: String?
+    let icon: String?
+    let required: Int
+    /// How many exist in the game, if known.
+    let total: Int?
+    let unit: String
+    /// Share of the 100 % in percent; all weights add up to 100.
+    let weight: Int
+    let mandatory: Bool
+    let hours: Double
+    let unlockChapter: Int?
+    let unlockNote: String
+    let trigger: String?
+    let beforeContinuing: String?
+    let howItWorks: String?
+    let tools: String?
+    let tracking: String?
+    let tip: String
+    let video: String?
+    let notes: String?
+    let sources: [String]
+    /// Other categories a tick here also counts for (a bank vault is also a bank job).
+    let countsTowards: [String]?
+
+    var isMoney: Bool { unit == "usd" }
+    /// How many entries may be skipped; nil when the total is unknown.
+    var spare: Int? { total.map { max(0, $0 - required) } }
+}
+
+struct Fence: Decodable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let region: String?
+    let location: String?
+    let chapter: Int?
+    let tip: String
+    let sources: [String]
+}
+
+struct ItemFile: Decodable, Sendable {
+    let category: String
+    let items: [Item]
+}
+
+/// One entry of a checklist category: a collectible, shop, race, side quest, animal ...
+struct Item: Decodable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    /// What the list is grouped by (gang, vehicle class, contact); nil = grouped by area.
+    let group: String?
+    /// What it is, e.g. "Pawn shop" or "Rare".
+    let kind: String?
+    let region: String?
+    let location: String?
+    let chapter: Int?
+    let chapterNote: String?
+    let trigger: String?
+    let goal: String?
+    let reward: String?
+    let price: String?
+    let tip: String?
+    let character: String?
+    let status: String?
+    let video: String?
+    let sources: [String]
+    /// How many this entry counts for (three hoops on one roof = 3).
+    let amount: Int?
+    /// Story mission after which this entry becomes available.
+    let unlockedBy: String?
+    /// Story mission that makes this entry disappear.
+    let availableUntil: String?
+    /// Previous part of the same side-quest chain; this one opens once that is done.
+    let after: String?
+    /// Map points showing this entry, and whole map layers for sets, species and models.
+    let points: [String]?
+    let layers: [String]?
+}
+
+// MARK: - Story
+
+struct ChaptersFile: Decodable, Sendable {
+    let chapters: [Chapter]
+    let regionNote: String
+    let characterNotes: String
+}
+
+struct Chapter: Decodable, Identifiable, Sendable {
+    let number: Int
+    let name: String
+    /// Name of the mission that ends the chapter's free roam.
+    let pointOfNoReturn: String?
+    let note: String?
+    /// Where the chapter is based, and the road from there to the next chapter ([x, y] pairs).
+    let place: MapSpot?
+    let route: [[Double]]?
+
+    var id: Int { number }
+    var shortLabel: String { number == 0 ? name : "Chapter \(number)" }
+    var label: String { number == 0 ? name : "Chapter \(number): \(name)" }
+}
+
+struct MissionsFile: Decodable, Sendable {
+    let missions: [Mission]
+    let countNote: String
+}
+
+struct Mission: Decodable, Identifiable, Sendable {
+    let number: Int
+    let id: String
+    let name: String
+    let chapter: Int
+    /// "Jason", "Lucia" or "Jason & Lucia".
+    let character: String
+    let region: String
+    let area: String?
+    let giver: String?
+    let trigger: String
+    /// How it starts: call, text, marker, auto or time.
+    let triggerType: String?
+    let wait: String?
+    let needs: String?
+    let description: String?
+    let rewards: [String]?
+    let unlocks: [String]?
+    /// Things to grab or do around this mission that cannot be done later.
+    let missables: [String]?
+    /// Only for missions that end a chapter's free roam.
+    let loses: [String]?
+    let keeps: [String]?
+    let location: MapSpot?
+    /// Missions that must be done first; nil = the previous mission in story order.
+    let requires: [String]?
+    let sources: [String]
+}
+
+struct MissablesFile: Decodable, Sendable {
+    let missables: [Missable]
+}
+
+struct Missable: Decodable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let chapter: Int?
+    let character: String?
+    let deadline: String
+    /// Story mission that ends the chance; nil when it is not tied to one.
+    let before: String?
+    let trigger: String?
+    let consequence: String
+    let blocks100: Bool?
+    let trophyRisk: String?
+    let status: String
+    let note: String?
+    let location: MapSpot?
+    /// The same thing as these side quests: done when they are done.
+    let quests: [String]?
+    let sources: [String]
+}
+
+// MARK: - Trophies
+
+struct TrophiesFile: Decodable, Sendable {
+    let trophies: [Trophy]
+    let steps: [RoadmapStep]?
+    let notes: String
+}
+
+struct RoadmapStep: Decodable, Identifiable, Sendable {
+    var id: String { title }
+    let title: String
+    let text: String
+    let hours: String?
+}
+
+struct Trophy: Decodable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let grade: String
+    let gamerscore: Int
+    let description: String
+    let hidden: Bool
+    let howToGet: String
+    let chapter: Int?
+    let chapterNote: String?
+    let missable: Bool?
+    let missableReason: String?
+    let tips: String?
+    let comesWith100: Bool?
+    let autoEarn: AutoEarn?
+    let sources: [String]
+}
+
+/// When the app can tick a trophy by itself: all listed missions done, a checklist
+/// counter reached, or a rule ("100%" = full checklist, "platinum" = all other trophies).
+struct AutoEarn: Decodable, Sendable {
+    let missions: [String]?
+    let category: String?
+    let count: Int?
+    let rule: String?
+}
+
+// MARK: - Choices
+
+struct ChoicesFile: Decodable, Sendable {
+    let systems: [GameSystem]
+    let relationshipLevels: [RelationshipLevel]
+    let criminalProfiles: [String]
+    let profileNote: String
+    let decisions: [Decision]
+    let endings: [Ending]
+    let endingsNote: String
+    let bestEnding: BestEnding
+    let flowcharts: [Flowchart]
+}
+
+struct GameSystem: Decodable, Identifiable, Sendable {
+    var id: String { name }
+    let name: String
+    let summary: String?
+    let raises: [String]?
+    let lowers: [String]?
+    let howItChanges: String
+    let effects: String
+    let sources: [String]
+}
+
+struct RelationshipLevel: Decodable, Identifiable, Sendable {
+    var id: Int { level }
+    let level: Int
+    let name: String
+    let note: String?
+}
+
+struct Decision: Decodable, Identifiable, Sendable {
+    var id: String { "\(chapter)-\(missionId ?? mission)-\(title ?? "")" }
+    let mission: String
+    let missionId: String?
+    let title: String?
+    let chapter: Int
+    let options: [DecisionOption]
+    let sources: [String]
+}
+
+struct DecisionOption: Decodable, Identifiable, Sendable {
+    var id: String { choice }
+    let choice: String
+    let immediate: String
+    let longTerm: String
+    /// relationshipUp, relationshipDown, profileRestrained, profileRuthless, money, item, cosmetic, story
+    let effects: [String]?
+    /// Supports the best ending.
+    let best: Bool?
+}
+
+struct Ending: Decodable, Identifiable, Sendable {
+    var id: String { name }
+    let name: String
+    let outcome: String?
+    let requirements: String
+    let trophies: String
+    let sources: [String]
+}
+
+struct BestEnding: Decodable, Sendable {
+    let jason: String
+    let lucia: String
+    let relationship: String
+    let mendez: String
+    let bridge: String
+    let savings: Int
+    let deadline: String
+    let note: String
+    let sources: [String]
+}
+
+struct Flowchart: Decodable, Identifiable, Sendable {
+    var id: Int { chapter }
+    let chapter: Int
+    let nodes: [FlowNode]
+    let edges: [FlowEdge]
+}
+
+struct FlowNode: Decodable, Identifiable, Sendable {
+    let id: String
+    let label: String
+    let kind: String
+}
+
+struct FlowEdge: Decodable, Sendable {
+    let from: String
+    let to: String
+    let label: String?
+}
+
+// MARK: - Map
+
+/// A place copied from an existing map point (the data check rejects invented coordinates).
+struct MapSpot: Decodable, Hashable, Sendable {
+    let x: Double
+    let y: Double
+    let label: String
+}
+
+/// A name printed on the map.
+struct MapPlace: Decodable, Sendable {
+    let name: String
+    let x: Double
+    let y: Double
+    /// city, town, district, nature, water or place
+    let kind: String
+    /// Zoom level from which the name is shown.
+    let zoom: Double
+}
+
+struct PlacesFile: Decodable, Sendable {
+    let places: [MapPlace]
+}
+
+struct MapIndex: Decodable, Sendable {
+    let source: String
+    let sourceUrl: String
+    let license: String
+    let iconBase: String?
+    let tiles: MapTiles
+    let layers: [MapLayerInfo]
+}
+
+struct MapTiles: Decodable, Sendable {
+    let day: String
+    let night: String
+}
+
+struct MapLayerInfo: Decodable, Identifiable, Sendable {
+    let key: String
+    let name: String
+    let group: String
+    let groupName: String
+    let icon: String?
+    let color: String?
+    let category: String?
+    let collectible: Bool
+    let file: String
+    let count: Int
+    var id: String { key }
+
+    var isWildlife: Bool { group == "wildlife" }
+    var isVehicleSpawn: Bool { group.hasPrefix("native_vehicle_") }
+}
+
+struct MapFile<Point: Decodable & Sendable>: Decodable, Sendable {
+    struct Layer: Decodable, Sendable {
+        let key: String
+        let points: [Point]
+    }
+    let layers: [Layer]
+}
+
+/// Spawn areas (190,000 animals) are nothing but coordinates.
+struct SpawnPoint: Decodable, Sendable {
+    let x: Float
+    let y: Float
+}
+
+/// x/y are normalized to the map square (0...1, y pointing south; 1 = 24.576 km).
+struct MapPoint: Decodable, Sendable {
+    let id: String?
+    let title: String?
+    let x: Double
+    let y: Double
+    let desc: String?
+    let code: String?
+    let images: [String]?
+}
