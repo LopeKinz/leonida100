@@ -208,8 +208,11 @@ private struct MapNotes: View {
             }
             if let map = data.map, let url = webURL(map.sourceUrl) {
                 Link(destination: url) {
-                    Text("Map: \(map.source)")
+                    // In full, with authors and licence, under Settings, About.
+                    Text("Map: GTAVIMap, Open GTA 6 Map")
                         .font(.footnote)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(model.isDay ? Color.ink : .inkSecondary)
                         .shadow(color: .page, radius: 2)
                         .shadow(color: .page, radius: 2)
