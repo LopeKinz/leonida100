@@ -30,7 +30,7 @@ struct CategoryScreen: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            DetailPage(title: category.name) {
+            DetailPage(title: category.name, isLong: true) {
                 CategoryHeader(data: data, category: category)
             } content: {
                 CategoryCounter(category: category).padding(.top, 22)
@@ -65,11 +65,12 @@ struct CategoryScreen: View {
     @ViewBuilder private var list: some View {
         CategoryListHeader(data: data, category: category, filter: $filter, query: $query, isSearching: $isSearching).id("entries")
         if let groups {
+            let lister = CategoryLister(play: progress.play(data), category: category)
             ForEach(groups) { group in
                 if let name = group.name { CategoryGroupHeading(name: name, count: group.entries.count) }
                 ForEach(group.entries) { entry in
                     switch entry.kind {
-                    case .item(let item): EntryRow(data: data, item: item, detail: entry.detail)
+                    case .item(let item): EntryRow(data: data, item: item, detail: lister.detail(item))
                     case .mission(let mission): CategoryMissionRow(data: data, mission: mission)
                     }
                 }
@@ -89,8 +90,11 @@ struct CategoryScreen: View {
             EmptyHint(title: "Nothing left to do here", text: "The category needs more than this list has open.", symbol: "checkmark.circle.fill")
         } else if filter == .done {
             EmptyHint(title: "Nothing \(word) yet", text: "What you tick shows up here.", symbol: "circle.dashed")
+        } else if filter == .missed {
+            EmptyHint(title: "Nothing missed", text: "What you mark as missed shows up here.", symbol: "circle.dashed")
         } else {
-            EmptyHint(title: "Nothing open", text: "Everything in this list is \(word).", symbol: "checkmark.circle.fill")
+            let hasMissed = items.contains { progress.play(data).outcome($0) == .missed }
+            EmptyHint(title: "Nothing open", text: "Everything in this list is \(word)\(hasMissed ? " or missed" : "").", symbol: "checkmark.circle.fill")
         }
     }
 

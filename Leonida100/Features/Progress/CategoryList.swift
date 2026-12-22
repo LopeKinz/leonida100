@@ -13,15 +13,17 @@ struct CategoryListHeader: View {
     private var isStory: Bool { category.id == "story" }
 
     var body: some View {
-        let ids = isStory ? data.missions.map(\.id) : data.items(in: category.id).map(\.id)
-        let checked = progress.active.checked, done = ids.filter { checked.contains($0) }.count
+        let play = progress.play(data), lister = CategoryLister(play: play, category: category), items = isStory ? [] : data.items(in: category.id)
+        let count = isStory ? data.missions.count : items.count, done = isStory ? play.storyDone : items.filter { play.isDone($0.id) }.count
+        let missed = items.filter { lister.filter(of: $0) == .missed }.count
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(isStory ? "All missions" : isFastest ? "Fastest order" : "All entries", detail: isFastest && !isStory ? nil : "\(ids.count)")
+            SectionHeader(isStory ? "All missions" : isFastest ? "Fastest order" : "All entries", detail: isFastest && !isStory ? nil : "\(count)")
             if !isStory { FastestToggle(text: "Only as many as you still need, in the quickest order.") }
-            if ids.count > 30 { searchField }
+            if count > 30 { searchField }
             if query.isEmpty && (isStory || !isFastest) {
-                FilterBar(options: [(value: .open, name: "Open", count: ids.count - done), (value: .done, name: category.doneWord, count: done),
-                                    (value: .all, name: "All", count: nil)], selection: $filter)
+                FilterBar(options: [(value: .open, name: "Open", count: count - done - missed), (value: .done, name: category.doneWord, count: done)]
+                              + (missed > 0 || filter == .missed ? [(value: .missed, name: "Missed", count: missed)] : [])
+                              + [(value: .all, name: "All", count: nil)], selection: $filter)
             }
         }
         .padding(.top, Space.section)

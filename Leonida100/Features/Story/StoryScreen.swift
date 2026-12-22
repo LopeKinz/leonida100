@@ -204,8 +204,9 @@ extension ProgressStore {
     func markDone(_ missions: [Mission], data: GameData) {
         let open = missions.filter { !active.checked.contains($0.id) }
         guard let last = open.last else { return }
+        let missed = missed(by: open, data: data)
         withAnimation(.snappy(duration: 0.35)) {
-            undoable(open.count == 1 ? "\(last.name) done" : "\(open.count) missions done") {
+            undoable((open.count == 1 ? "\(last.name) done" : "\(open.count) missions done") + missed) {
                 catchUp(missions, data: data)
             }
         }

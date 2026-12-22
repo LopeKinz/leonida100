@@ -104,11 +104,66 @@ struct Playthrough {
         }
     }
 
-    /// The story has moved past the mission that ends it.
-    func isGone(_ item: Item) -> Bool { hasPassed(lastChance(item)) }
-    func isGone(_ missable: Missable) -> Bool { !isDone(missable) && hasPassed(lastChance(missable)) }
+    /// What became of something that can be missed.
+    enum Outcome: String { case open, done, missed }
 
-    /// Seven missables are side quests at the same time; those follow the tick of the quest.
+    func outcome(_ item: Item) -> Outcome { isDone(item.id) ? .done : isGone(item) ? .missed : .open }
+    func outcome(_ missable: Missable) -> Outcome { isDone(missable) ? .done : isGone(missable) ? .missed : .open }
+    /// A hint in the text of a mission has no page and no deadline, only what the player says.
+    func outcome(ofHint id: String) -> Outcome { isDone(id) ? .done : profile.missed.contains(id) ? .missed : .open }
+
+    func outcome(_ deadline: Deadline) -> Outcome {
+        switch deadline {
+        case .missable(let missable): return outcome(missable)
+        case .quest(let quest): return outcome(quest)
+        }
+    }
+
+    /// Too late for it: the player says so, or the game has closed it.
+    func isGone(_ item: Item) -> Bool { profile.missed.contains(item.id) || isClosed(item) }
+
+    func isGone(_ missable: Missable) -> Bool {
+        if isDone(missable) { return false }
+        if isClosed(missable) { return true }
+        let quests = quests(of: missable)
+        return quests.isEmpty ? profile.missed.contains(missable.id) : quests.allSatisfy { outcome($0) != .open }
+    }
+
+    /// The story has moved past the mission that ends it.
+    func isPast(_ item: Item) -> Bool { hasPassed(lastChance(item)) }
+    /// The story ended it, or the part before it was missed.
+    func isClosed(_ item: Item) -> Bool { isPast(item) || missedPart(before: item) != nil }
+    func isClosed(_ missable: Missable) -> Bool {
+        let quests = quests(of: missable)
+        return hasPassed(lastChance(missable)) || !quests.isEmpty && quests.allSatisfy(isClosed)
+    }
+
+    /// The part of its chain without which this one never opens.
+    func missedPart(before item: Item) -> Item? {
+        guard let part = item.after.flatMap(data.item), !isDone(part.id) else { return nil }
+        return profile.missed.contains(part.id) || isPast(part) ? part : missedPart(before: part)
+    }
+
+    func isMarkedMissed(_ deadline: Deadline) -> Bool {
+        switch deadline {
+        case .missable(let missable): return ([missable.id] + (missable.quests ?? [])).contains(where: profile.missed.contains)
+        case .quest(let quest): return profile.missed.contains(quest.id)
+        }
+    }
+
+    func isClosed(_ deadline: Deadline) -> Bool {
+        switch deadline {
+        case .missable(let missable): return isClosed(missable)
+        case .quest(let quest): return isClosed(quest)
+        }
+    }
+
+    /// Any side quest can slip away, through a choice or a text left unanswered. Other entries only if a mission ends them.
+    func canBeMissed(_ item: Item) -> Bool { data.category(ofItem: item.id)?.id == "optional" || lastChance(item) != nil }
+
+    /// Most missables are an entry of a list at the same time; those follow what is ticked or missed there.
+    func quests(of missable: Missable) -> [Item] { (missable.quests ?? []).compactMap(data.item) }
+
     func isDone(_ missable: Missable) -> Bool {
         if let quests = missable.quests, !quests.isEmpty { return quests.allSatisfy(isDone) }
         return isDone(missable.id)
@@ -138,7 +193,7 @@ struct Playthrough {
     }
 
     /// Missables that are side quests at the same time are listed as those.
-    private func isSideQuest(_ missable: Missable) -> Bool {
+    func isSideQuest(_ missable: Missable) -> Bool {
         (missable.quests ?? []).contains { data.category(ofItem: $0)?.id == "optional" }
     }
 
@@ -170,14 +225,7 @@ struct Playthrough {
     }
 
     /// What is still open and gone for good once this mission starts.
-    func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { !isDone($0) } }
-
-    func isDone(_ deadline: Deadline) -> Bool {
-        switch deadline {
-        case .missable(let missable): return isDone(missable)
-        case .quest(let quest): return isDone(quest.id)
-        }
-    }
+    func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { outcome($0) == .open } }
 
     func endsChapter(_ mission: Mission) -> Bool { data.chapter(mission.chapter)?.pointOfNoReturn == mission.name }
 
@@ -214,6 +262,7 @@ struct Playthrough {
     // MARK: - Map
 
     func isFound(_ point: MapPoint) -> Bool { data.isFound(point, checked: profile.checked) }
+    func outcome(at point: MapPoint) -> Outcome { isFound(point) ? .done : data.item(of: point).map(isGone) == true ? .missed : .open }
 
     /// Open markers around a place that still count: nothing the checklist has enough of or that opens in a later chapter.
     func openSpots(near place: MapSpot, within metres: Double = 250) -> Int {
@@ -226,9 +275,9 @@ struct Playthrough {
         }
     }
 
-    /// A find that moves a counter: for its entry, for one it hosts or for the set its layer is. A pool table without an opponent does not.
+    /// A find that still moves a counter: for its entry, for one it hosts or for the set its layer is. A pool table without an opponent does not.
     private func counts(_ point: MapPoint, in layer: MapLayerInfo) -> Bool {
-        if let item = data.item(of: point) { return item.amount != 0 }
+        if let item = data.item(of: point) { return item.amount != 0 && !isGone(item) }
         let hosted = data.items(at: point)
         return hosted.isEmpty ? layer.collectible && data.album(layer) != nil : hosted.contains { $0.amount != 0 }
     }

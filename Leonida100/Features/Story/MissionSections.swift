@@ -113,20 +113,20 @@ struct PreparationSection: View {
 
     var body: some View {
         let play = progress.play(data), endsChapter = play.endsChapter(mission)
-        // Ticked ones stay on the road.
+        // Ticked and missed ones stay on the road.
         let before = play.endings(with: mission).map(Stop.deadline) + (endsChapter ? hints : [])
         if !before.isEmpty {
-            let done = before.map { isDone($0, play) }
-            PageSection("Do this first", detail: count(done)) {
+            let outcomes = before.map { outcome($0, play) }, isBehind = outcomes.map { $0 != .open }
+            PageSection("Do this first", detail: count(outcomes)) {
                 VStack(spacing: 0) {
                     ForEach(Array(before.enumerated()), id: \.element.id) { i, stop in
-                        let above: RoadPiece = i == 0 ? .none : done[i - 1] ? .lit : .open, below: RoadPiece = done[i] ? .lit : .open
+                        let above: RoadPiece = i == 0 ? .none : isBehind[i - 1] ? .lit : .open, below: RoadPiece = isBehind[i] ? .lit : .open
                         switch stop {
                         case .deadline(let deadline): DeadlineStop(data: data, deadline: deadline, above: above, below: below)
-                        case .hint(let id, let text): HintStop(id: id, text: text, above: above, below: below)
+                        case .hint(let id, let text): HintStop(id: id, text: text, outcome: outcomes[i], above: above, below: below)
                         }
                     }
-                    RoadStop(above: done.last == true ? .lit : .open, below: .none) { HazardGate() } content: {
+                    RoadStop(above: isBehind.last == true ? .lit : .open, below: .none) { HazardGate() } content: {
                         Text("\(mission.name) starts here")
                             .headingFont(20)
                             .foregroundStyle(.caution)
@@ -137,55 +137,63 @@ struct PreparationSection: View {
             }
         }
         if !endsChapter, !hints.isEmpty {
-            PageSection("Do not miss", detail: count(hints.map { isDone($0, play) })) {
+            PageSection("Do not miss", detail: count(hints.map { outcome($0, play) })) {
                 VStack(spacing: 0) {
                     ForEach(hints) { stop in
-                        if case .hint(let id, let text) = stop { HintStop(id: id, text: text, above: .none, below: .none) }
+                        if case .hint(let id, let text) = stop { HintStop(id: id, text: text, outcome: outcome(stop, play), above: .none, below: .none) }
                     }
                 }
             }
         }
     }
 
-    private func isDone(_ stop: Stop, _ play: Playthrough) -> Bool {
+    private func outcome(_ stop: Stop, _ play: Playthrough) -> Playthrough.Outcome {
         switch stop {
-        case .deadline(let deadline): return play.isDone(deadline)
-        case .hint(let id, _): return play.isDone(id)
+        case .deadline(let deadline): return play.outcome(deadline)
+        case .hint(let id, _): return play.outcome(ofHint: id)
         }
     }
 
-    private func count(_ done: [Bool]) -> String { "\(done.filter { $0 }.count) of \(done.count)" }
+    private func count(_ outcomes: [Playthrough.Outcome]) -> String {
+        let missed = outcomes.filter { $0 == .missed }.count
+        return "\(outcomes.filter { $0 == .done }.count) of \(outcomes.count)" + (missed == 0 ? "" : ", \(missed) missed")
+    }
 }
 
-/// A hint from the mission's own text, with a tick but no page behind it.
+/// A hint from the mission's own text, with a ring but no page behind it. The whole row is the button.
 private struct HintStop: View {
     let id: String
     let text: String
+    let outcome: Playthrough.Outcome
     let above: RoadPiece
     let below: RoadPiece
     @Environment(ProgressStore.self) private var progress
 
+    private func press() { progress.press(hint: id) }
+    private func miss() { progress.miss(hint: id) }
+
     var body: some View {
-        let isDone = progress.active.checked.contains(id)
-        let toggle = {
-            withAnimation(.snappy(duration: 0.35)) {
-                progress.undoable(isDone ? "Step is open again" : "Step done") { progress.toggle(id) }
-            }
-        }
         RoadStop(above: above, below: below) {
-            TickButton(isOn: isDone, label: text, ring: .caution, size: 30, onRoad: above != .none || below != .none, action: toggle)
-        } content: {
-            Button(action: toggle) {
-                Text(text)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(isDone ? .inkTertiary : .ink)
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            OutcomeButton(outcome: outcome, press: press, miss: miss) {
+                TickFace(isOn: outcome == .done, isMissed: outcome == .missed, ring: .caution, size: 30, onRoad: above != .none || below != .none)
             }
-            .buttonStyle(.row)
-            .accessibilityHidden(true)
+        } content: {
+            OutcomeButton(outcome: outcome, press: press, miss: miss) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(text).font(.body.weight(.medium)).foregroundStyle(outcome == .open ? .ink : .inkTertiary)
+                    if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityValue(outcome.spoken)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityAction { press() }
+        .accessibilityActions { if outcome == .open { Button("Mark as missed", action: miss) } }
     }
 }
 

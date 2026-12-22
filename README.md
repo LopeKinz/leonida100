@@ -14,6 +14,7 @@ Native SwiftUI, iOS 17 or later. No accounts, no ads, no tracking: see [PRIVACY.
 | Story | All missions by chapter, choices and what they lead to, flowcharts, endings (hidden until you ask for them) |
 | Search | Missions, collectibles, animals, vehicles, trophies and places in one search |
 
+- What can be missed is open, done or missed. Once missed, it leaves your plan but stays on record.
 - Every tick can be undone, and several playthroughs live side by side.
 - Progress is saved on the device. The app makes a backup before anything drastic, and you can export and import your own.
 - The bundled game data works offline. Map areas and photos work offline once you have opened them.

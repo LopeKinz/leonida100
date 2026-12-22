@@ -8,19 +8,18 @@ struct MissableScreen: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let play = progress.play(data), isDone = play.isDone(missable)
-        let quests = (missable.quests ?? []).compactMap { data.item($0) }
+        let play = progress.play(data), outcome = play.outcome(missable), quests = play.quests(of: missable)
         DetailPage(title: missable.title, hasHero: missable.location != nil) {
-            header(isDone: isDone)
+            header(outcome)
         } content: {
-            if !isDone {
+            if outcome != .done {
                 DeadlineCard(data: data, deadline: missable.deadline, consequence: missable.consequence, mission: data.mission(missable.before),
-                             trophyName: missable.trophyRisk, isGone: play.isGone(missable))
+                             trophyName: missable.trophyRisk, isPast: play.isClosed(missable))
                     .padding(.top, 20)
             }
             facts
             if !quests.isEmpty {
-                PageSection(quests.count == 1 ? "Side quest" : "Side quests") {
+                PageSection(!play.isSideQuest(missable) ? "On the checklist" : quests.count == 1 ? "Side quest" : "Side quests") {
                     VStack(spacing: 0) { ForEach(quests) { EntryRow(data: data, item: $0) } }
                 }
             }
@@ -31,14 +30,15 @@ struct MissableScreen: View {
             .padding(.horizontal, Space.margin)
             .padding(.top, 20)
         } actions: {
-            EntryActions(word: "Done", isDone: isDone, tick: { progress.tick(missable, data: data) },
+            EntryActions(word: "Done", outcome: outcome, isClosed: play.isClosed(missable), press: { progress.press(missable, data: data) },
+                         miss: { progress.miss(missable, data: data) },
                          showMap: missable.location == nil ? nil : { router.showOnMap(.missable(missable.id)) })
         } tools: {
             ReportMenu(name: missable.title, id: missable.id)
         }
     }
 
-    private func header(isDone: Bool) -> some View {
+    private func header(_ outcome: Playthrough.Outcome) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let spot = missable.location {
                 MapHero(data: data, spot: spot.point, name: missable.title) { router.showOnMap(.missable(missable.id)) }
@@ -49,7 +49,8 @@ struct MissableScreen: View {
                 EntryTitle(name: missable.title)
                 if let place = missable.location?.label { Text(place).placeFont(.title3).foregroundStyle(.inkSecondary) }
                 if let chapter = data.chapter(missable.chapter) { Text(chapter.label).font(.subheadline).foregroundStyle(.inkSecondary) }
-                if isDone { DoneLabel(word: "Done").padding(.top, 2) }
+                if outcome == .done { DoneLabel(word: "Done").padding(.top, 2) }
+                if outcome == .missed { MissedLabel().padding(.top, 2) }
             }
             .padding(.horizontal, Space.margin)
             .padding(.top, missable.location == nil ? 14 : -22)

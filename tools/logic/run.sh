@@ -1,9 +1,9 @@
 #!/bin/bash
-# Compiles the app's rules (Leonida100/Model) with the checks in main.swift and runs them against real data.
+# Compiles the app's rules (Leonida100/Model and the order of the lists) with the checks in main.swift and runs them against real data.
 # Works wherever swiftc does, no Xcode needed:   tools/logic/run.sh ../leonida100-data/data
 set -e
 cd "$(dirname "$0")/../.."
 export MIMALLOC_DISABLE_REDIRECT=1  # the Windows toolchain does not start without it on Insider builds
 OUT=$(mktemp -d)
-swiftc -swift-version 5 -O Leonida100/Model/{Content,GameData,Playthrough,ProgressStore,StoryRoute}.swift tools/logic/main.swift -o "$OUT/logic.exe"
+swiftc -swift-version 5 -O Leonida100/Model/{Content,GameData,Playthrough,ProgressStore,StoryRoute}.swift Leonida100/Features/Progress/CategoryLister.swift tools/logic/main.swift -o "$OUT/logic.exe"
 "$OUT/logic.exe" "$1"

@@ -13,14 +13,14 @@ struct EntryRow: View {
     private var amount: Text? { (item.amount ?? 1) > 1 ? Text("counts \(item.amount ?? 1)").font(.footnote) : nil }
 
     var body: some View {
-        let isDone = progress.active.checked.contains(item.id), line = detail ?? item.region
+        let play = progress.play(data), outcome = play.outcome(item), isDone = outcome == .done, line = detail ?? item.region
         let isFind = data.category(ofItem: item.id)?.isCollected == true
         HStack(spacing: 6) {
-            TickButton(isOn: isDone, label: item.title) { progress.tick(item, data: data) }
+            TickButton(isOn: isDone, isMissed: outcome == .missed, label: item.title) { progress.press(item, data: data) }
             Button { router.open(.item(item.id)) } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
+                        Text(item.title).font(.body.weight(.semibold)).foregroundStyle(outcome == .open ? .ink : .inkTertiary)
                         if let line, !line.isEmpty {
                             if detail == nil { Text(line).placeFont(.callout).foregroundStyle(.inkSecondary) } else { Text(line).font(.subheadline).foregroundStyle(.inkSecondary) }
                         }
@@ -41,10 +41,10 @@ struct EntryRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([item.title, line, (item.amount ?? 1) > 1 ? "counts \(item.amount ?? 1)" : nil].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(isFind ? (isDone ? "Found" : "Not found") : isDone ? "Done" : "Not done")
+        .accessibilityValue(outcome == .missed || !isFind ? outcome.spoken : isDone ? "Found" : "Not found")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.item(item.id)) }
-        .accessibilityAction(named: isDone ? "Mark as open" : isFind ? "Mark as found" : "Mark as done") { progress.tick(item, data: data) }
+        .accessibilityAction(named: outcome.next(isClosed: play.isClosed(item), word: isFind ? "found" : "done")) { progress.press(item, data: data) }
     }
 }
 
@@ -110,13 +110,6 @@ struct DeadlineStop: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
 
-    private var isDone: Bool {
-        switch deadline {
-        case .missable(let m): return progress.play(data).isDone(m)
-        case .quest(let q): return progress.active.checked.contains(q.id)
-        }
-    }
-
     private var detail: String? {
         switch deadline {
         case .missable(let m): return m.consequence
@@ -131,23 +124,23 @@ struct DeadlineStop: View {
         }
     }
 
-    private func toggle() {
-        switch deadline {
-        case .missable(let m): progress.tick(m, data: data)
-        case .quest(let q): progress.tick(q, data: data)
-        }
-    }
+    private func press() { progress.press(deadline, data: data) }
+    private func miss() { progress.miss(deadline, data: data) }
 
     var body: some View {
+        let play = progress.play(data), outcome = play.outcome(deadline), isOpen = outcome == .open
         RoadStop(above: above, below: below) {
-            TickButton(isOn: isDone, label: deadline.title, ring: .caution, size: 30, onRoad: true, action: toggle)
+            OutcomeButton(outcome: outcome, press: press, miss: miss) {
+                TickFace(isOn: outcome == .done, isMissed: outcome == .missed, ring: .caution, size: 30, onRoad: true)
+            }
         } content: {
             Button { router.open(deadline.route) } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
-                        if let detail, !isDone { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
-                        if trophy != nil, !isDone { CautionTag(text: "Trophy at risk", symbol: "trophy.fill").padding(.top, 3) }
+                        Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isOpen ? .ink : .inkTertiary)
+                        if let detail, isOpen { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
+                        if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
+                        if trophy != nil, isOpen { CautionTag(text: "Trophy at risk", symbol: "trophy.fill").padding(.top, 3) }
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -159,10 +152,13 @@ struct DeadlineStop: View {
             .buttonStyle(.row)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([deadline.title, isDone ? nil : detail, trophy == nil || isDone ? nil : "Trophy at risk"].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(isDone ? "Done" : "Not done")
+        .accessibilityLabel([deadline.title, isOpen ? detail : nil, trophy != nil && isOpen ? "Trophy at risk" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(outcome.spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(deadline.route) }
-        .accessibilityAction(named: isDone ? "Mark as open" : "Mark as done", toggle)
+        .accessibilityActions {
+            Button(outcome.next(isClosed: play.isClosed(deadline)), action: press)
+            if isOpen { Button("Mark as missed", action: miss) }
+        }
     }
 }

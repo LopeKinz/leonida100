@@ -8,14 +8,14 @@ struct EntryScreen: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let play = progress.play(data), isDone = play.isDone(item.id)
+        let play = progress.play(data), outcome = play.outcome(item), isDone = outcome == .done
         let category = data.category(ofItem: item.id), places = EntryPlaces(item, data: data)
         let word = category?.isCollected == true ? "Found" : "Done"
         DetailPage(title: item.title, hasHero: places.hasHero) {
-            EntryHeader(data: data, item: item, category: category, places: places, doneWord: isDone ? word : nil)
+            EntryHeader(data: data, item: item, category: category, places: places, outcome: outcome, doneWord: word)
         } content: {
             EntryDirections(item: item, places: places)
-            if !isDone { EntryDeadline(data: data, item: item, isGone: play.isGone(item) || data.missable(quest: item.id).map { play.isGone($0) } == true) }
+            if !isDone { EntryDeadline(data: data, item: item, isPast: play.isPast(item)) }
             if places.needsPreview { preview(places) }
             EntryFacts(item: item, categoryID: category?.id, places: places) { router.showOnMap(.item(item.id)) }
             EntryOpening(data: data, item: item, play: play, categoryID: category?.id)
@@ -30,7 +30,8 @@ struct EntryScreen: View {
             .padding(.horizontal, Space.margin)
             .padding(.top, 20)
         } actions: {
-            EntryActions(word: word, isDone: isDone, tick: { progress.tick(item, data: data) },
+            EntryActions(word: word, outcome: outcome, isClosed: play.isClosed(item), press: { progress.press(item, data: data) },
+                         miss: play.canBeMissed(item) ? { progress.miss(item) } : nil,
                          showMap: places.count > 0 ? { router.showOnMap(.item(item.id)) } : nil)
         } tools: {
             ReportMenu(name: item.title, id: item.id)
@@ -101,8 +102,12 @@ private struct EntryHeader: View {
     let item: Item
     let category: ChecklistCategory?
     let places: EntryPlaces
-    let doneWord: String?
+    let outcome: Playthrough.Outcome
+    let doneWord: String
     @Environment(Router.self) private var router
+
+    /// There are more side quests than the 100 that count, and some collections have spares.
+    private var isSpare: Bool { data.missable(quest: item.id)?.blocks100 != true && (category?.id == "optional" || (category?.spare ?? 0) > 0) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -119,7 +124,8 @@ private struct EntryHeader: View {
             VStack(alignment: .leading, spacing: 6) {
                 EntryTitle(name: item.title)
                 if let region = item.region { Text(region).placeFont(.title3).foregroundStyle(.inkSecondary) }
-                if let doneWord { DoneLabel(word: doneWord).padding(.top, 2) }
+                if outcome == .done { DoneLabel(word: doneWord).padding(.top, 2) }
+                if outcome == .missed { MissedLabel(note: isSpare ? "You can still reach 100% without it." : nil).padding(.top, 2) }
             }
             .padding(.horizontal, Space.margin)
             .padding(.top, places.hasHero ? -22 : 14)
@@ -155,12 +161,12 @@ private struct EntryDirections: View {
 private struct EntryDeadline: View {
     let data: GameData
     let item: Item
-    let isGone: Bool
+    let isPast: Bool
 
     var body: some View {
         let missable = data.missable(quest: item.id), mission = data.mission(item.availableUntil ?? missable?.before)
         if let deadline = missable?.deadline ?? mission.map({ "Gone once “\($0.name)” starts" }) {
-            DeadlineCard(data: data, deadline: deadline, consequence: missable?.consequence, mission: mission, trophyName: missable?.trophyRisk, isGone: isGone)
+            DeadlineCard(data: data, deadline: deadline, consequence: missable?.consequence, mission: mission, trophyName: missable?.trophyRisk, isPast: isPast)
                 .padding(.top, 20)
         }
     }
@@ -222,7 +228,11 @@ private struct EntryOpening: View {
                             router.open(.mission(mission.id))
                         }
                     }
-                    if let previous { part("Do this first", "arrow.up", previous) }
+                    if play.outcome(item) == .missed, let lost = play.missedPart(before: item) {
+                        part("Was missed, so this one does not open", "xmark", lost)
+                    } else if let previous {
+                        part("Do this first", "arrow.up", previous)
+                    }
                     ForEach(next) { part("Comes next", "arrow.down", $0) }
                 }
                 .padding(.horizontal, Space.margin)

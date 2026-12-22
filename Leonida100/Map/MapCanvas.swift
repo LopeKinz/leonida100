@@ -59,8 +59,8 @@ private struct MarkerCanvas: View {
             field.forEach(in: view, zoom: camera.zoom) { node in
                 guard view.contains(CGPoint(x: node.x, y: node.y)) else { return }
                 let image = node.count == 1
-                    ? MarkerSprites.shared.marker(field.layer(of: node), isFound: node.found == 1, data: data)
-                    : MarkerSprites.shared.cluster(count: Int(node.count), found: Int(node.found))
+                    ? MarkerSprites.shared.marker(field.layer(of: node), node.outcome, data: data)
+                    : MarkerSprites.shared.cluster(count: Int(node.count), found: Int(node.found), missed: Int(node.missed))
                 context.draw(Image(uiImage: image), at: camera.screen(node.x, node.y, in: size))
             }
             for marker in focused where marker.id != selection?.id {
@@ -79,7 +79,7 @@ private struct MarkerCanvas: View {
 
     private func draw(_ marker: MapMarker, _ context: GraphicsContext, at center: CGPoint, play: Playthrough) {
         if let layer = marker.layer {
-            let image = MarkerSprites.shared.marker(layer, isFound: play.isFound(marker.point), data: data)
+            let image = MarkerSprites.shared.marker(layer, play.outcome(at: marker.point), data: data)
             context.draw(Image(uiImage: image), at: center)
         } else {
             MapArt.pin(context, at: center)
@@ -133,7 +133,7 @@ struct SpokenMap: View {
             let marker = model.field.marker(of: node), isFound = node.found == 1, name = marker.name(data), kind = model.field.layer(of: node).name
             area
                 .accessibilityLabel(name == kind ? name : "\(name), \(kind)")
-                .accessibilityValue(isFound ? "Found" : "Open")
+                .accessibilityValue(isFound ? "Found" : node.missed == 1 ? "Missed" : "Open")
                 .accessibilityAction { model.open(node) }
                 .accessibilityActions {
                     // One that stands for several entries has a tick for each of them on its card.
@@ -144,7 +144,7 @@ struct SpokenMap: View {
         } else {
             area
                 .accessibilityLabel("\(node.count) places")
-                .accessibilityValue("\(node.found) found")
+                .accessibilityValue("\(node.found) found" + (node.missed == 0 ? "" : ", \(node.missed) missed"))
                 .accessibilityHint("Zooms in")
                 .accessibilityAction { model.open(node) }
         }

@@ -49,11 +49,7 @@ private struct MainTabs: View {
                 router.sheet = .recap(chapter: finished)
             }
             .sensoryFeedback(.selection, trigger: router.tab)
-            // For every tick in the app: the button itself may be gone by the time it would play.
-            .sensoryFeedback(trigger: progress.active.checked.count) { old, new -> SensoryFeedback? in
-                if abs(new - old) > 3 { return nil }
-                return new > old ? .success : .impact(weight: .light)
-            }
+            .modifier(MarkFeedback())
     }
 
     @ViewBuilder private var tabs: some View {
@@ -115,6 +111,29 @@ private struct RouteScreen: View {
         EmptyHint(title: "Not in the data any more", text: "This entry was removed or renamed in an update.", symbol: "questionmark.folder.fill")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.page.ignoresSafeArea())
+    }
+}
+
+/// Haptics for every tick and every "missed" in the app: the button itself may be gone by the time they would play.
+private struct MarkFeedback: ViewModifier {
+    @Environment(ProgressStore.self) private var progress
+
+    /// Another playthrough with more of them is not a mark.
+    private struct Missed: Equatable {
+        let player: UUID
+        let count: Int
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(trigger: progress.active.checked.count) { old, new -> SensoryFeedback? in
+                if abs(new - old) > 3 { return nil }
+                return new > old ? .success : .impact(weight: .light)
+            }
+            .sensoryFeedback(trigger: Missed(player: progress.activeID, count: progress.active.missed.count)) { old, new -> SensoryFeedback? in
+                if old.player != new.player { return nil }
+                return new.count > old.count ? .impact(weight: .medium) : nil
+            }
     }
 }
 

@@ -30,6 +30,8 @@ struct ShownMarkers: Sendable {
     var layers: Set<String> = []
     var single: [String: Set<String>] = [:]
 
+    init() {}
+
     init(own: Set<String>, focus: MapFocus?, data: GameData) {
         switch focus {
         case .category(let id):
@@ -99,9 +101,13 @@ struct MarkerField: Sendable {
         var y: Double
         var count: Int32 = 1
         var found: Int32
+        var missed: Int32
         /// First and last member; the ones between hang on `next`.
         var first: Int32
         var last: Int32
+
+        /// Of a single marker.
+        var outcome: Playthrough.Outcome { found == 1 ? .done : missed == 1 ? .missed : .open }
     }
 
     private let layers: [MapLayerInfo]
@@ -112,21 +118,21 @@ struct MarkerField: Sendable {
 
     var isEmpty: Bool { places.isEmpty }
 
-    static let empty = MarkerField(data: nil, shown: nil, checked: [], hideFound: false)
+    static let empty = MarkerField(play: nil, shown: ShownMarkers(), hideFound: false)
 
-    init(data: GameData?, shown: ShownMarkers?, checked: Set<String>, hideFound: Bool) {
+    init(play: Playthrough?, shown: ShownMarkers, hideFound: Bool) {
         var layers: [MapLayerInfo] = [], places: [(layer: Int32, point: Int32)] = [], nodes: [Node] = []
-        if let data, let shown {
-            for layer in data.map?.layers ?? [] {
+        if let play {
+            for layer in play.data.map?.layers ?? [] {
                 let isWhole = shown.layers.contains(layer.key), single = shown.single[layer.key]
-                guard isWhole || single != nil, let list = data.points[layer.key] else { continue }
+                guard isWhole || single != nil, let list = play.data.points[layer.key] else { continue }
                 for (i, point) in list.enumerated() {
                     guard isWhole || point.id.map({ single?.contains($0) == true }) == true else { continue }
-                    let found = data.isFound(point, checked: checked)
-                    if found && hideFound { continue }
+                    let outcome = play.outcome(at: point)
+                    if hideFound && outcome != .open { continue }
                     let index = Int32(places.count)
                     places.append((Int32(layers.count), Int32(i)))
-                    nodes.append(Node(x: point.x, y: point.y, found: found ? 1 : 0, first: index, last: index))
+                    nodes.append(Node(x: point.x, y: point.y, found: outcome == .done ? 1 : 0, missed: outcome == .missed ? 1 : 0, first: index, last: index))
                 }
                 layers.append(layer)
             }
@@ -142,7 +148,7 @@ struct MarkerField: Sendable {
         self.places = places
         self.next = next
         self.levels = levels.reversed()
-        points = data?.points ?? [:]
+        points = play?.data.points ?? [:]
     }
 
     private static func merged(_ list: [Node], radius: Double, next: inout [Int32]) -> [Node] {
@@ -160,6 +166,7 @@ struct MarkerField: Sendable {
                     node.y += (other.y - node.y) * share
                     node.count += other.count
                     node.found += other.found
+                    node.missed += other.missed
                     next[Int(node.last)] = other.first
                     node.last = other.last
                 }

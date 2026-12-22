@@ -12,6 +12,8 @@ extension Color {
     static let well = Color(hex: 0x131638)
     /// Unlit road, empty part of a bar.
     static let track = Color(hex: 0x5A61AE, increased: 0x8488D2)
+    /// Behind the cross of something missed. Like `track`, but it stays dark with Increase Contrast, for the light cross on it.
+    static let missed = Color(hex: 0x5A61AE)
     /// The road ahead, on the map and in plans.
     static let road = Color(hex: 0x8488D2)
 
