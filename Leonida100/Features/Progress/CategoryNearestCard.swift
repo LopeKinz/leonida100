@@ -4,13 +4,15 @@ import SwiftUI
 @MainActor @Observable
 final class CategoryTrail {
     static let shared = CategoryTrail()
-    private var found: [String: [String]] = [:]
+    /// With the marker it was ticked at; nil for a tick in a list.
+    private var found: [String: [(id: String, spot: CGPoint?)]] = [:]
 
-    func add(_ id: String, in category: String, player: UUID) { found["\(player) \(category)", default: []].append(id) }
+    func add(_ id: String, at spot: CGPoint?, in category: String, player: UUID) { found["\(player) \(category)", default: []].append((id, spot)) }
 
-    /// The last one that is still ticked.
-    func last(in category: String, profile: Profile) -> String? {
-        found["\(profile.id) \(category)"]?.last { profile.checked.contains($0) }
+    /// Where the last one that is still ticked was found.
+    func lastSpot(in category: String, profile: Profile, data: GameData) -> CGPoint? {
+        guard let last = found["\(profile.id) \(category)"]?.last(where: { profile.checked.contains($0.id) }) else { return nil }
+        return last.spot ?? data.item(last.id).flatMap { data.markers(of: $0).first?.position }
     }
 }
 
@@ -53,17 +55,17 @@ struct CategoryNearestCard: View {
     var body: some View {
         let play = progress.play(data), lister = CategoryLister(play: play, category: category)
         let candidates = isFastest && play.isComplete(category) ? [] : lister.candidates
-        let last = CategoryTrail.shared.last(in: category.id, profile: play.profile).flatMap { data.item($0) }
+        let here = CategoryTrail.shared.lastSpot(in: category.id, profile: play.profile, data: data)
         // Skipped ones come back once nothing else is left.
         let fresh = candidates.filter { !skipped.contains($0.id) }
-        if let next = lister.nearest(of: fresh.isEmpty ? candidates : fresh, to: last) {
+        if let next = lister.nearest(of: fresh.isEmpty ? candidates : fresh, to: here) {
             VStack(alignment: .leading, spacing: 0) {
-                picture(next.item, spots: lister.preview(next.item, from: last))
+                picture(next.item, at: next.marker, spots: lister.preview(next.item, from: here))
                 VStack(alignment: .leading, spacing: 14) {
-                    facts(next.item, metres: next.metres)
+                    facts(next.item, at: next.marker, metres: next.metres)
                     HStack(spacing: 12) {
                         Button {
-                            progress.tick(next.item, data: data)
+                            progress.tick(next.item, at: next.marker?.position, data: data)
                         } label: {
                             Label(category.doneWord, systemImage: "checkmark")
                         }
@@ -89,8 +91,12 @@ struct CategoryNearestCard: View {
         if isLast { skipped = [item.id] } else { skipped.insert(item.id) }
     }
 
-    @ViewBuilder private func picture(_ item: Item, spots: [CGPoint]) -> some View {
-        let photo = data.markers(of: item).lazy.compactMap { Net.loadable($0.point.images?.first) }.first
+    /// The words and photos of the entry, unless they are about another of its places.
+    private func isDescribed(_ item: Item, at marker: GameData.PlacedMarker?) -> Bool { marker.map { data.describes(item, $0.point) } ?? true }
+
+    @ViewBuilder private func picture(_ item: Item, at marker: GameData.PlacedMarker?, spots: [CGPoint]) -> some View {
+        let shown = isDescribed(item, at: marker) ? data.markers(of: item) : marker.map { [$0] } ?? []
+        let photo = shown.lazy.compactMap { Net.loadable($0.point.images?.first) }.first
         if let photo {
             Button { router.open(.item(item.id)) } label: { banner { RemotePhoto(url: photo) } }
                 .buttonStyle(.row)
@@ -123,7 +129,11 @@ struct CategoryNearestCard: View {
             .accessibilityAction { router.showOnMap(.item(item.id)) }
     }
 
-    private func facts(_ item: Item, metres: Double?) -> some View {
+    private func facts(_ item: Item, at marker: GameData.PlacedMarker?, metres: Double?) -> some View {
+        let isDescribed = isDescribed(item, at: marker), point = marker?.point
+        // One of many places: the name of the store or the note on the map, and the nearest town.
+        let place = isDescribed ? item.region : point.flatMap(data.nearestName(to:))
+        let directions = isDescribed ? item.location : point?.desc ?? point.flatMap { $0.hasRealName && $0.title != item.title ? $0.title : nil }
         let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
         return Button { router.open(.item(item.id)) } label: {
@@ -133,8 +143,8 @@ struct CategoryNearestCard: View {
                     Text(item.title).signFont(36, weight: .black).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
                     if let metres { Text(distance(metres)).font(.headline).foregroundStyle(.caution).monospacedDigit().fixedSize() }
                 }
-                if let region = item.region { Text(region).placeFont(.body).foregroundStyle(.inkSecondary) }
-                if let location = item.location { Text(location).font(.callout).foregroundStyle(.ink).padding(.top, 2) }
+                if let place { Text(place).placeFont(.body).foregroundStyle(.inkSecondary) }
+                if let directions { Text(directions).font(.callout).foregroundStyle(.ink).padding(.top, 2) }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)

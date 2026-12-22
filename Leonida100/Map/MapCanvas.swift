@@ -135,8 +135,11 @@ struct SpokenMap: View {
                 .accessibilityLabel(name == kind ? name : "\(name), \(kind)")
                 .accessibilityValue(isFound ? "Found" : "Open")
                 .accessibilityAction { model.open(node) }
-                .accessibilityAction(named: isFound ? "Mark as open" : "Mark as found") {
-                    if let layer = marker.layer { progress.tick(marker.point, layer: layer, data: data) }
+                .accessibilityActions {
+                    // One that stands for several entries has a tick for each of them on its card.
+                    if let layer = marker.layer, data.items(at: marker.point).isEmpty {
+                        Button(isFound ? "Mark as open" : "Mark as found") { progress.tick(marker.point, layer: layer, data: data) }
+                    }
                 }
         } else {
             area
@@ -162,6 +165,6 @@ extension MapMarker {
     func name(_ data: GameData) -> String {
         // The map's own species names are raw, the checklist has proper ones.
         if layer?.isWildlife == true, let species = entry(data) { return species.title }
-        return data.item(of: point)?.title ?? point.title ?? layer?.name ?? ""
+        return data.item(of: point)?.title ?? (point.hasRealName || layer == nil ? point.title : nil) ?? layer?.name ?? ""
     }
 }

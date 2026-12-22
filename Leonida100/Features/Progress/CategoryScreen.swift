@@ -97,8 +97,8 @@ struct CategoryScreen: View {
     private func refresh() {
         let lister = CategoryLister(play: progress.play(data), category: category)
         let text = query.trimmingCharacters(in: .whitespaces)
-        let last = CategoryTrail.shared.last(in: category.id, profile: progress.active).flatMap { data.item($0) }
-        let new = isFastest && !isStory && text.isEmpty ? lister.fastest(from: last) : lister.groups(filter: filter, query: text)
+        let here = CategoryTrail.shared.lastSpot(in: category.id, profile: progress.active, data: data)
+        let new = isFastest && !isStory && text.isEmpty ? lister.fastest(from: here) : lister.groups(filter: filter, query: text)
         withTransaction(\.disablesAnimations, true) { groups = new }
     }
 }

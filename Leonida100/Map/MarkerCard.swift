@@ -61,7 +61,7 @@ struct MarkerCard: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         let hosted = data.items(at: marker.point)
         if !hosted.isEmpty {
-            HostedEntries(data: data, items: hosted, checked: progress.active.checked).id(marker.id)
+            HostedEntries(data: data, items: hosted, asked: asked, spot: marker.position, checked: progress.active.checked).id("\(marker.id) \(progress.activeID)")
         } else if marker.point.id != nil || route != nil {
             layout {
                 if let layer = marker.layer, marker.point.id != nil {
@@ -72,6 +72,12 @@ struct MarkerCard: View {
                 }
             }
         }
+    }
+
+    /// The entry the map was opened for.
+    private var asked: String? {
+        if case .item(let id) = model.focus { return id }
+        return nil
     }
 
     private func foundButton(_ isFound: Bool, layer: MapLayerInfo) -> some View {
@@ -130,16 +136,19 @@ struct MarkerCard: View {
 private struct HostedEntries: View {
     let data: GameData
     let items: [Item]
+    let spot: CGPoint
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     /// Chosen once per marker, so that a ticked row stays where it is.
     @State private var shown: [Item]
 
-    init(data: GameData, items: [Item], checked: Set<String>) {
+    /// `asked`: the entry the player came from; it is always among them.
+    init(data: GameData, items: [Item], asked: String?, spot: CGPoint, checked: Set<String>) {
         self.data = data
         self.items = items
-        let open = items.filter { !checked.contains($0.id) }
-        _shown = State(initialValue: items.count <= 3 ? items : Array((open.isEmpty ? items : open).prefix(3)))
+        self.spot = spot
+        let first = items.filter { $0.id == asked }, others = items.filter { $0.id != asked }, open = others.filter { !checked.contains($0.id) }
+        _shown = State(initialValue: items.count <= 3 ? items : Array((first + (open.isEmpty ? others : open)).prefix(3)))
     }
 
     var body: some View {
@@ -148,7 +157,7 @@ private struct HostedEntries: View {
                 let isDone = progress.active.checked.contains(item.id)
                 HStack(spacing: 4) {
                     TickButton(isOn: isDone, label: item.title) {
-                        progress.tick(item, data: data)
+                        progress.tick(item, at: spot, data: data)
                         // Taken back in the same place; the notice would cover the card.
                         if let undo = progress.undo { progress.dismissUndo(undo.id) }
                     }
@@ -165,7 +174,10 @@ private struct HostedEntries: View {
                 }
             }
             if items.count > 3, let category = data.category(ofItem: items[0].id) {
-                Button("Show the whole list") { router.open(.category(category.id)) }.buttonStyle(.secondary).padding(.top, 8)
+                Button { router.open(.category(category.id)) } label: {
+                    Text("Show the whole list").font(.callout.weight(.semibold)).foregroundStyle(.go).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.leading, 48)
+                }
+                .buttonStyle(.row)
             }
         }
         .padding(.leading, -8)
@@ -190,18 +202,9 @@ private struct MarkerFacts: View {
     @AccessibilityFocusState private var isRead: Bool
 
     private var photo: URL? { marker.point.images?.lazy.compactMap { Net.loadable($0) }.first }
-    private var item: Item? { data.item(of: marker.point) }
-
-    /// Exact if the entry names its place, else the nearest name on the map within 2.5 km.
-    private var place: String? {
-        if marker.layer == nil { return marker.point.desc }
-        if let region = item?.region { return region }
-        let named = data.mapPlaces.filter { ["city", "town", "district", "place"].contains($0.kind) }
-            .map { (name: $0.name, distance: hypot($0.x - marker.point.x, $0.y - marker.point.y)) }
-            .min { $0.distance < $1.distance }
-        guard let named, named.distance < 2500 / MapDistance.metres else { return nil }
-        return "Near \(named.name)"
-    }
+    /// Its entry, if place and directions there are about this marker.
+    private var item: Item? { data.item(of: marker.point).flatMap { data.describes($0, marker.point) ? $0 : nil } }
+    private var place: String? { marker.layer == nil ? marker.point.desc : item?.region ?? data.nearestName(to: marker.point) }
 
     private var directions: String? { marker.layer == nil ? nil : marker.point.desc ?? item?.location }
 

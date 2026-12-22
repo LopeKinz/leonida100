@@ -8,8 +8,9 @@ extension ProgressStore {
         ticking(mission.name, isDone: active.checked.contains(mission.id)) { toggle(mission, data: data) }
     }
 
-    func tick(_ item: Item, data: GameData) {
-        leaveTrail(item, data: data)
+    /// `spot`: the marker it was ticked at, for an entry with several.
+    func tick(_ item: Item, at spot: CGPoint? = nil, data: GameData) {
+        leaveTrail(item, at: spot, data: data)
         ticking(item.title, isDone: active.checked.contains(item.id), word: data.category(ofItem: item.id)?.isCollected == true ? "found" : "done") { toggle(item, data: data) }
     }
 
@@ -22,13 +23,13 @@ extension ProgressStore {
     }
 
     func tick(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
-        if let item = data.item(of: point) { leaveTrail(item, data: data) }
+        if let item = data.item(of: point) { leaveTrail(item, at: CGPoint(x: point.x, y: point.y), data: data) }
         ticking(data.item(of: point)?.title ?? point.title ?? layer.name, isDone: play(data).isFound(point), word: "found") { toggle(point, layer: layer, data: data) }
     }
 
     /// Wherever it is ticked, on the map or in a list, the next one is looked for from here.
-    private func leaveTrail(_ item: Item, data: GameData) {
-        if let category = data.category(ofItem: item.id) { CategoryTrail.shared.add(item.id, in: category.id, player: activeID) }
+    private func leaveTrail(_ item: Item, at spot: CGPoint?, data: GameData) {
+        if let category = data.category(ofItem: item.id) { CategoryTrail.shared.add(item.id, at: spot, in: category.id, player: activeID) }
     }
 
     private func ticking(_ name: String, isDone: Bool, word: String = "done", _ action: () -> Void) {

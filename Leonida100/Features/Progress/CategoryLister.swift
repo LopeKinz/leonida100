@@ -60,13 +60,13 @@ struct CategoryLister {
 
     /// Only as many open entries as the checklist still needs: what is reachable now by the shortest
     /// way from one to the next, then what opens later.
-    func fastest(from last: Item?) -> [CategoryEntryGroup] {
+    func fastest(from here: CGPoint?) -> [CategoryEntryGroup] {
         let open = needed.filter { !play.isDone($0.id) && !play.isGone($0) }
         let later = open.filter { !isReachable($0) }.enumerated()
             .sorted { ($0.element.chapter ?? 0, $0.offset) < ($1.element.chapter ?? 0, $1.offset) }.map(\.element)
         var missing = category.required - play.count(category)
         var entries: [CategoryEntry] = []
-        let ordered = route(open.filter(isReachable), from: last) + later
+        let ordered = route(open.filter(isReachable), from: here) + later
         for item in ordered.filter({ $0.amount == 0 }) + ordered.filter({ $0.amount != 0 }) {
             guard missing > 0 else { break }
             missing -= item.amount ?? 1
@@ -87,21 +87,27 @@ struct CategoryLister {
         data.items(in: category.id).filter { category.spare == 0 || $0.amount != 0 }
     }
 
-    /// The candidate closest to the last one found, with the way in metres; without a last one the first.
-    func nearest(of items: [Item], to last: Item?) -> (item: Item, metres: Double?)? {
-        guard let here = last.flatMap({ spots($0).first }) else { return items.first.map { ($0, nil) } }
-        let ways = items.map { item in (item, spots(item).map { distance($0, here) }.min() ?? .infinity) }
-        return ways.min { $0.1 < $1.1 }.map { ($0.0, $0.1 * 24_576) }
+    /// The candidate closest to where the last one was found, its closest marker and the way there in metres; without a last one the first.
+    func nearest(of items: [Item], to here: CGPoint?) -> (item: Item, marker: GameData.PlacedMarker?, metres: Double?)? {
+        guard let here else { return items.first.map { ($0, data.markers(of: $0).first, nil) } }
+        var best: (item: Item, marker: GameData.PlacedMarker?, metres: Double?)?, shortest = Double.infinity
+        for item in items {
+            for marker in data.markers(of: item) {
+                let way = distance(marker.position, here)
+                if way < shortest { shortest = way; best = (item, marker, way * MapDistance.metres) }
+            }
+        }
+        return best
     }
 
     /// What a small map shows of an entry: all of a few places, of many the one closest to the last find.
-    func preview(_ item: Item, from last: Item?) -> [CGPoint] {
+    func preview(_ item: Item, from here: CGPoint?) -> [CGPoint] {
         let all = spots(item)
-        guard all.count > 4, let here = last.flatMap({ spots($0).first }), let best = all.min(by: { distance($0, here) < distance($1, here) }) else { return all }
+        guard all.count > 4, let here, let best = all.min(by: { distance($0, here) < distance($1, here) }) else { return all }
         return [best]
     }
 
-    func spots(_ item: Item) -> [CGPoint] { data.markers(of: item).map { CGPoint(x: $0.point.x, y: $0.point.y) } }
+    func spots(_ item: Item) -> [CGPoint] { data.markers(of: item).map(\.position) }
 
     private func isReachable(_ item: Item) -> Bool {
         guard item.chapter == nil && item.unlockedBy == nil else { return play.isAvailable(item) }
@@ -109,10 +115,10 @@ struct CategoryLister {
         return !play.isDone(item.id) && !play.isGone(item) && (item.after.map(play.isDone) ?? true)
     }
 
-    private func route(_ items: [Item], from last: Item?) -> [Item] {
+    private func route(_ items: [Item], from start: CGPoint?) -> [Item] {
         let all = items.map { (item: $0, spots: spots($0)) }
         var open = all.filter { !$0.spots.isEmpty }
-        var here = last.flatMap { spots($0).first } ?? open.first?.spots.first ?? .zero
+        var here = start ?? open.first?.spots.first ?? .zero
         var result: [Item] = []
         while !open.isEmpty {
             var best = (index: 0, spot: here, way: Double.infinity)

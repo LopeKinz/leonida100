@@ -52,7 +52,7 @@ struct EntryMembers: View {
     }
 }
 
-private extension MapPoint {
+extension MapPoint {
     /// Some markers are only known by their number in the game files, e.g. "Catalog 94cd88a2".
     var hasRealName: Bool {
         guard let last = title?.split(separator: " ").last else { return false }
