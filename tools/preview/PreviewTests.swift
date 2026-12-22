@@ -85,7 +85,7 @@ final class PreviewTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.45)).doubleTap(); sleep(3)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.45)).doubleTap(); sleep(4); try picture("map-closer")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); try picture("map-tapped")
-        try open("chapter1", tab: "story", [["mission": ["_0": "m20-tourist-trap"]]])
+        try open("chapter1", tab: "story", [["mission": ["_0": "m44-boobie-time"]]])
         tap("Show on map"); sleep(3); try picture("map-mission")
         try open("chapter1", tab: "progress", [["category": ["_0": "flamingos"]]])
         tap("Show on map"); sleep(4); try picture("map-flamingos")

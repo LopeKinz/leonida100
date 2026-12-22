@@ -35,7 +35,8 @@ jobs:
         with:
           repository: LopeKinz/leonida100-data
           path: data-repo
-      - run: mv data-repo/data data && test -f data/manifest.json
+      # A mistake in a hand edit must not become the offline copy of the next build.
+      - run: python3 data-repo/tools/check_data.py && mv data-repo/data data && test -f data/manifest.json
 
       # Images ship several Xcodes and the default is often an older one; take the newest
       # so every runner builds with the latest SDK (Liquid Glass needs the iOS 26 SDK).
