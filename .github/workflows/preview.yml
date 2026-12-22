@@ -11,20 +11,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: preview
+  group: debug-hang
   cancel-in-progress: true
 
 jobs:
   pictures:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - device: iPhone 17 Pro
-            type: com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
-          - device: iPhone SE (3rd generation)
+          - device: iPhone SE on 26
+            runner: macos-latest
+            type: com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+          - device: iPhone SE on 15
+            runner: macos-15
             type: com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
     steps:
       - uses: actions/checkout@v4
@@ -56,10 +58,19 @@ jobs:
       - name: Walk through the app
         run: |
           set -o pipefail
+          mkdir -p /tmp/preview
+          ( HOT=0
+            while true; do
+              PID=$(pgrep -f 'Leonida100.app/Leonida100' | head -1)
+              CPU=$( [ -n "$PID" ] && ps -o %cpu= -p "$PID" | cut -d. -f1 | tr -d ' ' )
+              if [ "${CPU:-0}" -gt 80 ]; then HOT=$((HOT+1)); else HOT=0; fi
+              if [ "$HOT" = 6 ]; then sample "$PID" 3 -mayDie -file "/tmp/preview/sample-$(cat /tmp/preview/current.txt 2>/dev/null)-$(date +%H%M%S).txt" >/dev/null 2>&1; fi
+              sleep 3
+            done ) &
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
           xcodebuild test -project Leonida100.xcodeproj -scheme Preview -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:PreviewTests/HangTests \
             CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: .*Leonida100/|PREVIEW:|Test Case|\*\*" || true
           ls /tmp/preview | head -200
           test -n "$(ls /tmp/preview/*.png 2>/dev/null)"

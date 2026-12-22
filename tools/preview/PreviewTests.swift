@@ -170,3 +170,45 @@ final class PreviewTests: XCTestCase {
         if offer.waitForExistence(timeout: 5) { offer.tap(); sleep(2); try pictures("position", pages: 2) }
     }
 }
+
+/// Swipes the same page many times, with the old lazy stack and with the new one, and counts how often it freezes.
+@MainActor
+final class HangTests: XCTestCase {
+    private func stress(_ name: String, tab: String, _ route: [String: Any], state: String, variant: String) throws {
+        continueAfterFailure = true
+        let output = URL(fileURLWithPath: "/tmp/preview")
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let states = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("states")
+        try? "\(name)-\(variant)".write(to: output.appendingPathComponent("current.txt"), atomically: true, encoding: .utf8)
+        var swipes = 0, frozen = 0
+        let begin = Date()
+        while Date().timeIntervalSince(begin) < 330 {
+            let progress = FileManager.default.temporaryDirectory.appendingPathComponent("progress-\(UUID().uuidString).json")
+            try FileManager.default.copyItem(at: states.appendingPathComponent(state + ".json"), to: progress)
+            let app = XCUIApplication()
+            app.launchEnvironment["PREVIEW_PROGRESS"] = progress.path
+            app.launchEnvironment["PREVIEW_VARIANT"] = variant
+            let place: [String: Any] = ["tab": tab, "paths": [tab, [route]], "date": Date().timeIntervalSinceReferenceDate]
+            let hex = try JSONSerialization.data(withJSONObject: place).map { String(format: "%02x", $0) }.joined()
+            app.launchArguments = ["-lastPlace", "<\(hex)>"]
+            app.launch()
+            sleep(3)
+            for step in 0..<14 {
+                let start = Date()
+                if step % 7 < 4 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
+                swipes += 1
+                if Date().timeIntervalSince(start) > 40 { frozen += 1; print("PREVIEW: \(name) \(variant) FROZE at swipe \(step) after launch"); break }
+                if Date().timeIntervalSince(begin) > 330 { break }
+            }
+        }
+        print("PREVIEW: RESULT \(name) \(variant): \(frozen) freezes in \(swipes) swipes")
+        try? "x".write(to: output.appendingPathComponent("done-\(name)-\(variant).txt"), atomically: true, encoding: .utf8)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: output.appendingPathComponent("hang-\(name)-\(variant).png"))
+    }
+
+    private let bell: [String: Any] = ["item": ["_0": "optional-ring-the-bell"]], trap: [String: Any] = ["mission": ["_0": "m20-tourist-trap"]]
+    func test1BellLazy() throws { try stress("bell", tab: "search", bell, state: "missed", variant: "lazy") }
+    func test2BellNew() throws { try stress("bell", tab: "search", bell, state: "missed", variant: "new") }
+    func test3TrapLazy() throws { try stress("trap", tab: "story", trap, state: "chapter1", variant: "lazy") }
+    func test4TrapNew() throws { try stress("trap", tab: "story", trap, state: "chapter1", variant: "new") }
+}

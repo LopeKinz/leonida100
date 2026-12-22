@@ -66,7 +66,7 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
     var body: some View {
         ScrollView {
             Group {
-                if isLong { LazyVStack(alignment: .leading, spacing: 0) { rows } } else { VStack(alignment: .leading, spacing: 0) { rows } }
+                if isLong || ProcessInfo.processInfo.environment["PREVIEW_VARIANT"] == "lazy" { LazyVStack(alignment: .leading, spacing: 0) { rows } } else { VStack(alignment: .leading, spacing: 0) { rows } }
             }
             .padding(.bottom, 32)
         }
