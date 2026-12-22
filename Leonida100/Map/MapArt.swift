@@ -83,11 +83,11 @@ enum MapArt {
         context.fill(arrow, with: .color(.caution))
     }
 
-    /// The one place a small map is about.
-    static func pin(_ context: GraphicsContext, at point: CGPoint) {
-        context.fill(circle(point, 18), with: .color(.caution.opacity(0.28)))
-        context.fill(circle(point, 11.5), with: .color(.well))
-        context.fill(circle(point, 8.5), with: .color(.caution))
+    /// A place that a small map is about; small when there are many of them.
+    static func pin(_ context: GraphicsContext, at point: CGPoint, isSmall: Bool = false) {
+        if !isSmall { context.fill(circle(point, 18), with: .color(.caution.opacity(0.28))) }
+        context.fill(circle(point, isSmall ? 6.5 : 11.5), with: .color(.well))
+        context.fill(circle(point, isSmall ? 4.5 : 8.5), with: .color(.caution))
     }
 
     static func circle(_ center: CGPoint, _ radius: CGFloat) -> Path {
@@ -96,38 +96,87 @@ enum MapArt {
 
     // MARK: - Names
 
-    /// Names in atlas lettering: heavy sans for towns, italic serif for nature and water. Which
-    /// names fit is decided on the whole map, not on the visible part, so none flickers while panning.
-    /// The tints are made for the night map and too close to the day map's own colours.
-    /// With a road its stops are named first, the next one before all others, inside `bounds`.
-    static func names(_ context: GraphicsContext, size: CGSize, camera: MapCamera, places: [MapPlace], avoiding: [CGPoint] = [],
-                      road: StoryRoute? = nil, progress: Double = 0, bounds: CGRect = .zero, isDay: Bool = false) {
-        var layout = NameLayout(avoiding: (avoiding + (road?.cut(at: progress).position.map { [$0.point] } ?? [])).map { camera.screen($0, in: size) },
-                                line: road.map { line($0, camera: camera, size: size) } ?? [])
+    /// Names in atlas lettering: heavy sans for towns, italic serif for nature and water. None lies on a disc, the road or
+    /// another name. With a road its stops are named first, the next one before all others.
+    /// `areas`: the parts of the frame where names may stand, nil = everywhere.
+    static func names(_ context: GraphicsContext, size: CGSize, camera: MapCamera, places: [MapPlace], discs: [MapDisc],
+                      road: StoryRoute? = nil, progress: Double = 0, areas: [CGRect]? = nil) {
+        let discs = discs.map { $0.seen(by: camera, in: size) }
+        var layout = NameLayout(line: road.map { line($0, camera: camera, size: size) } ?? [], areas: areas)
         let stops = road?.stops ?? [], next = min(stops.count - 1, Int(progress) + 1)
-        for stop in stops.indices.sorted(by: { ($0 == next ? -1 : $0) < ($1 == next ? -1 : $1) }).map({ stops[$0] }) {
-            let look = look("town"), box = CGSize(width: CGFloat(stop.label.count) * look.size * 0.5 + 6, height: look.size + 5)
-            let p = camera.screen(stop.point, in: size), x = box.width / 2 + 15, y = box.height / 2 + 15
-            let around = [(-x, 0), (x, 0), (0, y), (0, -y), (7 - x, -16), (x - 7, -16), (7 - x, 16), (x - 7, 16)]
-            layout.add(stop.label, kind: "town", size: box, at: around.map { CGPoint(x: p.x + $0.0, y: p.y + $0.1) }, inside: bounds)
+        for i in stops.indices.sorted(by: { ($0 == next ? -1 : $0) < ($1 == next ? -1 : $1) }) {
+            let stop = MapPlace(name: stops[i].label, x: stops[i].point.x, y: stops[i].point.y, kind: "town", zoom: 0), box = box(stop)
+            // Beside its disc, a little further off where the arrow stands on it. The next one is named wherever there is room.
+            var ways: [CGSize] = []
+            for gap in [CGFloat(14), 20] {
+                let x = box.width / 2 + gap, y = box.height / 2 + gap
+                ways += [CGSize(width: -x, height: 0), CGSize(width: x, height: 0), CGSize(width: 0, height: y), CGSize(width: 0, height: -y)]
+            }
+            if i == next { ways += nearby }
+            layout.add(stop, box: box, at: camera.screen(stops[i].point, in: size), ways: ways, discs: discs)
         }
         let named = Set(stops.map(\.label))
         for place in places.sorted(by: { rank($0) < rank($1) }) where place.zoom <= camera.zoom && !named.contains(place.name) {
-            let look = look(place.kind), p = camera.screen(place.x, place.y, in: size)
-            let box = CGSize(width: CGFloat(place.name.count) * look.size * 0.52 + 8, height: look.size + 8)
-            // On the spot, else just below or above it.
-            layout.add(place.name, kind: place.kind, size: box, at: [0, box.height, -box.height].map { CGPoint(x: p.x, y: p.y + $0) })
+            let box = box(place)
+            // On the spot, else just above or below it.
+            let ways = [0, -box.height, box.height].map { CGSize(width: 0, height: $0) }
+            layout.add(place, box: box, at: camera.screen(place.x, place.y, in: size), ways: ways, discs: discs)
         }
-        let screen = CGRect(origin: .zero, size: size).insetBy(dx: -80, dy: -30)
-        let visible = layout.names.filter { screen.contains($0.center) }
+        draw(layout.names, context, size: size)
+    }
+
+    /// The big map lays its names out once per eighth of a zoom step, see `placeNames`.
+    static func nameStep(_ zoom: Double) -> Int { Int((zoom + 0.0005) * 8) }
+
+    /// Room for the names of the big map: on their places, or as near as its markers and the other `discs` allow. Decided for the
+    /// whole map and the middle of a step, not for what is visible, so no name moves or flickers while panning.
+    static func placeNames(_ places: [MapPlace], beside field: MarkerField, discs: [MapDisc], step: Int) -> [PlacedName] {
+        let camera = MapCamera(x: 0, y: 0, zoom: (Double(step) + 0.5) / 8), scale = camera.scale
+        let discs = discs.map { $0.seen(by: camera, in: .zero) }
+        // Names rather stay where even a small iPhone shows them complete in the view of the whole state.
+        let half: Double = max(184, 0.236 * scale)
+        let middle = CGRect(x: MapCamera.wholeState.x * scale - half, y: 0, width: half * 2, height: scale)
+        var layout = NameLayout(), result: [PlacedName] = []
+        for place in places.sorted(by: { rank($0) < rank($1) }) where nameStep(place.zoom) <= step {
+            let box = box(place), spot = camera.screen(place.x, place.y, in: .zero)
+            // Only the markers that the name could meet.
+            let x = (box.width / 2 + 110) / scale, y = (box.height / 2 + 90) / scale
+            var near = discs
+            field.forEach(in: CGRect(x: place.x - x, y: place.y - y, width: x * 2, height: y * 2), zoom: camera.zoom) { node in
+                near.append(MapDisc(center: CGPoint(x: node.x, y: node.y), radius: node.clearance).seen(by: camera, in: .zero))
+            }
+            var taken: CGRect?
+            for areas: [CGRect]? in [[middle], nil] where taken == nil {
+                layout.areas = areas
+                taken = layout.add(place, box: box, at: spot, ways: nearby, discs: near)
+            }
+            if let taken { result.append(PlacedName(place: place, box: taken.offsetBy(dx: -spot.x, dy: -spot.y))) }
+        }
+        return result
+    }
+
+    /// The names of the big map as `placeNames` has laid them out: each box is seen from its place.
+    static func names(_ context: GraphicsContext, size: CGSize, camera: MapCamera, placed: [PlacedName], isDay: Bool) {
+        var names: [PlacedName] = []
+        for name in placed where name.place.zoom <= camera.zoom {
+            let spot = camera.screen(name.place.x, name.place.y, in: size)
+            names.append(PlacedName(place: name.place, box: name.box.offsetBy(dx: spot.x, dy: spot.y)))
+        }
+        draw(names, context, size: size, isDay: isDay)
+    }
+
+    /// The tints are made for the night map and too close to the day map's own colours.
+    private static func draw(_ names: [PlacedName], _ context: GraphicsContext, size: CGSize, isDay: Bool = false) {
+        let screen = CGRect(origin: .zero, size: size).insetBy(dx: -6, dy: -6)
+        let visible = names.filter { $0.box.intersects(screen) }
         guard !visible.isEmpty else { return }
         var halo = context
         halo.addFilter(.shadow(color: .page, radius: 1.5))
         halo.addFilter(.shadow(color: .page.opacity(0.9), radius: 3))
         halo.drawLayer { layer in
             for name in visible {
-                let look = look(name.kind)
-                layer.draw(Text(name.text).font(look.font).foregroundStyle(isDay ? .ink : look.color), at: name.center)
+                let look = look(name.place.kind)
+                layer.draw(Text(name.place.name).font(look.font).foregroundStyle(isDay ? .ink : look.color), at: CGPoint(x: name.box.midX, y: name.box.midY))
             }
         }
     }
@@ -148,38 +197,97 @@ enum MapArt {
 
     private static func rank(_ place: MapPlace) -> Int { ["city", "town", "water", "nature", "district"].firstIndex(of: place.kind) ?? 9 }
 
-    private static func look(_ kind: String) -> (font: Font, size: CGFloat, color: Color) {
+    /// `measure` is the same font for UIKit; the serif needs hardly less room than the system font.
+    private static func look(_ kind: String) -> (font: Font, measure: UIFont, color: Color) {
         switch kind {
-        case "city": return (.system(size: 18, weight: .heavy).width(.condensed), 18, .ink)
-        case "town": return (.system(size: 14.5, weight: .bold).width(.condensed), 14.5, .ink)
-        case "nature": return (.system(size: 14, weight: .medium, design: .serif).italic(), 14, Color(hex: 0xA9E3CF))
-        case "water": return (.system(size: 14, weight: .medium, design: .serif).italic(), 14, Color(hex: 0xA7B6FF))
-        default: return (.system(size: 12.5, weight: .semibold), 12.5, .inkSecondary)
+        case "city": return (.system(size: 18, weight: .heavy).width(.condensed), .systemFont(ofSize: 18, weight: .heavy, width: .condensed), .ink)
+        case "town": return (.system(size: 14.5, weight: .bold).width(.condensed), .systemFont(ofSize: 14.5, weight: .bold, width: .condensed), .ink)
+        case "nature": return (.system(size: 14, weight: .medium, design: .serif).italic(), .systemFont(ofSize: 14, weight: .medium), Color(hex: 0xA9E3CF))
+        case "water": return (.system(size: 14, weight: .medium, design: .serif).italic(), .systemFont(ofSize: 14, weight: .medium), Color(hex: 0xA7B6FF))
+        default: return (.system(size: 12.5, weight: .semibold), .systemFont(ofSize: 12.5, weight: .semibold), .inkSecondary)
+        }
+    }
+
+    private static var boxes: [String: CGSize] = [:]
+
+    /// The size of a name, with two points of air at its ends. Measured only once.
+    private static func box(_ place: MapPlace) -> CGSize {
+        let key = place.kind + place.name
+        if let box = boxes[key] { return box }
+        let size = NSAttributedString(string: place.name, attributes: [.font: look(place.kind).measure]).size(), box = CGSize(width: size.width + 4, height: size.height)
+        boxes[key] = box
+        return box
+    }
+
+    /// Where a name may go: its own place, then everything within 60 points (75 to the sides), nearest first.
+    private static let nearby: [CGSize] = {
+        func length(_ way: CGSize) -> CGFloat { hypot(way.width * 0.8, way.height) }
+        var ways: [CGSize] = []
+        for x in stride(from: -80.0, through: 80, by: 10) {
+            for y in stride(from: -60.0, through: 60, by: 6) { ways.append(CGSize(width: x, height: y)) }
+        }
+        return ways.filter { length($0) <= 60 }.sorted { length($0) < length($1) }
+    }()
+}
+
+/// Something round that names keep clear of.
+struct MapDisc {
+    let center: CGPoint
+    let radius: CGFloat
+
+    /// From a place on the map to one in the frame.
+    func seen(by camera: MapCamera, in size: CGSize) -> MapDisc { MapDisc(center: camera.screen(center, in: size), radius: radius) }
+
+    func touches(_ box: CGRect) -> Bool {
+        let x = min(max(center.x, box.minX), box.maxX), y = min(max(center.y, box.minY), box.maxY)
+        return hypot(center.x - x, center.y - y) < radius
+    }
+}
+
+/// A name that has found room.
+struct PlacedName {
+    let place: MapPlace
+    let box: CGRect
+}
+
+private extension MarkerField.Node {
+    /// Half the width of its image (`MarkerSprites`) and two points of air.
+    var clearance: CGFloat {
+        switch count {
+        case 1: return 19
+        case ..<10: return 20
+        case ..<100: return 21
+        case ..<1000: return 24
+        default: return 27
         }
     }
 }
 
-/// Finds room for names: no two overlap, none lies on the road or a marker.
+/// Finds room for names: no two overlap, none lies on the road or a disc.
 private struct NameLayout {
-    private(set) var names: [(text: String, kind: String, center: CGPoint)] = []
-    private var taken: [CGRect]
-    private let line: [CGPoint]
+    private(set) var names: [PlacedName] = []
+    var line: [CGPoint] = []
+    var areas: [CGRect]?
 
-    init(avoiding points: [CGPoint], line: [CGPoint]) {
-        taken = points.map { CGRect(x: $0.x - 14, y: $0.y - 14, width: 28, height: 28) }
-        self.line = line
-    }
-
-    /// Takes the first free spot, or leaves the name out.
-    mutating func add(_ text: String, kind: String, size: CGSize, at centers: [CGPoint], inside bounds: CGRect? = nil) {
-        for center in centers {
-            let box = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-            if let bounds, !bounds.contains(box) { continue }
-            if taken.contains(where: { $0.intersects(box) }) || line.contains(where: { box.contains($0) }) { continue }
-            taken.append(box)
-            names.append((text, kind, center))
-            return
+    /// Takes the first way from the spot that leads to free ground, or leaves the name out.
+    @discardableResult
+    mutating func add(_ place: MapPlace, box size: CGSize, at spot: CGPoint, ways: [CGSize], discs: [MapDisc]) -> CGRect? {
+        // There can be hundreds of ways, so everything out of reach goes first.
+        let reach = CGRect(origin: spot, size: .zero).insetBy(dx: -size.width - 100, dy: -size.height - 80)
+        let discs = discs.filter { $0.touches(reach) }, names = names.filter { $0.box.intersects(reach) }, line = line.filter { reach.contains($0) }
+        for way in ways {
+            let box = CGRect(x: spot.x + way.width - size.width / 2, y: spot.y + way.height - size.height / 2, width: size.width, height: size.height)
+            if discs.contains(where: { $0.touches(box) }) || names.contains(where: { $0.box.intersects(box) }) { continue }
+            // The road is 10 points wide.
+            let wide = box.insetBy(dx: -4, dy: -3)
+            if line.contains(where: { wide.contains($0) }) { continue }
+            // Corner by corner, because for a whole box `contains` stumbles over rounding.
+            let first = CGPoint(x: box.minX, y: box.minY), last = CGPoint(x: box.maxX, y: box.maxY)
+            if let areas, !areas.contains(where: { $0.contains(first) && $0.contains(last) }) { continue }
+            self.names.append(PlacedName(place: place, box: box))
+            return box
         }
+        return nil
     }
 }
 

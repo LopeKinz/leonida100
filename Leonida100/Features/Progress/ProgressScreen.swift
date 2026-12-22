@@ -35,11 +35,14 @@ private struct ProgressHero: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Height of the numbers at the bottom; the road and all names stay above them.
+    @State private var covered: CGFloat = 115
 
     var body: some View {
         let play = progress.play(data)
         VStack(alignment: .leading, spacing: 12) {
-            RouteMap(data: data, progress: play.roadProgress, framing: .state)
+            // Only the status bar is at the top; its text ends above 62 points on every iPhone.
+            RouteMap(data: data, progress: play.roadProgress, framing: .state, insets: EdgeInsets(top: 62, leading: 40, bottom: covered, trailing: 40))
                 .frame(height: 430)
                 .overlay { HeroScrim() }
                 .overlay(alignment: .bottom) {
@@ -49,6 +52,7 @@ private struct ProgressHero: View {
                         if !typeSize.isAccessibilitySize { stats(play, alignment: .trailing).fixedSize().layoutPriority(1) }
                     }
                     .padding(.horizontal, Space.margin)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { covered = $0 }
                 }
             if typeSize.isAccessibilitySize { stats(play, alignment: .leading).padding(.horizontal, Space.margin) }
         }

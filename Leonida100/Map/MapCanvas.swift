@@ -11,12 +11,35 @@ struct MapCanvas: View {
             TileLayer(data: data, camera: camera, isDay: isDay)
                 .saturation(isDay ? 1 : 1.12)
                 .brightness(isDay ? 0 : 0.035)
-            Canvas { context, size in
-                MapArt.names(context, size: size, camera: camera, places: data.mapPlaces, isDay: isDay)
-            }
+            NameLayer(data: data, model: model, step: MapArt.nameStep(camera.zoom))
             MarkerCanvas(data: data, model: model)
         }
         .accessibilityIgnoresInvertColors()
+    }
+}
+
+/// Finds room for the names. It does not read the camera, so this only runs when the zoom has reached another step or the
+/// markers have changed. While the map is moved the names just follow.
+private struct NameLayer: View {
+    let data: GameData
+    let model: MapModel
+    let step: Int
+
+    var body: some View {
+        // The places in focus and the selected one with the rings around them.
+        var discs = model.focusMarkers.map { MapDisc(center: $0.position, radius: 24) }
+        if let selection = model.selection { discs.append(MapDisc(center: selection.position, radius: 31)) }
+        return NameCanvas(names: MapArt.placeNames(data.mapPlaces, beside: model.field, discs: discs, step: step), model: model)
+    }
+}
+
+private struct NameCanvas: View {
+    let names: [PlacedName]
+    let model: MapModel
+
+    var body: some View {
+        let camera = model.camera, isDay = model.isDay
+        Canvas { context, size in MapArt.names(context, size: size, camera: camera, placed: names, isDay: isDay) }
     }
 }
 

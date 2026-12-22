@@ -81,22 +81,41 @@ private struct NowHero: View {
 
     var body: some View {
         let play = progress.play(data)
+        // The map keeps its height at every text size: larger text goes on below it, and the band between the controls and
+        // the title always has room for the arrow and the next stop.
         title(play)
-            .padding(.top, topInset + 48)
-            .frame(minHeight: topInset + (typeSize.isAccessibilitySize ? 266 : 206), alignment: .bottom)
-            .background {
-                RouteMap(data: data, progress: play.roadProgress, framing: isStoryDone ? .state : .nextStop,
-                         insets: EdgeInsets(top: topInset + 41, leading: 40, bottom: 100, trailing: 40))
-                    .animation(reduceMotion ? nil : .smooth(duration: 1), value: play.roadProgress)
-                HeroScrim()
+            .padding(.top, topInset + 135)
+            .background(alignment: .top) {
+                ZStack {
+                    RouteMap(data: data, progress: play.roadProgress, insets: EdgeInsets(top: topInset + 46, leading: 40, bottom: 67, trailing: 40))
+                        .animation(reduceMotion ? nil : .smooth(duration: 1), value: play.roadProgress)
+                    scrim
+                }
+                .frame(height: topInset + 206)
             }
             .overlay(alignment: .top) { controls.padding(.top, topInset).frame(maxHeight: .infinity, alignment: .top).staysOnPull() }
+    }
+
+    /// Like `HeroScrim`, but dark only behind the title and the clock, not in the band between them.
+    private var scrim: some View {
+        ZStack {
+            LinearGradient(stops: [.init(color: .page.opacity(0), location: 0), .init(color: .page.opacity(0.85), location: 0.4), .init(color: .page, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 88)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+            LinearGradient(colors: [.page.opacity(0.78), .page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: topInset + 40)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .staysOnPull()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var controls: some View {
         HStack {
             Button { router.sheet = .playthroughs } label: {
-                Label(progress.active.name, systemImage: "person.crop.circle")
+                Label(progress.active.name, systemImage: "gearshape.fill")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(1)

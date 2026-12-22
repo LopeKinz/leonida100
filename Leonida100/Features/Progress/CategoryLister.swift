@@ -94,6 +94,13 @@ struct CategoryLister {
         return ways.min { $0.1 < $1.1 }.map { ($0.0, $0.1 * 24_576) }
     }
 
+    /// What a small map shows of an entry: all of a few places, of many the one closest to the last find.
+    func preview(_ item: Item, from last: Item?) -> [CGPoint] {
+        let all = spots(item)
+        guard all.count > 4, let here = last.flatMap({ spots($0).first }), let best = all.min(by: { distance($0, here) < distance($1, here) }) else { return all }
+        return [best]
+    }
+
     func spots(_ item: Item) -> [CGPoint] { data.markers(of: item).map { CGPoint(x: $0.point.x, y: $0.point.y) } }
 
     private func isReachable(_ item: Item) -> Bool {

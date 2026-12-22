@@ -58,7 +58,7 @@ struct CategoryNearestCard: View {
         let fresh = candidates.filter { !skipped.contains($0.id) }
         if let next = lister.nearest(of: fresh.isEmpty ? candidates : fresh, to: last) {
             VStack(alignment: .leading, spacing: 0) {
-                picture(next.item, spots: lister.spots(next.item))
+                picture(next.item, spots: lister.preview(next.item, from: last))
                 VStack(alignment: .leading, spacing: 14) {
                     facts(next.item, metres: next.metres)
                     HStack(spacing: 12) {

@@ -7,6 +7,7 @@ struct ChapterRecapSheet: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var road: Double
     /// Taken once, so that something ticked here does not jump away.
     @State private var leftBehind: [Playthrough.Deadline] = []
@@ -49,7 +50,7 @@ struct ChapterRecapSheet: View {
         let missions = data.missions(in: chapter).count
         return ZStack(alignment: .bottomLeading) {
             RouteMap(data: data, progress: reduceMotion ? end : road, framing: next == nil ? .state : .nextStop,
-                     insets: EdgeInsets(top: 60, leading: 50, bottom: 110, trailing: 50))
+                     insets: EdgeInsets(top: 60, leading: 50, bottom: typeSize.isAccessibilitySize ? 150 : 110, trailing: 50))
             HeroScrim()
             VStack(alignment: .leading, spacing: 2) {
                 Text(next == nil ? "Story done" : "\(data.chapter(chapter)?.shortLabel ?? "Chapter \(chapter)") done").signFont(50).foregroundStyle(.ink)
