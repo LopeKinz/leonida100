@@ -132,6 +132,15 @@ struct HitRow: View {
         }
     }
 
+    private var isMissed: Bool {
+        let play = progress.play(data)
+        switch hit.route {
+        case .item(let id): return data.item(id).map { play.outcome($0) == .missed } ?? false
+        case .missable(let id): return data.missable(id).map { play.outcome($0) == .missed } ?? false
+        default: return false
+        }
+    }
+
     /// What gives away a later chapter stays covered, as on the trophy and choices pages.
     private var cover: String? {
         switch (hit.kind, hit.route) {
@@ -153,18 +162,19 @@ struct HitRow: View {
     }
 
     var body: some View {
-        let isDone = isDone, cover = cover, title = cover ?? hit.title
+        let isDone = isDone, isMissed = isMissed, cover = cover, title = cover ?? hit.title
         let detail = cover == nil ? detail : "Could spoil the story. Open it to reveal."
         Button(action: action) {
             HStack(spacing: 14) {
                 symbol.frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
+                    Text(title).font(.body.weight(.semibold)).foregroundStyle(isDone || isMissed ? .inkTertiary : .ink)
                     if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if isDone { Image(systemName: "checkmark").font(.footnote.weight(.heavy)).foregroundStyle(.go) }
+                if isMissed { Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(.inkTertiary) }
             }
             .padding(.vertical, 8)
             .frame(minHeight: 60)
@@ -174,7 +184,7 @@ struct HitRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 54) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(isDone ? "Done" : "")
+        .accessibilityValue(isDone ? "Done" : isMissed ? "Missed" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
     }

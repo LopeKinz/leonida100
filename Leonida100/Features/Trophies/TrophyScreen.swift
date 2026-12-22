@@ -143,7 +143,7 @@ private struct TrophyDetails: View {
                     if let reason = trophy.missableReason {
                         Text(reason).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Space.margin)
                     }
-                    ForEach(missables) { MissableLink(missable: $0, isDone: play.isDone($0), isGone: play.isGone($0)) }
+                    ForEach(missables) { MissableLink(missable: $0, outcome: play.outcome($0)) }
                 }
             }
         }
@@ -222,24 +222,23 @@ private struct MissionLink: View {
 
 private struct MissableLink: View {
     let missable: Missable
-    let isDone: Bool
-    let isGone: Bool
+    let outcome: Playthrough.Outcome
     @Environment(Router.self) private var router
 
     var body: some View {
         Button { router.open(.missable(missable.id)) } label: {
             HStack(spacing: 14) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : isGone ? "xmark.circle.fill" : "hourglass")
+                Image(systemName: outcome == .done ? "checkmark.circle.fill" : outcome == .missed ? "xmark.circle.fill" : "hourglass")
                     .font(.title2)
-                    .foregroundStyle(isDone ? Color.go : .caution)
+                    .foregroundStyle(outcome == .done ? Color.go : .caution)
                     .frame(width: 44)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(missable.title).font(.body.weight(.semibold)).foregroundStyle(.ink)
-                    if isDone {
+                    if outcome == .done {
                         Text("Done").font(.subheadline).foregroundStyle(.go)
                     } else {
-                        Text(isGone ? "The deadline has passed" : missable.deadline).font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
+                        Text(outcome == .missed ? "Missed" : missable.deadline).font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
                         Text(missable.consequence).font(.subheadline).foregroundStyle(.inkSecondary)
                     }
                 }

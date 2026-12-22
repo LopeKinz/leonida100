@@ -16,6 +16,8 @@ struct MapScreen: View {
         let focus: MapFocus?
         let hideFound: Bool
         let checked: Set<String>
+        let missed: Set<String>
+        let chapter: Int
     }
 
     private struct SpawnKey: Equatable {
@@ -33,7 +35,7 @@ struct MapScreen: View {
     }
 
     private var map: some View {
-        let checked = progress.active.checked, animals = model.spawnLayers(data, checked: checked)
+        let profile = progress.active, animals = model.spawnLayers(data, checked: profile.checked)
         return ZStack {
             Group {
                 MapCanvas(data: data, model: model).accessibilityHidden(true)
@@ -65,8 +67,9 @@ struct MapScreen: View {
         }
         // The way out to the whole state without a second finger.
         .onChange(of: router.scrollToTop[.map]) { model.showWholeState() }
-        .task(id: FieldKey(data: ObjectIdentifier(data), layers: model.layers(data), focus: model.focus, hideFound: model.hideFound, checked: checked)) {
-            await model.load(data, checked: checked)
+        .task(id: FieldKey(data: ObjectIdentifier(data), layers: model.layers(data), focus: model.focus, hideFound: model.hideFound,
+                           checked: profile.checked, missed: profile.missed, chapter: profile.currentChapter)) {
+            await model.load(Playthrough(data: data, profile: profile))
         }
         .task(id: SpawnKey(data: ObjectIdentifier(data), layers: animals, loaded: store.spawns.count)) {
             store.loadLayers(animals)

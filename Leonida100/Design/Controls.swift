@@ -4,6 +4,8 @@ import SwiftUI
 /// The haptic comes from RootView, because a ticked row may leave the screen at once.
 struct TickButton: View {
     let isOn: Bool
+    /// Too late for it: a cross instead of the check.
+    var isMissed = false
     /// What is being ticked, for VoiceOver.
     let label: String
     var ring: Color = .road
@@ -11,32 +13,80 @@ struct TickButton: View {
     /// Sits on a road: opaque, with the road's dark casing around it.
     var onRoad = false
     let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { TickFace(isOn: isOn, isMissed: isMissed, ring: ring, size: size, onRoad: onRoad) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .accessibilityValue(isOn ? "Done" : isMissed ? "Missed" : "Not done")
+            .accessibilityAddTraits(.isToggle)
+    }
+}
+
+struct TickFace: View {
+    let isOn: Bool
+    var isMissed = false
+    var ring: Color = .road
+    var size: CGFloat = 28
+    var onRoad = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                if onRoad {
-                    Circle().fill(.well).padding(-4)
-                    Circle().fill(.page)
-                }
-                Circle().strokeBorder(ring, lineWidth: 2.5).opacity(isOn ? 0 : 1)
-                Circle().fill(.go).scaleEffect(isOn || reduceMotion ? 1 : 0.4).opacity(isOn ? 1 : 0)
-                Image(systemName: "checkmark")
-                    .font(.system(size: size * 0.5, weight: .heavy))
-                    .foregroundStyle(.inkOnColor)
-                    .symbolEffect(.bounce, value: isOn && !reduceMotion)
-                    .opacity(isOn ? 1 : 0)
+        let isFull = isOn || isMissed
+        ZStack {
+            if onRoad {
+                Circle().fill(.well).padding(-4)
+                Circle().fill(.page)
             }
-            .frame(width: size, height: size)
-            .animation(.snappy(duration: 0.25), value: isOn)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            Circle().strokeBorder(ring, lineWidth: 2.5).opacity(isFull ? 0 : 1)
+            Circle().fill(isMissed ? Color.missed : .go).scaleEffect(isFull || reduceMotion ? 1 : 0.4).opacity(isFull ? 1 : 0)
+            Image(systemName: isMissed ? "xmark" : "checkmark")
+                .font(.system(size: size * (isMissed ? 0.42 : 0.5), weight: .heavy))
+                .foregroundStyle(isMissed ? Color.ink : .inkOnColor)
+                .symbolEffect(.bounce, value: isOn && !reduceMotion)
+                .opacity(isFull ? 1 : 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "Done" : "Not done")
-        .accessibilityAddTraits(.isToggle)
+        .frame(width: size, height: size)
+        .animation(.snappy(duration: 0.25), value: isFull)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// For something that can be missed. While it is open a tap asks which of the two it was, afterwards it takes that back.
+struct OutcomeButton<Face: View>: View {
+    let outcome: Playthrough.Outcome
+    let press: () -> Void
+    let miss: () -> Void
+    @ViewBuilder let face: Face
+
+    var body: some View {
+        if outcome == .open {
+            Menu {
+                Button(action: press) { Label("Done", systemImage: "checkmark") }
+                Button(action: miss) { Label("Missed", systemImage: "xmark") }
+            } label: {
+                face
+            }
+            .menuStyle(.button)
+            .buttonStyle(.row)
+        } else {
+            Button(action: press) { face }.buttonStyle(.row)
+        }
+    }
+}
+
+extension Playthrough.Outcome {
+    /// For VoiceOver.
+    var spoken: String { self == .done ? "Done" : self == .missed ? "Missed" : "Not done" }
+
+    /// What a press leads to. What the game has closed can only be done or missed; the player's own "missed" can be taken back.
+    func next(isClosed: Bool, word: String = "done") -> String {
+        switch self {
+        case .open: return "Mark as \(word)"
+        case .done: return isClosed ? "Mark as missed" : "Mark as open"
+        case .missed: return isClosed ? "Mark as \(word)" : "Mark as open"
+        }
     }
 }
 

@@ -136,7 +136,7 @@ struct TrophyRow: View {
     }
     private var line: String { state.isSpoiler ? "Could spoil the story. Open it to reveal." : goal?.line ?? state.trophy.description }
     private var chapter: String? { isLater && !state.isEarned ? data.chapter(state.chapter)?.shortLabel : nil }
-    private var warning: String? { state.risk.map { $0 == .open ? "Can be missed" : "Deadline passed" } }
+    private var warning: String? { state.risk.map { $0 == .open ? "Can be missed" : "Something was missed" } }
 
     var body: some View {
         HStack(spacing: 8) {

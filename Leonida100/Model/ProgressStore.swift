@@ -7,6 +7,8 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var name: String
     var checked: Set<String> = []
+    /// What the player says was missed. A tick wins over it, so nothing is in both.
+    var missed: Set<String> = []
     var counts: [String: Int] = [:]
     var currentChapter = 0
     var created = Date()
@@ -19,6 +21,7 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         name = try c.decode(String.self, forKey: .name)
         id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         checked = try c.decodeIfPresent(Set<String>.self, forKey: .checked) ?? []
+        missed = (try c.decodeIfPresent(Set<String>.self, forKey: .missed) ?? []).subtracting(checked)
         // Files can be edited by hand: absurd numbers would overflow in the arithmetic later.
         counts = (try c.decodeIfPresent([String: Int].self, forKey: .counts) ?? [:]).mapValues { min(max($0, 0), 1_000_000_000) }
         currentChapter = max(0, try c.decodeIfPresent(Int.self, forKey: .currentChapter) ?? 0)
@@ -125,7 +128,9 @@ final class ProgressStore {
 
     /// Undo restores the whole playthrough, so any other change withdraws the offer.
     private func change(_ edit: (inout Profile) -> Void) {
-        edit(&profiles[index])
+        let i = index
+        edit(&profiles[i])
+        if !profiles[i].missed.isDisjoint(with: profiles[i].checked) { profiles[i].missed.subtract(profiles[i].checked) }
         if undo != nil { undo = nil }
         save()
     }
@@ -133,6 +138,11 @@ final class ProgressStore {
     /// Ticks or unticks a plain id (missable, trophy, map marker) that has no counter.
     func toggle(_ id: String) {
         change { $0.checked.formSymmetricDifference([id]) }
+    }
+
+    /// Marks these as missed or takes that back. What is ticked stays done.
+    func setMissed(_ ids: [String], _ isMissed: Bool) {
+        change { if isMissed { $0.missed.formUnion(ids) } else { $0.missed.subtract(ids) } }
     }
 
     /// Ticks or unticks an entry that counts towards a category (and, say, a vault towards bank jobs).
@@ -241,6 +251,7 @@ final class ProgressStore {
         backUp("before-reset")
         change { profile in
             profile.checked = []
+            profile.missed = []
             profile.counts = [:]
             profile.currentChapter = 0
         }

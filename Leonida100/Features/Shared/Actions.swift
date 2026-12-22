@@ -5,17 +5,69 @@ extension ProgressStore {
     func play(_ data: GameData) -> Playthrough { Playthrough(data: data, profile: active) }
 
     func tick(_ mission: Mission, data: GameData) {
-        ticking(mission.name, isDone: active.checked.contains(mission.id)) { toggle(mission, data: data) }
+        ticking(mission.name, isDone: active.checked.contains(mission.id), word: "done" + missed(by: [mission], data: data)) { toggle(mission, data: data) }
+    }
+
+    /// What these missions close counts as missed from now on, so the notice says so.
+    func missed(by missions: [Mission], data: GameData) -> String {
+        let play = play(data), lost = missions.filter { !play.isDone($0.id) }.flatMap { play.lost(byStarting: $0) }
+        return lost.isEmpty ? "" : lost.count == 1 ? ", “\(lost[0].title)” missed" : ", \(lost.count) side tasks missed"
     }
 
     /// `spot`: the marker it was ticked at, for an entry with several.
     func tick(_ item: Item, at spot: CGPoint? = nil, data: GameData) {
         leaveTrail(item, at: spot, data: data)
-        ticking(item.title, isDone: active.checked.contains(item.id), word: data.category(ofItem: item.id)?.isCollected == true ? "found" : "done") { toggle(item, data: data) }
+        ticking(item.title, isDone: active.checked.contains(item.id), isClosed: play(data).isClosed(item),
+                word: data.category(ofItem: item.id)?.isCollected == true ? "found" : "done") { toggle(item, data: data) }
     }
 
     func tick(_ missable: Missable, data: GameData) {
-        ticking(missable.title, isDone: play(data).isDone(missable)) { toggle(missable, data: data) }
+        ticking(missable.title, isDone: play(data).isDone(missable), isClosed: play(data).isClosed(missable)) { toggle(missable, data: data) }
+    }
+
+    // What can be missed has two buttons. `miss` marks it. `press` does what `Outcome.next` says.
+
+    func miss(_ item: Item) { mark(item.title, [item.id], isMissed: true) }
+    func press(_ item: Item, data: GameData) {
+        let play = play(data)
+        if play.outcome(item) == .missed && !play.isClosed(item) { mark(item.title, [item.id], isMissed: false) } else { tick(item, data: data) }
+    }
+
+    func miss(_ missable: Missable, data: GameData) { mark(missable.title, ids(missable, data), isMissed: true) }
+    func press(_ missable: Missable, data: GameData) {
+        let play = play(data)
+        if play.outcome(missable) == .missed && !play.isClosed(missable) { mark(missable.title, ids(missable, data), isMissed: false) } else { tick(missable, data: data) }
+    }
+
+    func miss(_ deadline: Playthrough.Deadline, data: GameData) {
+        switch deadline {
+        case .missable(let missable): miss(missable, data: data)
+        case .quest(let quest): miss(quest)
+        }
+    }
+
+    func press(_ deadline: Playthrough.Deadline, data: GameData) {
+        switch deadline {
+        case .missable(let missable): press(missable, data: data)
+        case .quest(let quest): press(quest, data: data)
+        }
+    }
+
+    /// A step from the text of a mission, known only by its id.
+    func miss(hint id: String) { mark("Step", [id], isMissed: true) }
+    func press(hint id: String) {
+        if active.missed.contains(id) { mark("Step", [id], isMissed: false) } else { ticking("Step", isDone: active.checked.contains(id)) { toggle(id) } }
+    }
+
+    private func ids(_ missable: Missable, _ data: GameData) -> [String] {
+        let quests = play(data).quests(of: missable)
+        return quests.isEmpty ? [missable.id] : quests.map(\.id)
+    }
+
+    private func mark(_ name: String, _ ids: [String], isMissed: Bool) {
+        withAnimation(.snappy(duration: 0.35)) {
+            undoable(isMissed ? "\(name) marked as missed" : "\(name) is open again") { setMissed(ids, isMissed) }
+        }
     }
 
     func tick(_ trophy: Trophy, data: GameData) {
@@ -32,9 +84,10 @@ extension ProgressStore {
         if let category = data.category(ofItem: item.id) { CategoryTrail.shared.add(item.id, at: spot, in: category.id, player: activeID) }
     }
 
-    private func ticking(_ name: String, isDone: Bool, word: String = "done", _ action: () -> Void) {
+    /// `isClosed`: the game offers it no more, so without its tick it is missed.
+    private func ticking(_ name: String, isDone: Bool, isClosed: Bool = false, word: String = "done", _ action: () -> Void) {
         withAnimation(.snappy(duration: 0.35)) {
-            undoable(isDone ? "\(name) is open again" : "\(name) \(word)", action)
+            undoable(!isDone ? "\(name) \(word)" : isClosed ? "\(name) counts as missed" : "\(name) is open again", action)
         }
     }
 }

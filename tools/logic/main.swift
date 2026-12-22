@@ -139,6 +139,69 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     for hoop in singles { other.toggle(hoop.points![0]) }; try store.importFile(try other.exportFile())
     check(store.profiles.first { $0.id == other.activeID }?.counts["hoops"] == 5, "ticks of an imported older backup are matched right away"); store.delete(other.activeID); store.select(store.profiles[0].id)
 
+    print("missed")
+    let bell = data.item("optional-ring-the-bell")!, swamped = data.mission("m17-swamped")!, optional = data.category("optional")!
+    func ids(_ deadlines: [Playthrough.Deadline]) -> [String] { deadlines.map(\.id) }
+    func canReopen(_ item: Item) -> Bool { play.outcome(item) == .missed && !play.isClosed(item) }
+    func canReopen(_ missable: Missable) -> Bool { play.outcome(missable) == .missed && !play.isClosed(missable) }
+    func listed(_ filter: CategoryFilter) -> Set<String> {
+        Set(CategoryLister(play: play, category: optional).groups(filter: filter, query: "").flatMap(\.entries).map(\.id))
+    }
+    store.reset(); store.catchUp(Array(data.missions.prefix { $0.number < swamped.number }), data: data)
+    check(play.nextMissions.first?.id == swamped.id && ids(play.deadlines).contains(bell.id) && ids(play.lost(byStarting: swamped)).contains(bell.id), "before Swamped the bell can still be missed")
+    check(play.outcome(bell) == .open && play.canBeMissed(bell) && !canReopen(bell) && listed(.open).contains(bell.id), "and is open")
+    let overall = play.overall, count = play.count(optional)
+    store.setMissed([bell.id], true)
+    check(play.outcome(bell) == .missed && canReopen(bell) && !play.isPast(bell), "marked as missed, can be taken back")
+    check(!ids(play.deadlines).contains(bell.id) && !ids(play.lost(byStarting: swamped)).contains(bell.id) && !play.deservesBackupSave(swamped), "Now and the mission no longer warn about it")
+    check(!listed(.open).contains(bell.id) && listed(.missed).contains(bell.id) && !listed(.done).contains(bell.id) && listed(.all).contains(bell.id), "the list shows it under Missed")
+    check(play.overall == overall && play.count(optional) == count, "it counts for nothing")
+    store.setMissed([bell.id], false); check(play.outcome(bell) == .open && ids(play.deadlines).contains(bell.id), "taken back it is open again")
+    store.setMissed([bell.id], true); store.toggle(bell, data: data)
+    check(play.outcome(bell) == .done && store.active.missed.isEmpty && play.count(optional) == count + 1, "a tick wins over missed")
+    store.toggle(bell, data: data); check(play.outcome(bell) == .open && play.count(optional) == count, "and leaves nothing behind")
+    store.toggle(swamped, data: data)
+    check(play.outcome(bell) == .missed && !canReopen(bell) && store.active.missed.isEmpty, "Swamped done: missed without a mark, so there is none to take back")
+    check(listed(.missed).contains(bell.id) && !listed(.open).contains(bell.id), "also in the list")
+    store.setMissed([bell.id], true); check(!canReopen(bell), "a mark on top changes nothing")
+    let counts = [listed(.open), listed(.done), listed(.missed)]
+    check(counts.reduce(0) { $0 + $1.count } == data.items(in: "optional").count && counts[0].isDisjoint(with: counts[2]), "every side quest is under exactly one filter: \(counts.map(\.count))")
+    let before = store.active; store.undoable("x") { store.setMissed(["optional-clock-out"], true) }; check(store.undo != nil && store.active != before, "marking can be undone")
+    store.undoLast(); check(store.active == before, "and undo restores everything")
+
+    store.reset(); store.currentChapter = 1
+    let rum = data.item("optional-get-shirley-s-rum")!, scooter = data.item("optional-steal-the-scooter")!, errands = data.missable("miss-shirley-errands")!
+    store.setMissed([rum.id], true)
+    check(play.outcome(scooter) == .missed && play.missedPart(before: scooter)?.id == rum.id && !canReopen(scooter), "without the rum there is no scooter job")
+    check(play.outcome(errands) == .missed && canReopen(errands), "so Shirley's errands are missed as a whole")
+    store.setMissed(play.quests(of: errands).map(\.id), false); check(play.outcome(rum) == .open && play.outcome(scooter) == .open && play.outcome(errands) == .open, "taking them back opens both")
+    store.setMissed(play.quests(of: errands).map(\.id), true); store.setMissed([rum.id], false)
+    check(play.outcome(errands) == .open && !canReopen(errands) && play.outcome(scooter) == .missed, "only the rum taken back: the errands can be done or missed again"); store.setMissed([scooter.id], false)
+    store.toggle(rum, data: data); check(play.outcome(errands) == .open && play.outcome(scooter) == .open, "rum done, scooter open: errands open")
+    store.setMissed([scooter.id], true); check(play.outcome(errands) == .missed && play.outcome(rum) == .done, "scooter missed: errands missed, the rum stays done")
+    store.setMissed(play.quests(of: errands).map(\.id), true); check(play.outcome(rum) == .done, "marking the whole does not take the rum away")
+
+    store.reset(); store.catchUp(play.path(to: data.mission("m44-boobie-time")!), data: data)
+    let yago = data.missable("miss-race-yago")!, brother = data.item("optional-brother-to-brother")!
+    store.toggle(data.item("optional-bumper-to-bumper")!, data: data)
+    check(play.outcome(yago) == .open && ids(play.deadlines).contains(yago.quests![0]), "Yago's race has no mission that ends it before the chapter does")
+    store.setMissed(yago.quests!, true)
+    check(play.outcome(yago) == .missed && canReopen(yago) && play.outcome(brother) == .missed && !ids(play.deadlines).contains(yago.quests![0]), "marked by hand it is gone, and his next job with it")
+
+    store.reset(); store.catchUp(play.path(to: data.mission("m18-don-gone")!), data: data)
+    let revolver = data.missable("miss-donnie-revolver")!, balcony = data.missable("miss-balcony-meditation")!, spot = data.item(balcony.quests![0])!
+    check(play.outcome(revolver) == .missed && ids(play.leftBehind(in: 1...1)).contains(revolver.id), "Don Gone done: the revolver is missed and left behind")
+    let place = data.markers(of: spot)[0].point, near = MapSpot(x: place.x, y: place.y, label: ""), open = play.openSpots(near: near)
+    store.setMissed([spot.id], true)
+    check(play.outcome(balcony) == .missed && play.outcome(at: place) == .missed && play.openSpots(near: near) == open - 1, "the balcony is missed on Now, in its list and on the map, where it no longer waits")
+    check(!play.canBeMissed(data.item("flamingos-flamingo-10")!), "a flamingo cannot be missed")
+    let hint = "todo-m18-don-gone-x"; store.setMissed([hint], true); check(play.outcome(ofHint: hint) == .missed, "a hint keeps what the player says")
+    store.toggle(hint); check(play.outcome(ofHint: hint) == .done && !store.active.missed.contains(hint), "until it is ticked")
+    store.flush(); let kept = ProgressStore(fileURL: file); check(kept.active.missed == store.active.missed && !kept.active.missed.isEmpty, "missed survives a restart")
+    let old = try JSONDecoder().decode(Profile.self, from: Data(#"{"name":"x","checked":["a"]}"#.utf8)); check(old.missed.isEmpty, "a file of an older build has none")
+    let both = try JSONDecoder().decode(Profile.self, from: Data(#"{"name":"x","checked":["a"],"missed":["a","b"]}"#.utf8)); check(both.missed == ["b"], "in both: the tick wins")
+    store.reset(); check(store.active.missed.isEmpty, "a reset clears it")
+
     print("what lies on the way")
     store.reset(); store.currentChapter = 1
     let hoop = data.item("hoops-hoop-8")!, yard = data.markers(of: hoop)[0].point, here = MapSpot(x: yard.x, y: yard.y, label: "")

@@ -246,7 +246,7 @@ private struct ResetSection: View {
 
     var body: some View {
         let profile = progress.active
-        let isUntouched = profile.checked.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
+        let isUntouched = profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }
                 .foregroundStyle(isUntouched ? Color.inkTertiary : .caution)

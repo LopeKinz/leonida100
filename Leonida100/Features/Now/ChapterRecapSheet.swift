@@ -105,7 +105,10 @@ struct LeftBehindSection: View {
 
     var body: some View {
         PageSection("Left behind") {
-            Text("These are closed now. Tick the ones you did.").foregroundStyle(.inkSecondary).padding(.horizontal, Space.margin)
+            Text("These are closed now. Tick the ones you did, the rest counts as missed.")
+                .foregroundStyle(.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Space.margin)
             VStack(spacing: 0) {
                 ForEach(deadlines) { LeftBehindRow(data: data, deadline: $0) }
             }
@@ -118,13 +121,6 @@ private struct LeftBehindRow: View {
     let deadline: Playthrough.Deadline
     @Environment(ProgressStore.self) private var progress
 
-    private var isDone: Bool {
-        switch deadline {
-        case .missable(let missable): return progress.play(data).isDone(missable)
-        case .quest(let quest): return progress.active.checked.contains(quest.id)
-        }
-    }
-
     private var detail: String {
         switch deadline {
         case .missable(let missable): return missable.consequence
@@ -132,18 +128,15 @@ private struct LeftBehindRow: View {
         }
     }
 
-    private func toggle() {
-        switch deadline {
-        case .missable(let missable): progress.tick(missable, data: data)
-        case .quest(let quest): progress.tick(quest, data: data)
-        }
-    }
+    private func toggle() { progress.press(deadline, data: data) }
 
     var body: some View {
+        // All of them are too late, but only what the player has marked is settled.
+        let play = progress.play(data), isDone = play.outcome(deadline) == .done, isMissed = play.isMarkedMissed(deadline)
         HStack(spacing: 6) {
-            TickButton(isOn: isDone, label: deadline.title, action: toggle)
+            TickButton(isOn: isDone, isMissed: isMissed, label: deadline.title, action: toggle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
+                Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isDone || isMissed ? .inkTertiary : .ink)
                 Text(detail).font(.subheadline).foregroundStyle(.inkSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -155,7 +148,7 @@ private struct LeftBehindRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(deadline.title), \(detail)")
-        .accessibilityValue(isDone ? "Done" : "Not done")
+        .accessibilityValue(isDone ? "Done" : isMissed ? "Missed" : "Not done")
         .accessibilityAddTraits(.isToggle)
         .accessibilityAction { toggle() }
     }

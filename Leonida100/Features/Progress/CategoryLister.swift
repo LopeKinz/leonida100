@@ -1,6 +1,6 @@
 import Foundation
 
-enum CategoryFilter: Hashable { case open, done, all }
+enum CategoryFilter: Hashable { case open, done, missed, all }
 
 /// One line of a category's list: a checklist entry, or a mission in the story category.
 struct CategoryEntry: Identifiable {
@@ -11,8 +11,6 @@ struct CategoryEntry: Identifiable {
 
     let kind: Kind
     let group: String
-    /// Second line when the place alone does not say enough.
-    var detail: String?
 
     var id: String {
         switch kind {
@@ -48,14 +46,28 @@ struct CategoryLister {
     func groups(filter: CategoryFilter, query: String) -> [CategoryEntryGroup] {
         let all = category.id == "story"
             ? data.missions.map { CategoryEntry(kind: .mission($0), group: data.chapter($0.chapter)?.label ?? "Elsewhere") }
-            : data.items(in: category.id).map { CategoryEntry(kind: .item($0), group: $0.group ?? area($0) ?? "Elsewhere", detail: detail($0)) }
-        let shown = all.filter { entry in
-            query.isEmpty ? filter == .all || play.isDone(entry.id) == (filter == .done) : entry.matches(query)
-        }
+            : data.items(in: category.id).map { CategoryEntry(kind: .item($0), group: $0.group ?? area($0) ?? "Elsewhere") }
+        let shown = all.filter { query.isEmpty ? filter == .all || self.filter(of: $0) == filter : $0.matches(query) }
         var names: [String] = []
         for entry in shown where !names.contains(entry.group) { names.append(entry.group) }
         let byName = Dictionary(grouping: shown, by: \.group)
         return names.map { CategoryEntryGroup(name: names.count > 1 ? $0 : nil, entries: byName[$0] ?? []) }
+    }
+
+    /// The filter besides "All" that shows an entry.
+    private func filter(of entry: CategoryEntry) -> CategoryFilter {
+        switch entry.kind {
+        case .mission(let mission): return play.isDone(mission.id) ? .done : .open
+        case .item(let item): return filter(of: item)
+        }
+    }
+
+    func filter(of item: Item) -> CategoryFilter {
+        switch play.outcome(item) {
+        case .open: return .open
+        case .done: return .done
+        case .missed: return .missed
+        }
     }
 
     /// Only as many open entries as the checklist still needs: what is reachable now by the shortest
@@ -70,7 +82,7 @@ struct CategoryLister {
         for item in ordered.filter({ $0.amount == 0 }) + ordered.filter({ $0.amount != 0 }) {
             guard missing > 0 else { break }
             missing -= item.amount ?? 1
-            entries.append(CategoryEntry(kind: .item(item), group: "", detail: detail(item)))
+            entries.append(CategoryEntry(kind: .item(item), group: ""))
         }
         return entries.isEmpty ? [] : [CategoryEntryGroup(name: nil, entries: entries)]
     }
@@ -139,9 +151,12 @@ struct CategoryLister {
     /// "Featherstone Islands, Lummox County" belongs to Lummox County.
     private func area(_ item: Item) -> String? { item.region?.components(separatedBy: ", ").last }
 
-    private func detail(_ item: Item) -> String? {
+    /// Second line of a row when the place alone does not say enough.
+    func detail(_ item: Item) -> String? {
         if !play.isDone(item.id) {
-            if play.isGone(item), let mission = play.lastChance(item) { return "Gone after “\(mission.name)”" }
+            if play.isPast(item), let mission = play.lastChance(item) { return "Gone after “\(mission.name)”" }
+            if let part = play.missedPart(before: item) { return "“\(part.title)” was missed" }
+            if play.isGone(item) { return "Missed" }
             if let number = item.chapter, number > play.chapter, let chapter = data.chapter(number) {
                 return [item.region, "Opens in \(chapter.shortLabel)"].compactMap { $0 }.joined(separator: ". ")
             }

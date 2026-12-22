@@ -134,6 +134,33 @@ final class PreviewTests: XCTestCase {
         if field.waitForExistence(timeout: 5) { field.tap(); field.typeText("flamingo 13"); sleep(3); try picture("search-results") }
     }
 
+    /// The ring of something that can be missed asks which of the two it was; its page has a button for each.
+    func testMissed() throws {
+        try open("chapter1", tab: "now")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read the magazines'")).firstMatch
+        for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+        guard row.exists else { return XCTFail("nothing left to miss on Now") }
+        // The row is one element for VoiceOver, so the ring is a place in it.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.5)).tap(); sleep(1); try picture("missed-now-menu")
+        tap("Missed"); try picture("missed-now-marked")
+        XCTAssertFalse(row.exists, "what was missed leaves Now")
+        tap("Undo"); XCTAssert(row.waitForExistence(timeout: 5), "and comes back with Undo")
+        try open("chapter1", tab: "search", [["missable": ["_0": "miss-mags-jason-house"]]]); try picture("missed-page-open")
+        tap("Mark as missed"); try picture("missed-page-by-hand")
+        XCTAssert(app.buttons["Mark as open"].exists, "the player's own mark can be taken back")
+        try open("missed", tab: "search", [["item": ["_0": "optional-ring-the-bell"]]]); try pictures("missed-page-too-late", pages: 2)
+        XCTAssert(app.buttons["Mark as done"].exists, "what the story has closed can only be done after all")
+        tap("Show on map"); sleep(4); try picture("missed-map")
+        try open("missed", tab: "story", [["mission": ["_0": "m20-tourist-trap"]]]); try pictures("missed-mission", pages: 4)
+        try open("missed", tab: "progress", [["category": ["_0": "optional"]]])
+        let filter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Missed'")).firstMatch
+        for _ in 0..<8 where !(filter.exists && filter.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+        if filter.exists { filter.tap(); sleep(2) }
+        try picture("missed-list")
+        try open("missed", tab: "search", [["item": ["_0": "optional-ring-the-bell"]]], textSize: "UICTContentSizeCategoryAccessibilityL"); try picture("missed-page-large-text")
+        try open("chapter1", tab: "search", [["missable": ["_0": "miss-mags-jason-house"]]], textSize: "UICTContentSizeCategoryAccessibilityL"); try picture("missed-page-open-large-text")
+    }
+
     func testSheets() throws {
         try open("chapter1", tab: "now")
         tap("Playthrough"); try pictures("settings", pages: 4); audit("settings")

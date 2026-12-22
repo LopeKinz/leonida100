@@ -7,32 +7,32 @@ final class MarkerSprites {
     static let shared = MarkerSprites()
     private var images: [String: UIImage] = [:]
 
-    /// The layer's own symbol in a dark disc. Found: teal ring and a small check.
-    func marker(_ layer: MapLayerInfo, isFound: Bool, data: GameData) -> UIImage {
+    /// The layer's own symbol in a dark disc. Found: teal ring and a small check. Missed: a small cross.
+    func marker(_ layer: MapLayerInfo, _ outcome: Playthrough.Outcome, data: GameData) -> UIImage {
         // Asked for every marker in every frame: the finished image comes before building the address.
-        if let image = images["\(layer.key) \(isFound) true"] { return image }
+        if let image = images["\(layer.key) \(outcome.rawValue) true"] { return image }
         let url = data.iconURL(layer), symbol = SymbolStore.shared.image(url)
         if symbol == nil { SymbolStore.shared.request(url) }
-        return image("\(layer.key) \(isFound) \(symbol != nil)", diameter: 34) { context, disc in
-            self.drawDisc(context, disc, ring: isFound ? .go : .inkSecondary.opacity(0.45))
+        return image("\(layer.key) \(outcome.rawValue) \(symbol != nil)", diameter: 34) { context, disc in
+            self.drawDisc(context, disc, ring: outcome == .done ? .go : .inkSecondary.opacity(0.45))
             if let symbol {
                 let scale = 22 / max(symbol.size.width, symbol.size.height, 1)
                 let size = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
                 symbol.draw(in: CGRect(x: disc.midX - size.width / 2, y: disc.midY - size.height / 2, width: size.width, height: size.height),
-                            blendMode: .normal, alpha: isFound ? 0.6 : 1)
+                            blendMode: .normal, alpha: outcome == .open ? 1 : 0.6)
             } else {
                 UIColor(layer.dotColor).setFill()
                 UIBezierPath(ovalIn: disc.insetBy(dx: 11, dy: 11)).fill()
             }
-            if isFound { self.drawCheck(at: CGPoint(x: disc.maxX - 4, y: disc.minY + 4)) }
+            if outcome != .open { self.drawBadge(at: CGPoint(x: disc.maxX - 4, y: disc.minY + 4), isCheck: outcome == .done) }
         }
     }
 
-    /// Number of markers; the ring fills up with the found ones.
-    func cluster(count: Int, found: Int) -> UIImage {
-        let part = found == count ? 12 : min(11, Int((Double(found) / Double(count) * 12).rounded(.up)))
+    /// Number of markers; the ring fills up with those that are found or missed. A check at the end needs at least one that is found.
+    func cluster(count: Int, found: Int, missed: Int) -> UIImage {
+        let part = found + missed == count ? 12 : min(11, Int((Double(found + missed) / Double(count) * 12).rounded(.up)))
         let digits = String(count).count
-        return image("cluster \(count) \(part)", diameter: [36, 38, 44, 50][min(3, digits - 1)]) { context, disc in
+        return image("cluster \(count) \(part) \(found > 0)", diameter: [36, 38, 44, 50][min(3, digits - 1)]) { context, disc in
             self.drawDisc(context, disc, ring: .inkSecondary.opacity(0.45))
             if part > 0 {
                 let arc = UIBezierPath(arcCenter: CGPoint(x: disc.midX, y: disc.midY), radius: disc.width / 2 - 1.25, startAngle: -.pi / 2,
@@ -47,7 +47,7 @@ final class MarkerSprites {
             ])
             let size = text.size()
             text.draw(at: CGPoint(x: disc.midX - size.width / 2, y: disc.midY - size.height / 2))
-            if part == 12 { self.drawCheck(at: CGPoint(x: disc.maxX - 4, y: disc.minY + 4)) }
+            if part == 12 { self.drawBadge(at: CGPoint(x: disc.maxX - 4, y: disc.minY + 4), isCheck: found > 0) }
         }
     }
 
@@ -74,20 +74,27 @@ final class MarkerSprites {
         line.stroke()
     }
 
-    private func drawCheck(at center: CGPoint) {
+    private func drawBadge(at center: CGPoint, isCheck: Bool) {
         UIColor(Color.well).setFill()
         UIBezierPath(ovalIn: CGRect(x: center.x - 9, y: center.y - 9, width: 18, height: 18)).fill()
-        UIColor(Color.go).setFill()
+        UIColor(isCheck ? Color.go : .missed).setFill()
         UIBezierPath(ovalIn: CGRect(x: center.x - 7.5, y: center.y - 7.5, width: 15, height: 15)).fill()
-        let check = UIBezierPath()
-        check.move(to: CGPoint(x: center.x - 3.5, y: center.y + 0.3))
-        check.addLine(to: CGPoint(x: center.x - 1, y: center.y + 2.8))
-        check.addLine(to: CGPoint(x: center.x + 3.6, y: center.y - 2.6))
-        check.lineWidth = 2.2
-        check.lineCapStyle = .round
-        check.lineJoinStyle = .round
-        UIColor(Color.inkOnColor).setStroke()
-        check.stroke()
+        let mark = UIBezierPath()
+        func line(_ points: [(CGFloat, CGFloat)]) {
+            mark.move(to: CGPoint(x: center.x + points[0].0, y: center.y + points[0].1))
+            for point in points.dropFirst() { mark.addLine(to: CGPoint(x: center.x + point.0, y: center.y + point.1)) }
+        }
+        if isCheck {
+            line([(-3.5, 0.3), (-1, 2.8), (3.6, -2.6)])
+        } else {
+            line([(-2.6, -2.6), (2.6, 2.6)])
+            line([(-2.6, 2.6), (2.6, -2.6)])
+        }
+        mark.lineWidth = 2.2
+        mark.lineCapStyle = .round
+        mark.lineJoinStyle = .round
+        UIColor(isCheck ? Color.inkOnColor : .ink).setStroke()
+        mark.stroke()
     }
 }
 

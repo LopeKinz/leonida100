@@ -8,8 +8,8 @@ categories = load("checklist.json")["categories"]
 items = {f.stem: json.loads(f.read_text(encoding="utf-8"))["items"] for f in (data / "items").glob("*.json")}
 
 
-def state(name, story, share):
-    """The first `story` missions and about `share` of every category up to that chapter."""
+def state(name, story, share, missed=(), still_open=()):
+    """The first `story` missions and about `share` of every category up to that chapter, without what was missed or is still open."""
     done, chapter = missions[:story], missions[min(story, len(missions) - 1)]["chapter"]
     checked, counts = {m["id"] for m in done}, {"story": len(done)}
     for c in categories:
@@ -19,12 +19,14 @@ def state(name, story, share):
         for item in items.get(c["id"], []):
             if count >= need:
                 break
+            if item["id"] in missed or item["id"] in still_open:
+                continue
             amount = item.get("amount") if item.get("amount") is not None else 1
             if amount and (item.get("chapter") or 0) <= chapter:
                 checked.add(item["id"])
                 count += amount
         counts[c["id"]] = max(count, need) if share >= 1 or c["id"] not in items else count
-    profile = {"id": str(uuid.uuid4()).upper(), "name": "Playthrough 1", "checked": sorted(checked), "counts": counts,
+    profile = {"id": str(uuid.uuid4()).upper(), "name": "Playthrough 1", "checked": sorted(checked), "missed": sorted(missed), "counts": counts,
                "currentChapter": chapter, "created": "2026-12-01T20:00:00Z"}
     (out / f"{name}.json").write_text(json.dumps({"version": 1, "activeID": profile["id"], "profiles": [profile]}))
 
@@ -34,6 +36,8 @@ state("chapter1", 19, 0.12)
 state("chapter4", 66, 0.55)
 state("storydone", len(missions), 0.7)
 state("complete", len(missions), 1)
+# Swamped has closed "Ring the Bell!", the rest was marked by hand (testMissed).
+state("missed", 17, 0.12, missed=["optional-steal-the-scooter", "miss-mags-jason-house"], still_open=["optional-ring-the-bell"])
 # All but the last mission of Chapter 1: ticking that one opens the recap (testStory).
 state("chapter1-end", max(i for i, m in enumerate(missions) if m["chapter"] == 1), 0.12)
 

@@ -62,10 +62,10 @@ final class MapModel {
         if case .category = focus { leaveFocus() }
     }
 
-    func load(_ data: GameData, checked: Set<String>) async {
-        let own = layers(data), focus = focus, hideFound = hideFound
+    func load(_ play: Playthrough) async {
+        let own = layers(play.data), focus = focus, hideFound = hideFound
         let field = await Task.detached(priority: .userInitiated) {
-            MarkerField(data: data, shown: ShownMarkers(own: own, focus: focus, data: data), checked: checked, hideFound: hideFound)
+            MarkerField(play: play, shown: ShownMarkers(own: own, focus: focus, data: play.data), hideFound: hideFound)
         }.value
         guard !Task.isCancelled else { return }
         self.field = field

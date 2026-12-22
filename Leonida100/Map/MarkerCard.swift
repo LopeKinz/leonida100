@@ -18,7 +18,7 @@ struct MarkerCard: View {
     private var route: Route? { marker.route ?? entry.map { .item($0.id) } ?? marker.layer?.category.map { .category($0) } }
 
     var body: some View {
-        let isFound = progress.play(data).isFound(marker.point)
+        let outcome = progress.play(data).outcome(at: marker.point)
         VStack(spacing: 14) {
             Capsule().fill(.track).frame(width: 38, height: 5).padding(.bottom, -4)
                 .contentShape(.accessibility, Rectangle().inset(by: -20))
@@ -30,7 +30,8 @@ struct MarkerCard: View {
                 MarkerFacts(data: data, marker: marker, isPhotoLarge: $isPhotoLarge)
                 ScrollView { MarkerFacts(data: data, marker: marker, isPhotoLarge: $isPhotoLarge) }
             }
-            buttons(isFound)
+            if outcome == .missed { MissedLabel().frame(maxWidth: .infinity, alignment: .leading) }
+            buttons(outcome)
             if let next {
                 Button { model.goOn(to: next) } label: { nextLabel(next) }
                     .buttonStyle(.row)
@@ -53,11 +54,12 @@ struct MarkerCard: View {
             findNext()
         }
         .onChange(of: progress.active.checked) { findNext() }
+        .onChange(of: progress.active.missed) { findNext() }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { close() }
     }
 
-    @ViewBuilder private func buttons(_ isFound: Bool) -> some View {
+    @ViewBuilder private func buttons(_ outcome: Playthrough.Outcome) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         let hosted = data.items(at: marker.point)
         if !hosted.isEmpty {
@@ -65,7 +67,7 @@ struct MarkerCard: View {
         } else if marker.point.id != nil || route != nil {
             layout {
                 if let layer = marker.layer, marker.point.id != nil {
-                    foundButton(isFound, layer: layer)
+                    foundButton(outcome, layer: layer)
                     if let route { Button("Details") { router.open(route) }.buttonStyle(.secondary) }
                 } else if let route {
                     Button("Details") { router.open(route) }.buttonStyle(.primary)
@@ -80,19 +82,20 @@ struct MarkerCard: View {
         return nil
     }
 
-    private func foundButton(_ isFound: Bool, layer: MapLayerInfo) -> some View {
-        Button {
+    private func foundButton(_ outcome: Playthrough.Outcome, layer: MapLayerInfo) -> some View {
+        let isFound = outcome == .done
+        return Button {
             progress.tick(marker.point, layer: layer, data: data)
             // This button takes it back in the same place; the notice would cover the card.
             if let undo = progress.undo { progress.dismissUndo(undo.id) }
         } label: {
             Label { Text("Found") } icon: {
                 Image(systemName: isFound ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isFound ? Color.go : .inkOnColor)
+                    .foregroundStyle(isFound ? Color.go : outcome == .missed ? .inkSecondary : .inkOnColor)
                     .contentTransition(.symbolEffect(.replace))
             }
         }
-        .buttonStyle(FoundButtonStyle(isFound: isFound))
+        .buttonStyle(FoundButtonStyle(isOpen: outcome == .open))
         .accessibilityValue(isFound ? "Yes" : "No")
         .accessibilityAddTraits(.isToggle)
     }
@@ -125,7 +128,7 @@ struct MarkerCard: View {
         var best: MapPoint?, shortest = Double.infinity
         for point in data.points[layer.key] ?? [] where point.id != marker.point.id {
             let distance = hypot(point.x - marker.point.x, point.y - marker.point.y)
-            if distance < shortest, !play.isFound(point) { best = point; shortest = distance }
+            if distance < shortest, play.outcome(at: point) == .open { best = point; shortest = distance }
         }
         next = best.map { MapMarker($0, layer: layer) }
     }
@@ -186,10 +189,10 @@ private struct HostedEntries: View {
 
 /// Asks for a tap while open, steps back once found. One button, so VoiceOver stays on it.
 private struct FoundButtonStyle: ButtonStyle {
-    let isFound: Bool
+    let isOpen: Bool
 
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-        if isFound { SecondaryButtonStyle().makeBody(configuration: configuration) } else { PrimaryButtonStyle().makeBody(configuration: configuration) }
+        if isOpen { PrimaryButtonStyle().makeBody(configuration: configuration) } else { SecondaryButtonStyle().makeBody(configuration: configuration) }
     }
 }
 
@@ -271,7 +274,7 @@ struct PileSheet: View {
         let play = progress.play(data)
         NavigationStack {
             List(markers) { marker in
-                let isFound = play.isFound(marker.point), name = marker.name(data)
+                let outcome = play.outcome(at: marker.point), name = marker.name(data)
                 Button {
                     dismiss()
                     model.go(to: marker)
@@ -279,11 +282,12 @@ struct PileSheet: View {
                     HStack(spacing: 14) {
                         if let layer = marker.layer { SymbolDisc(url: data.iconURL(layer), fallback: "mappin") }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(name).font(.body.weight(.semibold)).foregroundStyle(isFound ? .inkTertiary : .ink)
+                            Text(name).font(.body.weight(.semibold)).foregroundStyle(outcome == .open ? .ink : .inkTertiary)
                             if let layer = marker.layer, layer.name != name { Text(layer.name).font(.subheadline).foregroundStyle(.inkSecondary) }
                         }
                         Spacer(minLength: 0)
-                        if isFound { Image(systemName: "checkmark.circle.fill").foregroundStyle(.go).accessibilityLabel("Found") }
+                        if outcome == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(.go).accessibilityLabel("Found") }
+                        if outcome == .missed { Image(systemName: "xmark.circle.fill").foregroundStyle(.inkTertiary).accessibilityLabel("Missed") }
                     }
                     .frame(minHeight: 52)
                 }

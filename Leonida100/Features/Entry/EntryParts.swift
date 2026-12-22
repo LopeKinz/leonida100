@@ -29,6 +29,18 @@ struct DoneLabel: View {
     }
 }
 
+/// The same for what is lost, and what that means for 100%.
+struct MissedLabel: View {
+    var note: String?
+
+    var body: some View {
+        Label { Text(note.map { "Missed. \($0)" } ?? "Missed") } icon: { Image(systemName: "xmark.circle.fill") }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// One fact with a quiet label above it.
 struct Fact: View {
     let label: String
@@ -104,19 +116,21 @@ struct DeadlineCard: View {
     let consequence: String?
     let mission: Mission?
     let trophyName: String?
-    let isGone: Bool
+    /// The story has moved past it.
+    let isPast: Bool
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
 
+    private var wayBack: String { mission.map { "A save from before “\($0.name)” can bring it back" } ?? "An older save can bring it back" }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(isGone ? "Too late in this playthrough" : deadline, systemImage: isGone ? "xmark.circle.fill" : "hourglass")
+            Label(isPast ? wayBack : deadline, systemImage: isPast ? "clock.arrow.circlepath" : "hourglass")
                 .font(.headline)
                 .foregroundStyle(.caution)
-            if isGone { Text(deadline).foregroundStyle(.ink) }
             if let consequence { Text(consequence).foregroundStyle(.ink) }
             if let mission {
-                FactLink(label: isGone ? "Ended with mission \(mission.number)" : "Ends with mission \(mission.number)", symbol: "flag.fill",
+                FactLink(label: isPast ? "Ended with mission \(mission.number)" : "Ends with mission \(mission.number)", symbol: "flag.fill",
                          text: mission.name, isDone: progress.active.checked.contains(mission.id)) { router.open(.mission(mission.id)) }
             }
             if let trophyName {
@@ -151,29 +165,48 @@ struct MapHero: View {
     }
 }
 
-/// Pinned at the bottom: tick it off, or take that back, and the way to the big map.
+/// Pinned at the bottom: what became of it, or taking that back, and the way to the big map.
 struct EntryActions: View {
     /// "Found" or "Done".
     let word: String
-    let isDone: Bool
-    let tick: () -> Void
+    let outcome: Playthrough.Outcome
+    /// The game offers it no more.
+    let isClosed: Bool
+    let press: () -> Void
+    /// nil for what can be done at any time.
+    var miss: (() -> Void)?
     var showMap: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var symbol: String {
+        switch outcome {
+        case .open: return "checkmark"
+        case .done: return isClosed ? "xmark" : "arrow.uturn.backward"
+        case .missed: return isClosed ? "checkmark" : "arrow.uturn.backward"
+        }
+    }
 
     var body: some View {
-        Button(action: tick) {
-            Label(isDone ? "Mark as open" : word, systemImage: isDone ? "arrow.uturn.backward" : "checkmark")
+        let next = outcome.next(isClosed: isClosed, word: word.lowercased())
+        // Side by side the largest text sizes would break the words.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Button(action: press) { Label(outcome == .open ? word : next, systemImage: symbol) }
+                .buttonStyle(TickStyle(isOpen: outcome == .open))
+                .accessibilityLabel(next)
+            if outcome == .open, let miss {
+                Button(action: miss) { Label("Missed", systemImage: "xmark") }.buttonStyle(.secondary).accessibilityLabel("Mark as missed")
+            }
         }
-        .buttonStyle(TickStyle(isDone: isDone))
-        .accessibilityLabel(isDone ? "Mark as open" : "Mark as \(word.lowercased())")
         if let showMap { GlassButton(title: "Show on map", symbol: "map.fill", size: 54, action: showMap) }
     }
 }
 
 /// Teal while there is something to do, quiet afterwards. One style, so VoiceOver keeps its place.
 private struct TickStyle: ButtonStyle {
-    let isDone: Bool
+    let isOpen: Bool
 
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-        if isDone { SecondaryButtonStyle().makeBody(configuration: configuration) } else { PrimaryButtonStyle().makeBody(configuration: configuration) }
+        if isOpen { PrimaryButtonStyle().makeBody(configuration: configuration) } else { SecondaryButtonStyle().makeBody(configuration: configuration) }
     }
 }
