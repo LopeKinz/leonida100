@@ -90,9 +90,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # An older build that finishes late must not replace a newer one.
-          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
-            echo "Commit $GITHUB_SHA is no longer the tip of main; not publishing."
+          # An older build that finishes late must not replace a newer one. A newer commit that
+          # only changes what paths-ignore lists starts no build, so it must not stop this one.
+          git fetch -q origin main
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude,glob)*.md' ':(exclude,glob)docs/**'; then
+            echo "main has newer code than $GITHUB_SHA; not publishing."
             exit 0
           fi
           PREV=$(gh release view latest --json body --jq .body 2>/dev/null | sed -n 's/^Commit: \([0-9a-f]\{40\}\).*/\1/p' | head -1)
@@ -107,7 +109,7 @@ jobs:
             CHANGES=$(git log --no-merges --pretty='- %s (%h)' -20 "$GITHUB_SHA")
           fi
           {
-            echo "Unsigned IPA, install with FlekDeck / LiveContainer."
+            echo "Unsigned IPA. How to install and update it: https://github.com/$GITHUB_REPOSITORY#install"
             echo
             echo "## Changes"
             echo "${CHANGES:-- No code changes (rebuild)}"

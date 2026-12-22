@@ -6,19 +6,19 @@
 
 **What do I do next,<br>and what do I lose if I start it now?**
 
-A free, unofficial companion for GTA 6 on the iPhone, from the first mission to the last trophy.
+A free, unofficial iPhone app for GTA 6 on PS5 and Xbox, from first mission to last trophy.
 
 <a href="https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa"><img src="docs/download.png" height="54" alt="Download for iPhone"></a>
 
-iOS 17 or later. No account, no ads, no tracking.
+Not in the App Store: [how to install it](#install).<br>iOS 17+, in English. No ads, no tracking.
 
-[Install](#install) &emsp; [What it does](#what-it-does) &emsp; [Report a mistake](#found-a-mistake)
+[What it does](#what-it-does) &emsp; [Is it safe?](#is-it-safe) &emsp; [Report a mistake](#found-a-mistake)
 
 </div>
 
-https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc
+<video src="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc"></video>
 
-<p align="center"><sub>Starts muted. Not playing? <a href="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc">Open it here</a> or <a href="https://github.com/user-attachments/assets/e24ba040-84da-4208-96fb-c4ca156bcb9c">in German</a>.</sub></p>
+<p align="center"><sub>Starts muted. Shows missions up to early Chapter 2.<br>Not loading? <a href="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc">Open it here</a>. &emsp; <a href="https://github.com/user-attachments/assets/e24ba040-84da-4208-96fb-c4ca156bcb9c">Auf Deutsch ansehen</a></sub></p>
 
 <p align="center">
   <img src="docs/now.webp" width="32%" alt="What’s next? The next mission, where it starts and a warning that it is a point of no return">
@@ -29,39 +29,42 @@ https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc
   <img src="docs/story.webp" width="32%" alt="Where was I? The missions along a road, with the current one marked">
 </p>
 
-<p align="center"><sub>Screens from Chapter 1. Map in the pictures: <a href="https://jeanropke.github.io/GTAVIMap/">GTAVIMap</a> by Jean Ropke.</sub></p>
+<p align="center"><sub>Tap a picture to enlarge it.<br>Map imagery: Rockstar Games, via <a href="https://jeanropke.github.io/GTAVIMap/">GTAVIMap</a> by Jean Ropke.</sub></p>
 
 ## What it does
 
-Leonida 100% covers all 35 lines of the game's 100% checklist, the 91 story missions and the 55 trophies.
+Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story missions and the 55 trophies (achievements on Xbox).
 
 - **Your next step.** The next mission, where it starts, what to finish first and which side quests are open. Already playing? Pick your last mission and the app catches up.
 - **A warning in time.** Every point of no return lists what you lose and what you keep, and tells you when a separate save is worth it. Missed something anyway? Mark it: it leaves your plan but stays on record.
-- **The whole map.** More than 19,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick a find there, and your list, percentage and trophies follow.
-- **Only what counts.** Each checklist line shows what is missing and what you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
-- **Trophies that tick themselves** when they depend on your missions or counts, and a three-step way to platinum.
-- **Choices without spoilers.** What each option leads to, a flowchart for every chapter and a plan for the best ending. Endings and later choices stay covered until you ask.
-- **Safe and offline.** Undo, several playthroughs, automatic backups and export. The game data is part of the app; map areas and photos stay available once you have opened them.
-- **Search and Ask.** One search finds everything. On iPhones with Apple Intelligence and iOS 26 or later, Ask answers questions about your playthrough, in English and on the device.
+- **The whole map.** More than 19,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
+- **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
+- **Trophies and platinum.** Many trophies tick themselves as you finish missions and reach counts. A three-step plan leads to platinum.
+- **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. Later chapters and the Endings page stay hidden until you open them.
+- **Safe and offline.** Undo, several playthroughs, automatic backups and export. The game data is part of the app, and map areas and photos you have opened are kept for offline use.
+- **Search and Ask.** Search finds missions, side quests, collectibles, trophies and places. On iPhones with Apple Intelligence and iOS 26 or later, Ask answers questions about your playthrough, on the device.
 
 ## Install
 
-Leonida 100% is not in the App Store. The download is an unsigned IPA, the file format of iPhone apps: a sideloading tool signs it with your own Apple Account and installs it.
+The download is an unsigned IPA, the file format of iPhone apps. A sideloading tool signs it with your own Apple Account and installs it. You need a Windows PC or a Mac for that, or a sideloading app you already use.
 
-1. **Download** [Leonida100.ipa](https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa) (about 5 MB). Safari on the iPhone saves it to **Downloads** in the Files app.
+1. **Download** [Leonida100.ipa](https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa) (about 5 MB) on the device you install from: the computer for Sideloadly, the iPhone for LiveContainer or FlekDeck. Safari on the iPhone saves it to **Downloads** in the Files app.
 2. **Install** it with a tool that signs IPA files, for example:
-   - **From a Windows PC or Mac:** connect the iPhone, drop the file into [Sideloadly](https://sideloadly.io) and sign in with your Apple Account. Then trust the account in Settings > General > VPN & Device Management and turn on Developer Mode in Settings > Privacy & Security.
+   - **From a Windows PC or Mac:** get [Sideloadly](https://sideloadly.io). On Windows it also needs iTunes and iCloud from Apple's website, not from the Microsoft Store. Connect the iPhone by cable, drop the file into Sideloadly and sign in with your Apple Account.<br>Then, on the iPhone, trust the account in Settings > General > VPN & Device Management and turn on Developer Mode in Settings > Privacy & Security. The iPhone may restart after each of the two.
    - **On the iPhone, if you already use one of these:** in [LiveContainer](https://livecontainer.github.io/docs/installation) tap **+**, then **Install IPA File**. In [FlekDeck](https://github.com/flekstore/FlekDeck) open **Installer**, then **Import IPA**.
-3. **Update** by installing the new IPA over the old one, with the same tool and the same Apple Account. Do not delete the app first: that deletes your progress. If LiveContainer or FlekDeck asks, choose the app you have, not **Install as new**.
+3. **Update** by installing the new IPA over the old one, with the same tool and the same Apple Account. If LiveContainer or FlekDeck asks, tap the red entry with **com.leonida100.app.app**. **Install as new** would make a second, empty copy.
 
-> [!NOTE]
-> With a free Apple Account, a sideloaded app runs for 7 days before it has to be signed again. That is [Apple's limit](https://developer.apple.com/help/account/basics/about-your-developer-account). Before you switch tools, use **Export a backup** in the app's settings.
+> [!IMPORTANT]
+> Deleting the app deletes your progress. With a free Apple Account it stops opening after 7 days, which is [Apple's limit](https://developer.apple.com/help/account/basics/about-your-developer-account). Do not delete it then: repeat step 2 and it opens again, with your progress. Sideloadly can also [do that by itself](https://sideloadly.io/faq).
+>
+> Before you switch tools, use **Export a backup** in the app's settings while the app still opens, then **Import a backup** in the new copy.
 
 ## Is it safe?
 
 - **You can check it.** The source code is public, and GitHub Actions builds every download from it. The [release notes](https://github.com/LopeKinz/leonida100/releases/tag/latest) name the commit.
-- **It collects nothing.** No analytics, no third-party code. Your progress stays on your iPhone. The app only loads game data, map areas and photos, from [three servers](PRIVACY.md#what-the-app-downloads).
+- **It collects nothing.** No account, no analytics, no third-party code. Your progress stays on your iPhone. The app only loads game data, the map with its symbols, and photos, from [three servers](PRIVACY.md#what-the-app-downloads).
 - **It leaves your game alone.** There is no link to your console or your Rockstar account. You tick things off yourself.
+- **It never sees your Apple password.** You enter that in the tool that installs the app. If you do not want to give it your main account, use a second, free Apple Account.
 
 ## Found a mistake?
 
@@ -70,20 +73,18 @@ In the app, open the **…** menu of a mission, an entry or a trophy and tap **R
 - [Missing or wrong game data](https://github.com/LopeKinz/leonida100-data/issues/new/choose)
 - [Bugs and ideas for the app](https://github.com/LopeKinz/leonida100/issues/new/choose)
 
-## Always up to date
+## Game data updates
 
-All texts, lists and markers live as plain JSON in the public repository [leonida100-data](https://github.com/LopeKinz/leonida100-data). Once a day, a workflow there fetches the map markers, checks them and publishes what has changed.
-
-The app looks for newer data every time it starts. Corrections arrive without a new install, and your ticks stay. If a download is incomplete or cannot be read, the app keeps the data it has.
+The app looks for newer game data every time it starts, so corrections arrive without a new install, and your ticks stay. Map markers are refreshed once a day. All texts, lists and markers are public in [leonida100-data](https://github.com/LopeKinz/leonida100-data).
 
 ## Build it yourself
 
-You do not need a Mac: GitHub Actions builds every change. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to build, check and preview the app.
+You do not need a Mac: GitHub Actions builds the app, also in your own fork. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to build, check and preview it.
 
 ## Credits
 
-- Map, symbols, photos and most markers: [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by Jean Ropke. Its terms: "You may reuse the data collected by GTAVIMap, subject to the rights of the game's owners."
-- More markers: [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © 2026 fbritoferreira and contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: coordinates converted, markers that GTAVIMap already has removed, texts tidied.
+- Map, symbols, photos and most markers: [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by Jean Ropke, map imagery by Rockstar Games. GTAVIMap's terms: "You may reuse the data collected by GTAVIMap, subject to the rights of the game's owners."
+- More markers: [Open GTA 6 Map](https://github.com/fbritoferreira/gta6), © 2026 fbritoferreira and contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: coordinates converted, duplicates of GTAVIMap markers left out, texts tidied.
 - Missions, checklist, trophies and choices are put together from public guides. Each entry in the app links its sources.
 - Music, voice and sound in the trailer were made with ElevenLabs.
 

@@ -15,7 +15,7 @@ Nothing. There are no accounts, no analytics, no advertising, no tracking and no
 - **Settings**, such as map layers, the last open page and your last six searches, are saved in the app's own preferences.
 - **Downloaded game data, map areas and pictures** are saved so that they work offline.
 
-You can see the Documents folder in the Files app. If you back up your iPhone, for example to iCloud, that backup can include it. A backup file leaves the app only when you export and share it yourself. Deleting the app deletes everything listed here. If you run it inside another app such as LiveContainer or FlekDeck, all of this is kept there, so delete it there.
+You can see the Documents folder in the Files app. If you back up your iPhone, for example to iCloud, that backup can include this folder and the settings. A backup file leaves the app only when you export and share it yourself. Deleting the app deletes everything listed here. If you run it inside another app such as LiveContainer or FlekDeck, all of this is kept there, so delete it there.
 
 ## What the app downloads
 
