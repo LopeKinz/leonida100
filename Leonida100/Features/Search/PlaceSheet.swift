@@ -14,7 +14,7 @@ struct PlaceSheet: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let place {
-                    MapPreview(data: data, spots: [CGPoint(x: place.x, y: place.y)], zoom: place.kind == "city" ? 10.6 : 12.4)
+                    MapPreview(data: data, spots: [CGPoint(x: place.x, y: place.y)], zoom: place.kind == "city" ? 10.6 : 12.4, above: Space.pull)
                         .frame(height: 260)
                         .overlay { HeroScrim() }
                 }

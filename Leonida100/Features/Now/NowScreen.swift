@@ -88,12 +88,9 @@ private struct NowHero: View {
                 RouteMap(data: data, progress: play.roadProgress, framing: isStoryDone ? .state : .nextStop,
                          insets: EdgeInsets(top: topInset + 41, leading: 40, bottom: 100, trailing: 40))
                     .animation(reduceMotion ? nil : .smooth(duration: 1), value: play.roadProgress)
-                    .visualEffect { content, proxy in
-                        content.scaleEffect(1 + max(0, proxy.frame(in: .scrollView).minY) / max(1, proxy.size.height), anchor: .bottom)
-                    }
                 HeroScrim()
             }
-            .overlay(alignment: .top) { controls.padding(.top, topInset) }
+            .overlay(alignment: .top) { controls.padding(.top, topInset).frame(maxHeight: .infinity, alignment: .top).staysOnPull() }
     }
 
     private var controls: some View {

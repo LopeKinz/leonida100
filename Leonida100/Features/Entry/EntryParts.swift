@@ -144,7 +144,7 @@ struct MapHero: View {
 
     var body: some View {
         Button(action: action) {
-            MapPreview(data: data, spots: [spot]).frame(height: 300).overlay { HeroScrim() }.contentShape(Rectangle())
+            MapPreview(data: data, spots: [spot], above: Space.pull).frame(height: 300).overlay { HeroScrim() }.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Show \(name) on the map")

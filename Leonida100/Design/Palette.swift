@@ -64,4 +64,6 @@ enum Space {
     static let margin: CGFloat = 20
     static let section: CGFloat = 36
     static let gutter: CGFloat = 14
+    /// How far a page can be pulled down past its top; maps go on that far above it.
+    static let pull: CGFloat = 320
 }

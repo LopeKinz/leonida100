@@ -120,11 +120,37 @@ private struct ClearBar: ViewModifier {
 /// Blends a map or photo into the page: darker under the status bar, dissolved at the bottom.
 struct HeroScrim: View {
     var body: some View {
-        LinearGradient(stops: [.init(color: .page.opacity(0.78), location: 0), .init(color: .page.opacity(0), location: 0.32),
-                               .init(color: .page.opacity(0), location: 0.52), .init(color: .page.opacity(0.9), location: 0.84),
-                               .init(color: .page, location: 1)], startPoint: .top, endPoint: .bottom)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        ZStack {
+            LinearGradient(stops: [.init(color: .page.opacity(0), location: 0.52), .init(color: .page.opacity(0.9), location: 0.84),
+                                   .init(color: .page, location: 1)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: .page.opacity(0.78), location: 0), .init(color: .page.opacity(0), location: 0.32)],
+                           startPoint: .top, endPoint: .bottom)
+                .staysOnPull()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// Pulling a page down past its top. The view has to be as tall as the hero, at the top of the page.
+extension View {
+    /// Stays under the status bar while everything else moves down.
+    func staysOnPull() -> some View {
+        visualEffect { content, proxy in content.offset(y: -max(0, proxy.frame(in: .scrollView).minY)) }
+    }
+
+    /// Fills the gap by growing. For photos; a map would blow up its names.
+    func growsOnPull() -> some View {
+        visualEffect { content, proxy in
+            content.scaleEffect(1 + max(0, proxy.frame(in: .scrollView).minY) / max(1, proxy.size.height), anchor: .bottom)
+        }
+    }
+}
+
+/// Clips at the sides and at the bottom, but lets a map go on above the page.
+struct OpenTop: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY - Space.pull, width: rect.width, height: rect.height + Space.pull))
     }
 }
 

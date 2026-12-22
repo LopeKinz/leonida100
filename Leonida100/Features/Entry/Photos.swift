@@ -33,6 +33,7 @@ struct PhotoHero: View {
         .scrollIndicators(.hidden)
         .scrollDisabled(photos.count == 1)
         .frame(height: 300)
+        .growsOnPull()
         .overlay { HeroScrim() }
         .overlay(alignment: .bottomTrailing) {
             if photos.count > 1 { PageCount(page: page ?? 0, count: photos.count).padding(.trailing, Space.margin).padding(.bottom, 34) }

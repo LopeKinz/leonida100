@@ -54,11 +54,11 @@ private struct MissionHero: View {
 
     var body: some View {
         Button { router.showOnMap(.mission(mission.id)) } label: {
-            MapPreview(data: data, spots: [spot.point])
+            MapPreview(data: data, spots: [spot.point], above: Space.pull)
                 .overlay { name }
                 .frame(height: mapHeight)
                 .frame(height: height, alignment: .top)
-                .clipped()
+                .clipShape(OpenTop())
                 .overlay { HeroScrim() }
                 .contentShape(Rectangle())
         }
