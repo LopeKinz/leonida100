@@ -59,7 +59,12 @@ struct NextMissionCard: View {
             }
             .frame(minHeight: 46)
             Hairline()
-            FactRow(symbol: "mappin.and.ellipse") { place }
+            FactRow(symbol: "mappin.and.ellipse") {
+                VStack(alignment: .leading, spacing: 2) {
+                    place
+                    if let onTheWay { Text(onTheWay).font(.subheadline).foregroundStyle(.inkSecondary) }
+                }
+            }
         }
         Hairline()
         FactRow(symbol: startSymbol) {
@@ -81,6 +86,13 @@ struct NextMissionCard: View {
                     .accessibilityLabel("You need: \(needs)")
             }
         }
+    }
+
+    /// Worth a look around before starting; the map button shows them.
+    private var onTheWay: String? {
+        guard let start = mission.location else { return nil }
+        let count = progress.play(data).openSpots(near: start)
+        return count == 0 ? nil : count == 1 ? "1 open spot for 100% within 250 m" : "\(count) open spots for 100% within 250 m"
     }
 
     private var place: some View {
@@ -120,9 +132,21 @@ struct NextMissionCard: View {
         }
     }
 
-    private var buttons: some View {
-        // Three buttons share one line only up to the standard text size; above it "Mark done" would be cut.
-        let isRow = typeSize <= .large
+    /// Three buttons share one line only up to the standard text size, and never at the cost of
+    /// "Mark done": on a narrow iPhone the map button drops its word, with Display Zoom they stack.
+    @ViewBuilder private var buttons: some View {
+        if typeSize <= .large {
+            ViewThatFits(in: .horizontal) {
+                buttonSet(isRow: true)
+                buttonSet(isRow: true, hasMapWord: false)
+                buttonSet(isRow: false)
+            }
+        } else {
+            buttonSet(isRow: false)
+        }
+    }
+
+    private func buttonSet(isRow: Bool, hasMapWord: Bool = true) -> some View {
         let layout = isRow ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
         let others = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
@@ -132,9 +156,12 @@ struct NextMissionCard: View {
             others {
                 if let focus = data.mapFocus(mission) {
                     // Without an exact start the map only shows the area.
-                    let isExact = mission.location != nil
-                    Button { router.showOnMap(focus) } label: { Label(isExact ? "Map" : "Area", systemImage: "map.fill") }
-                        .accessibilityLabel(isExact ? "Show on map" : "Show the area on the map")
+                    let isExact = mission.location != nil, title = isExact ? "Show on map" : "Show the area on the map"
+                    Button { router.showOnMap(focus) } label: {
+                        if hasMapWord { Label(isExact ? "Map" : "Area", systemImage: "map.fill") } else { Image(systemName: "map.fill") }
+                    }
+                    .accessibilityLabel(title)
+                    .accessibilityShowsLargeContentViewer { Label(title, systemImage: "map.fill") }
                 }
                 Button("Details") { router.open(.mission(mission.id)) }
             }

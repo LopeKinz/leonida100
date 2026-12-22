@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A mission or side quest that can be started now: tick, name, contact. Tapping the name opens it.
+/// A mission or side quest that can be started now: tick, name, contact or place. Tapping the name opens it.
 private struct OpenRow: View {
     let id: String
     let title: String
@@ -190,12 +190,21 @@ struct OpenSideQuests: View {
             PageSection("Side quests open now", detail: "\(quests.count)") {
                 VStack(spacing: 0) {
                     ForEach(showsAll ? quests : Array(quests.prefix(4))) { quest in
-                        OpenRow(id: quest.id, title: quest.title, contact: quest.group, route: .item(quest.id)) { progress.tick(quest, data: data) }
+                        OpenRow(id: quest.id, title: quest.title, contact: quest.contact ?? quest.region, route: .item(quest.id)) { progress.tick(quest, data: data) }
                     }
                 }
                 ShowAllButton(count: quests.count, isOn: $showsAll)
             }
         }
+    }
+}
+
+private extension Item {
+    /// Who the side quest is for, if its group is a person. The data has no flag for that, but it
+    /// writes other groups like "Hidden encounters" in lower case, apart from these two.
+    var contact: String? {
+        guard let group, !["Alien Dreams", "Dodos Rising"].contains(group) else { return nil }
+        return group.split(separator: " ").allSatisfy { $0.first?.isUppercase == true } ? group : nil
     }
 }
 
