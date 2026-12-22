@@ -133,7 +133,8 @@ struct CategoryNearestCard: View {
         let isDescribed = isDescribed(item, at: marker), point = marker?.point
         // One of many places: the name of the store or the note on the map, and the nearest town.
         let place = isDescribed ? item.region : point.flatMap(data.nearestName(to:))
-        let directions = isDescribed ? item.location : point?.desc ?? point.flatMap { $0.hasRealName && $0.title != item.title ? $0.title : nil }
+        let name: String? = point.flatMap { $0.hasRealName && $0.title != item.title ? $0.title : nil }
+        let directions: String? = isDescribed ? item.location : point?.desc ?? name
         let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
         return Button { router.open(.item(item.id)) } label: {
