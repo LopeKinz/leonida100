@@ -141,18 +141,14 @@ struct HitRow: View {
         }
     }
 
-    /// What gives away a later chapter stays covered, as on the trophy and choices pages.
+    /// What gives away something still ahead stays covered, as on the trophy and choices pages.
     private var cover: String? {
-        switch (hit.kind, hit.route) {
-        case (.trophies, .trophy(let id)):
-            return data.trophy(id).map { progress.play(data).state(of: $0).isSpoiler } == true ? "Hidden trophy" : nil
-        case (.choices, .mission(let id)):
-            guard let mission = data.mission(id), mission.chapter > progress.currentChapter else { return nil }
-            return "Choice in “\(mission.name)”"
-        case (.choices, .flowchart(let chapter)):
-            return chapter > progress.currentChapter ? "Choice in chapter \(chapter)" : nil
-        default: return nil
+        let play = progress.play(data)
+        if let decision = hit.decision {
+            return play.hasReached(decision) ? nil : data.mission(decision.missionId).map { "Choice in “\($0.name)”" } ?? "Choice in chapter \(decision.chapter)"
         }
+        guard case .trophy(let id) = hit.route else { return nil }
+        return data.trophy(id).map { play.state(of: $0).isSpoiler } == true ? "Hidden trophy" : nil
     }
 
     private var detail: String? {

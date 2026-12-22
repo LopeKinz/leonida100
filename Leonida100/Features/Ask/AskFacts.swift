@@ -135,16 +135,16 @@ struct AskFacts: Sendable {
         for c in data.checklist.categories { look(at: c.name, needed: 1) { fact(c) } }
         for m in data.missions { look(at: m.name, place: play.isDone(m.id) ? nil : m.region) { fact(m, kind: "Story mission") } }
         for m in data.missables { look(at: m.title) { fact(m) } }
-        // What gives away a later chapter only comes up when it is asked for by name.
+        // A hidden trophy only comes up when it is asked for by name, and a decision not before its mission: asking when that starts is no wish to know how it ends.
         for t in data.trophies.trophies where Self.words(t.name).isSubset(of: asked) || !play.state(of: t).isSpoiler { look(at: t.name) { fact(t) } }
         for c in data.checklist.categories {
             for item in data.items(in: c.id) { look(at: item.title, place: play.isDone(item.id) ? nil : item.region) { fact(item) } }
         }
-        for d in data.choices.decisions where d.chapter <= play.chapter || Self.words(d.mission).isSubset(of: asked) { look(at: ([d.mission, d.title ?? ""] + d.options.map(\.choice)).joined(separator: " ")) { fact(d) } }
+        for d in data.choices.decisions where play.hasReached(d) { look(at: ([d.mission, d.title ?? ""] + d.options.map(\.choice)).joined(separator: " ")) { fact(d) } }
 
         var found = hits.enumerated().sorted { ($1.element.score, $0.offset) < ($0.element.score, $1.offset) }
             .prefix(isCompact ? 3 : 7).map(\.element.fact)
-        if asked.contains("ending") { found.insert(bestEnding, at: 0) }
+        if asked.contains("ending"), !asked.isDisjoint(with: ["best", "good"]) { found.insert(bestEnding, at: 0) }
         if !asked.isDisjoint(with: ["quest", "optional"]) { found += sideQuests(6) }
         if asked.contains("trophy") || asked.contains("trophie") { found += trophies(5) }
         // Nothing matched: the general state is still worth more than silence.
@@ -174,7 +174,7 @@ struct AskFacts: Sendable {
         if let needs = mission.needs { parts.append("Needs: \(clip(needs, 140))") }
         if play.endsChapter(mission) { parts.append("Point of no return of its chapter.") }
         if let text = mission.description {
-            parts.append(play.isDone(mission.id) || play.isReady(mission) ? clip(text, 220) : "What happens in it stays hidden until it is open.")
+            parts.append(play.hasReached(mission) ? clip(text, 220) : "What happens in it stays hidden until it is open.")
         }
         return AskFact(id: mission.id, kind: kind, title: mission.name, detail: parts.joined(separator: " "), route: .mission(mission.id))
     }

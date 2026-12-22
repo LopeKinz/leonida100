@@ -8,16 +8,29 @@ struct FlowchartScreen: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @AppStorage(SpoilerGate.key) private var revealed = 0
+    @State private var asksToReveal = false
     @ScaledMetric(relativeTo: .subheadline) private var textScale: CGFloat = 1
 
     var body: some View {
-        let chapter = data.chapter(chart.chapter)
+        let chapter = data.chapter(chart.chapter), play = progress.play(data), isRevealed = SpoilerGate.isRevealed(chart.chapter, in: revealed)
+        let isAhead = !isRevealed && play.isAhead(chart), hidden = isRevealed ? [] : play.hiddenNodes(in: chart)
         Group {
-            if let chapter, !SpoilerGate.isOpen(chapter.number, current: progress.currentChapter, revealed: revealed) {
+            if let chapter, isAhead {
                 ScrollView { SpoilerGate(chapter: chapter) }
             } else {
-                roads
+                roads(hidden: hidden)
             }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if !isAhead, !hidden.isEmpty { Button("Show what is still ahead", systemImage: "eye") { asksToReveal = true } }
+            }
+        }
+        .alert("Show what is still ahead?", isPresented: $asksToReveal) {
+            Button("Show") { revealed |= 1 << chart.chapter }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It gives away parts of the story.")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.page.ignoresSafeArea())
@@ -25,14 +38,14 @@ struct FlowchartScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var roads: some View {
+    private func roads(hidden: Set<String>) -> some View {
         let scale = min(max(textScale, 1), 1.8), layout = FlowLayout(chart), play = progress.play(data)
         let missions = Dictionary(chart.nodes.compactMap { node in mission(of: node).map { (node.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let passed = Set(missions.filter { play.isDone($0.value.id) }.keys)
         let current = passed.isEmpty ? nil : layout.rows.firstIndex { $0.contains { missions[$0.id] != nil && !passed.contains($0.id) } }
         return ZoomPan(size: CGSize(width: layout.width * scale, height: layout.height * scale), minZoom: 13 / (FlowLayout.text * scale),
                 focusY: CGFloat(current ?? 0) * FlowLayout.pitch * scale) {
-            FlowRoads(layout: layout, scale: scale, missions: missions, passed: passed) { router.open(.mission($0.id)) }
+            FlowRoads(layout: layout, scale: scale, missions: missions, passed: passed, hidden: hidden) { router.open(.mission($0.id)) }
         }
         // Not behind the navigation bar: the signs would run through the title.
         .ignoresSafeArea(edges: .bottom)
@@ -149,6 +162,8 @@ private struct FlowRoads: View {
     let scale: CGFloat
     let missions: [String: Mission]
     let passed: Set<String>
+    /// Signs without words, because they tell what is still ahead.
+    let hidden: Set<String>
     let open: (Mission) -> Void
 
     var body: some View {
@@ -159,7 +174,7 @@ private struct FlowRoads: View {
                     ForEach(layout.rows[r]) { slot in
                         Group {
                             if let node = slot.node {
-                                FlowSign(node: node, mission: missions[node.id], isPassed: passed.contains(node.id), ways: ways[node.id] ?? "", scale: scale, open: open)
+                                FlowSign(node: node, mission: missions[node.id], isPassed: passed.contains(node.id), isHidden: hidden.contains(node.id), ways: ways[node.id] ?? "", scale: scale, open: open)
                             } else if let road = slot.road {
                                 RoadBand(roads: [.init(start: 0, end: 0, isLit: isLit(road))]).accessibilityHidden(true)
                             }
@@ -181,7 +196,7 @@ private struct FlowRoads: View {
         return RoadBand(roads: hops.map { .init(start: from[$0.from] ?? 0, end: to[$0.to] ?? 0, isLit: isLit($0.road)) })
             .overlay {
                 ForEach(hops.indices, id: \.self) { i in
-                    if let label = hops[i].label {
+                    if let label = hops[i].label, !hidden.contains(hops[i].road.from) {
                         Text(label)
                             .font(.system(size: FlowLayout.text * scale, weight: .semibold))
                             .foregroundStyle(.ink)
@@ -204,8 +219,8 @@ private struct FlowRoads: View {
 
     /// The ways on from each node in words, for VoiceOver.
     private var spokenWays: [String: String] {
-        let names = Dictionary(layout.rows.joined().compactMap { slot in slot.node.map { ($0.id, $0.label) } }, uniquingKeysWith: { a, _ in a })
-        return Dictionary(grouping: layout.hops.joined().filter { $0.from == $0.road.from }, by: \.from).mapValues { hops in
+        let names = Dictionary(layout.rows.joined().compactMap { slot in slot.node.map { ($0.id, hidden.contains($0.id) ? "something still ahead" : $0.label) } }, uniquingKeysWith: { a, _ in a })
+        return Dictionary(grouping: layout.hops.joined().filter { $0.from == $0.road.from && !hidden.contains($0.from) }, by: \.from).mapValues { hops in
             hops.map { hop in
                 let name = names[hop.road.to] ?? ""
                 return hop.label.map { "\($0): \(name)" } ?? "Leads to \(name)"
@@ -250,13 +265,16 @@ private struct FlowSign: View {
     let node: FlowNode
     let mission: Mission?
     let isPassed: Bool
+    let isHidden: Bool
     let ways: String
     let scale: CGFloat
     let open: (Mission) -> Void
 
     private var isDecision: Bool { node.kind == "decision" }
     private var isGate: Bool { node.label.hasPrefix("Point of no return") }
-    private var textColor: Color { isGate ? .caution : mission == nil && !isDecision ? .inkSecondary : .ink }
+    private var textColor: Color { isGate ? .caution : isHidden ? .inkTertiary : mission == nil && !isDecision ? .inkSecondary : .ink }
+    private var text: Text { !isHidden ? Text(node.label) : isDecision ? Text("Decision") : Text(Image(systemName: "eye.slash.fill")) }
+    private var spoken: String { isHidden ? (isDecision ? "Decision, still ahead" : "Still ahead") : isDecision ? "Decision, \(node.label)" : node.label }
     private var fill: Color { isGate || isDecision ? .well : mission == nil ? .page : .surface }
     private var badge: String? { isPassed ? "checkmark" : isDecision ? "arrow.triangle.branch" : nil }
 
@@ -264,20 +282,20 @@ private struct FlowSign: View {
         if let mission {
             Button { open(mission) } label: { sign }
                 .buttonStyle(.row)
-                .accessibilityLabel(isDecision ? "Decision, \(node.label)" : "Mission \(mission.number), \(node.label)")
+                .accessibilityLabel(isDecision || isHidden ? spoken : "Mission \(mission.number), \(node.label)")
                 .accessibilityValue([isPassed ? "Done" : "Not done", ways].filter { !$0.isEmpty }.joined(separator: ". "))
                 .accessibilityHint("Opens the mission")
         } else {
             sign
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(isDecision ? "Decision, \(node.label)" : node.label)
+                .accessibilityLabel(spoken)
                 .accessibilityValue(ways)
         }
     }
 
     private var sign: some View {
         let shape = RoundedRectangle(cornerRadius: 16 * scale, style: .continuous)
-        return Text(node.label)
+        return text
             .font(.system(size: FlowLayout.text * scale, weight: mission == nil ? Font.Weight.medium : .semibold))
             .foregroundStyle(textColor)
             .multilineTextAlignment(.center)

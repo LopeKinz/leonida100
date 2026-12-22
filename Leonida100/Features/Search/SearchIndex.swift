@@ -24,13 +24,16 @@ struct SearchHit: Identifiable, Sendable {
     let detail: String?
     /// nil for a place, which opens its own list.
     let route: Route?
+    /// The decision behind it: its name stays covered until the player gets there.
+    let decision: Decision?
 
-    init(_ kind: SearchKind, id: String, title: String, detail: String?, route: Route?) {
+    init(_ kind: SearchKind, id: String, title: String, detail: String?, route: Route?, decision: Decision? = nil) {
         self.id = "\(kind.rawValue)-\(id)"
         self.kind = kind
         self.title = title
         self.detail = detail
         self.route = route
+        self.decision = decision
     }
 
     init(_ mission: Mission, data: GameData) {
@@ -132,7 +135,7 @@ struct SearchIndex: Sendable {
             // A choice outside the story missions is shown in the flowchart of its chapter.
             guard let route = data.mission(decision.missionId).map({ Route.mission($0.id) }) ?? (charts.contains(decision.chapter) ? .flowchart(chapter: decision.chapter) : nil) else { continue }
             let options = decision.options.map(\.choice)
-            entries.append(Entry(SearchHit(.choices, id: decision.id, title: decision.title ?? decision.mission, detail: options.joined(separator: " or "), route: route),
+            entries.append(Entry(SearchHit(.choices, id: decision.id, title: decision.title ?? decision.mission, detail: options.joined(separator: " or "), route: route, decision: decision),
                                  place: [decision.mission], text: options))
         }
         for (index, place) in data.mapPlaces.enumerated() {

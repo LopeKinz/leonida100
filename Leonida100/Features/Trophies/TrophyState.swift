@@ -34,6 +34,7 @@ struct TrophyGoal {
     let line: String
     var unit = ""
 
+    func text(_ number: Int) -> String { category?.amountText(number) ?? "\(number)\(unit)" }
     var fraction: Double { Double(value) / Double(max(target, 1)) }
 }
 
@@ -63,7 +64,7 @@ extension Playthrough {
         if let goal = counterGoal(of: trophy) {
             let value = min(goal.value, goal.target)  // the checklist may need more than the trophy
             return TrophyGoal(category: goal.category, name: goal.category.name, value: value, target: goal.target,
-                              line: "\(value) of \(goal.target) \(goal.category.countedNoun)")
+                              line: "\(goal.category.amountText(value)) of \(goal.category.amountText(goal.target)) \(goal.category.countedNoun)")
         }
         switch trophy.autoEarn?.rule {
         case "platinum":
@@ -90,6 +91,9 @@ private extension ChecklistCategory {
         case "cards": return "card sets"
         case "vaults": return "bank vaults"
         case "gangops": return "gang operations"
+        case "stunts": return "stunts"
+        case "vehicles": return "vehicles scanned"
+        case "fence-bills": return "from marked bills"
         default: return "in \(name)"
         }
     }

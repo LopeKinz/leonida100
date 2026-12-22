@@ -205,6 +205,49 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     let both = try JSONDecoder().decode(Profile.self, from: Data(#"{"name":"x","checked":["a"],"missed":["a","b"]}"#.utf8)); check(both.missed == ["b"], "in both: the tick wins")
     store.reset(); check(store.active.missed.isEmpty, "a reset clears it")
 
+    print("nothing ahead gives the story away")
+    func arrive(at id: String) { let mission = data.mission(id)!; store.reset(); store.currentChapter = mission.chapter; for m in play.path(to: mission) where m.id != id { store.toggle(m, data: data) } }
+    let charts = data.choices.flowcharts, last = charts.first { $0.chapter == 5 }!
+    let endings: Set = ["TOWER", "DT", "ET1", "ET2", "DS", "E1", "E2", "EB", "EG", "EF"], custody: Set = ["PRE", "DB", "DM", "BR", "SW"]
+    arrive(at: "m85-bird-in-the-hand"); check(play.hiddenNodes(in: last) == endings.union(custody).union(["D87", "R87A", "R87B"]), "Chapter 5 begins: its missions can be read, no decision and no ending")
+    arrive(at: "m87-vc-baby"); check(play.hiddenNodes(in: last) == endings.union(custody), "VC Baby is next: only its own decision has opened")
+    arrive(at: "m90-protective-custody"); check(play.hiddenNodes(in: last) == endings, "Protective Custody is next: how it can end is still hidden")
+    check(data.decisions(in: 5).filter(play.hasReached).map(\.mission) == ["VC Baby", "Protective Custody", "Protective Custody"], "the list of choices stops at the same place")
+    arrive(at: "m91-the-end-of-the-road"); check(play.hiddenNodes(in: last).isEmpty && data.decisions(in: 5).allSatisfy(play.hasReached), "the last mission is next: everything is open")
+    check(data.decisions(in: 5).last?.mission == "Tower path" && data.mission(of: data.decisions(in: 5).last!)?.number == 91, "a decision outside a mission follows the one before it")
+    var early: [String] = []
+    for mission in data.missions {
+        arrive(at: mission.id)
+        for chart in charts where chart.chapter <= play.chapter {
+            let hidden = play.hiddenNodes(in: chart)
+            early += chart.nodes.filter { node in !node.isMission && hidden.contains(node.id) != !play.hasReached(data.mission(of: node, in: chart)!) }.map(\.id)
+            if chart.chapter < play.chapter && !hidden.isEmpty { early.append("chapter \(chart.chapter) from \(mission.name)") }
+        }
+        early += data.choices.decisions.filter { d in play.hasReached(d) && data.mission(d.missionId).map { !play.isDone($0.id) && !play.isReady($0) && $0.chapter >= play.chapter } == true }.map(\.id)
+    }
+    check(early.isEmpty, "at all 91 missions a sign opens with its mission, and past chapters are open \(early.prefix(5))")
+    check(charts.allSatisfy { chart in chart.nodes.allSatisfy { $0.isMission || $0.mission != nil || $0.number.map { n in data.missions.contains { $0.number == n } } == true } }, "every sign knows its mission")
+    store.reset(); check(data.choices.decisions.filter(play.hasReached).isEmpty && charts.allSatisfy(play.isAhead), "a new playthrough has reached no decision")
+    store.currentChapter = 5
+    check(charts.filter { $0.chapter < 5 }.allSatisfy { play.hiddenNodes(in: $0).isEmpty && !play.isAhead($0) } && data.choices.decisions.filter { $0.chapter < 5 }.allSatisfy(play.hasReached), "chapters left behind are open even without ticks")
+    arrive(at: "m09-island-dreams"); let first = play.hiddenNodes(in: charts[0])
+    check(first.isDisjoint(with: ["D8", "P8A", "D9", "R9A"]) && first.isSuperset(of: ["HOUSE", "D11", "R21"]), "Island Dreams is next: its own outcomes are open, Coming Home is not")
+    arrive(at: "m62-company-cars"); check(play.hiddenNodes(in: charts.first { $0.chapter == 4 }!).isDisjoint(with: ["POOL", "D64", "R64", "D64b", "R64b"]), "Pool Day comes before Company Cars")
+    arrive(at: "m53-company-property"); check(data.decisions(in: data.mission("m53-company-property")!).flatMap(\.options).count == 2 && !play.hasReached(data.decisions(in: data.mission("m58-hidden-charges")!)[0]), "the choice of Hidden Charges belongs to Hidden Charges")
+    // Caught Slipping can be locked out, so the chapter may lag behind the missions.
+    arrive(at: "m59-the-cartel-heist"); store.toggle(data.mission("m46-caught-slipping")!, data: data)
+    for m in data.missions where (59...77).contains(m.number) { store.toggle(m, data: data) }
+    check(play.chapter == 3 && !play.isAhead(charts.first { $0.chapter == 4 }!) && data.decisions(in: 4).filter { !play.hasReached($0) }.map(\.mission) == ["Starting From Zero"], "the missions count, not the chapter")
+
+    print("trophies that follow a counter")
+    store.reset(); store.currentChapter = 5
+    for (name, id, goal) in [("Cunning Stunts", "stunts", 250), ("Whip It Good", "vehicles", 100), ("Dime on the Dollar", "fence-bills", 250_000)] {
+        let trophy = data.trophies.trophies.first { $0.name == name }!, category = data.category(id)!
+        store.setCount(goal - 1, for: category); check(!play.isEarned(trophy), "\(name): not at \(category.amountText(goal - 1))")
+        store.setCount(goal, for: category); check(play.isEarned(trophy) && play.autoReason(trophy) == "\(category.name): \(category.amountText(goal)) of \(category.amountText(goal))", "\(name): earned, “\(play.autoReason(trophy) ?? "-")”")
+        store.setCount(0, for: category); check(!play.isEarned(trophy), "\(name): and lost again with the count")
+    }
+
     print("what lies on the way")
     store.reset(); store.currentChapter = 1
     let hoop = data.item("hoops-hoop-8")!, yard = data.markers(of: hoop)[0].point, here = MapSpot(x: yard.x, y: yard.y, label: "")

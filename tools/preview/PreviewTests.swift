@@ -109,7 +109,8 @@ final class PreviewTests: XCTestCase {
     }
 
     func testStory() throws {
-        try open("chapter1", tab: "story"); try pictures("story", pages: 3); audit("story")
+        // The app remembers which part of the story was shown last, also from testSpoilers.
+        try open("chapter1", tab: "story"); show("Missions"); try pictures("story", pages: 3); audit("story")
         try open("chapter1", tab: "story"); show("Choices"); try pictures("choices", pages: 4)
         try open("chapter1", tab: "story"); show("Endings"); try pictures("endings")
         tap("Show the endings"); try pictures("endings-open", pages: 3)
@@ -123,6 +124,26 @@ final class PreviewTests: XCTestCase {
         // The recap opens with the last mission of a chapter, not with its point of no return.
         try open("chapter1-end", tab: "story", [["mission": ["_0": "m22-discharge-time"]]])
         tap("Mark done"); sleep(4); try pictures("recap", pages: 3)
+    }
+
+    /// What is still ahead stays covered on the Choices page, in the flowchart and in search until somebody asks for it.
+    func testSpoilers() throws {
+        try open("chapter5", tab: "story", [["flowchart": ["chapter": 5]]]); try picture("flowchart-chapter5"); audit("flowchart")
+        XCTAssert(app.descendants(matching: .any)["Still ahead"].firstMatch.exists, "signs without words")
+        XCTAssertFalse(app.descendants(matching: .any)["Best ending: family reunited"].firstMatch.exists, "no ending before the last mission")
+        tap("Show what is still ahead"); try picture("flowchart-chapter5-ask")
+        tap("Show"); try picture("flowchart-chapter5-open")
+        XCTAssert(app.descendants(matching: .any)["Best ending: family reunited"].firstMatch.exists, "opened on request")
+        try open("chapter1", tab: "story"); show("Choices")
+        let gate = app.buttons["Show the decisions of Just Like Paradise"].firstMatch
+        for _ in 0..<16 where !(gate.exists && gate.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+        try picture("choices-rest")
+        XCTAssert(gate.exists, "the last decision of the chapter is still ahead")
+        try open("chapter5", tab: "search")
+        let field = app.searchFields.firstMatch
+        if field.waitForExistence(timeout: 5) { field.tap(); field.typeText("defend jason"); sleep(3); try picture("search-covered") }
+        try open("chapter4", tab: "progress"); show("Trophies"); try pictures("trophies-chapter4", pages: 2)
+        try open("chapter4", tab: "progress", [["trophy": ["_0": "t-dime-on-the-dollar"]]]); try picture("trophy-money")
     }
 
     func testEntries() throws {

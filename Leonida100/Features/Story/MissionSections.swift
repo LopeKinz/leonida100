@@ -334,8 +334,8 @@ private struct TrophyEarnedRow: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let isEarned = progress.play(data).isEarned(trophy)
-        LinkRow(title: trophy.name, detail: isEarned ? "\(trophy.grade) trophy, earned" : "\(trophy.grade) trophy") { router.open(.trophy(trophy.id)) } icon: {
+        let state = progress.play(data).state(of: trophy), isEarned = state.isEarned
+        LinkRow(title: state.isSpoiler ? "Hidden trophy" : trophy.name, detail: isEarned ? "\(trophy.grade) trophy, earned" : "\(trophy.grade) trophy") { router.open(.trophy(trophy.id)) } icon: {
             Medal(grade: Grade(trophy.grade), isEarned: isEarned, size: 36) { Image(systemName: "trophy.fill").font(.system(size: 15)) }
         }
     }

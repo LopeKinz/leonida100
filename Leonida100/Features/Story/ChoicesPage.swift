@@ -7,7 +7,7 @@ struct ChoicesPage: View {
     @Environment(ProgressStore.self) private var progress
 
     var body: some View {
-        let choices = data.choices
+        let choices = data.choices, play = progress.play(data)
         PageSection("How choices count") {
             VStack(spacing: 0) {
                 ForEach(choices.systems) { SystemRow(system: $0) }
@@ -17,13 +17,13 @@ struct ChoicesPage: View {
         if !choices.relationshipLevels.isEmpty { LevelSection(levels: choices.relationshipLevels) }
         if !choices.criminalProfiles.isEmpty { ProfileSection(names: choices.criminalProfiles, note: choices.profileNote) }
         ForEach(data.chapters) { chapter in
-            let decisions = decisions(in: chapter)
+            let decisions = data.decisions(in: chapter.number)
             if !decisions.isEmpty {
+                let open = SpoilerGate.isRevealed(chapter.number, in: revealed) ? decisions : decisions.filter(play.hasReached)
                 heading(chapter, count: decisions.count)
-                if SpoilerGate.isOpen(chapter.number, current: progress.currentChapter, revealed: revealed) {
-                    ForEach(decisions) { DecisionRow(data: data, decision: $0) }
-                } else {
-                    SpoilerGate(chapter: chapter)
+                ForEach(open) { DecisionRow(data: data, decision: $0) }
+                if open.count < decisions.count {
+                    SpoilerGate(chapter: chapter, rest: open.isEmpty ? nil : decisions.count - open.count).padding(.top, open.isEmpty ? 0 : 14)
                 }
             }
         }
@@ -42,17 +42,6 @@ struct ChoicesPage: View {
         .padding(.bottom, 6)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-
-    /// By mission number; a decision outside a mission stays behind the one it follows in the data.
-    private func decisions(in chapter: Chapter) -> [Decision] {
-        var latest = 0
-        let numbered = data.choices.decisions.filter { $0.chapter == chapter.number }.map { decision -> (Decision, Int) in
-            let number = data.mission(decision.missionId)?.number ?? latest
-            latest = max(latest, number)
-            return (decision, number)
-        }
-        return numbered.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
     }
 }
 

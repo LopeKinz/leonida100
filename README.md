@@ -40,7 +40,7 @@ Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story
 - **The whole map.** More than 19,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
 - **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
 - **Trophies and platinum.** Many trophies tick themselves as you finish missions and reach counts. A three-step plan leads to platinum.
-- **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. Later chapters and the Endings page stay hidden until you open them.
+- **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. What is still ahead of you stays hidden until you open it, and so do the endings.
 - **Safe and offline.** Undo, several playthroughs, automatic backups and export. The game data is part of the app, and map areas and photos you have opened are kept for offline use.
 - **Search and Ask.** Search finds missions, side quests, collectibles, trophies and places. On iPhones with Apple Intelligence and iOS 26 or later, Ask answers questions about your playthrough, on the device.
 

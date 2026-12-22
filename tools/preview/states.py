@@ -34,6 +34,8 @@ def state(name, story, share, missed=(), still_open=()):
 out.mkdir(parents=True, exist_ok=True)
 state("chapter1", 19, 0.12)
 state("chapter4", 66, 0.55)
+# VC Baby is next: decisions and endings after it stay covered (testSpoilers).
+state("chapter5", 86, 0.65)
 state("storydone", len(missions), 0.7)
 state("complete", len(missions), 1)
 # Swamped has closed "Ring the Bell!", the rest was marked by hand (testMissed).

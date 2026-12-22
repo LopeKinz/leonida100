@@ -23,7 +23,7 @@ struct MissionScreen: View {
                 NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 26)
             }
             PreparationSection(data: data, mission: mission)
-            MissionStorySection(mission: mission, decisions: data.decisions(in: mission), isOpen: isDone || isReady, isRevealed: $showsSpoilers)
+            MissionStorySection(mission: mission, decisions: data.decisions(in: mission), isOpen: play.hasReached(mission), isRevealed: $showsSpoilers)
             AfterwardsSection(data: data, mission: mission)
             NeighbourButtons(previous: data.mission(before: mission), next: data.mission(after: mission))
             SourceFooter(sources: sources)

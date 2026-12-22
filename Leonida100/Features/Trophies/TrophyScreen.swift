@@ -161,8 +161,9 @@ private struct GoalRow: View {
 
     var body: some View {
         let isDone = goal.value >= goal.target
-        let status = isDone ? "Complete" : "\(goal.target - goal.value)\(goal.unit) to go"
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        let status = isDone ? "Complete" : "\(goal.text(goal.target - goal.value)) to go"
+        // Dollar amounts leave no room for the name on the same line.
+        let layout = typeSize.isAccessibilitySize || goal.category?.isMoney == true ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                                   : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         Button(action: open) {
             HStack(alignment: .top, spacing: 14) {
@@ -171,7 +172,7 @@ private struct GoalRow: View {
                     layout {
                         Text(goal.name).font(.body.weight(.semibold)).foregroundStyle(.ink).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        CountLabel(value: "\(goal.value)\(goal.unit)", needed: "\(goal.target)\(goal.unit)", isDone: isDone)
+                        CountLabel(value: goal.text(goal.value), needed: goal.text(goal.target), isDone: isDone)
                     }
                     CountBar(value: goal.value, needed: goal.target)
                     Text(status).font(.subheadline).foregroundStyle(isDone ? Color.go : .inkTertiary)
@@ -182,7 +183,7 @@ private struct GoalRow: View {
         .padding(.horizontal, Space.margin)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(goal.name)
-        .accessibilityValue("\(goal.value)\(goal.unit) of \(goal.target)\(goal.unit), \(status)")
+        .accessibilityValue("\(goal.text(goal.value)) of \(goal.text(goal.target)), \(status)")
         .accessibilityHint(goal.category == nil ? "Opens the way to platinum" : "Opens the category")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }

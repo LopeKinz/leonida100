@@ -57,20 +57,30 @@ private enum ChoiceEffect: String {
     }
 }
 
-/// Keeps the decisions of a later chapter closed, on the Choices page and in its flowchart alike.
+/// Stands for the decisions that are still ahead, on the Choices page and in the flowchart of a later chapter.
 struct SpoilerGate: View {
     let chapter: Chapter
+    /// How many are left when the chapter has others that are open; nil = all of them.
+    var rest: Int?
     @AppStorage(SpoilerGate.key) private var revealed = 0
 
     /// One bit per chapter that was opened ahead of time.
     static let key = "revealedChoices"
 
-    static func isOpen(_ chapter: Int, current: Int, revealed: Int) -> Bool { chapter <= current || revealed & (1 << chapter) != 0 }
+    static func isRevealed(_ chapter: Int, in revealed: Int) -> Bool { revealed & (1 << chapter) != 0 }
+
+    private var text: String {
+        switch rest {
+        case nil: return "You are not there yet. These decisions give away parts of the story."
+        case 1: return "1 more decision is still ahead of you. It gives away a part of the story."
+        case .some(let count): return "\(count) more decisions are still ahead of you. They give away parts of the story."
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("You are not there yet. These decisions give away parts of the story.").font(.callout).foregroundStyle(.inkSecondary)
-            Button("Show the decisions", systemImage: "eye.fill") {
+            Text(text).font(.callout).foregroundStyle(.inkSecondary)
+            Button(rest == 1 ? "Show the decision" : "Show the decisions", systemImage: "eye.fill") {
                 withAnimation(.snappy(duration: 0.3)) { revealed |= 1 << chapter.number }
             }
             .buttonStyle(.secondary)

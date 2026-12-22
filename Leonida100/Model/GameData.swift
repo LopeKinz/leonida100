@@ -36,6 +36,7 @@ final class GameData: Sendable {
     private let missionAfter: [String: Mission]
     private let missableByQuest: [String: Missable]
     private let decisionsByMission: [String: [Decision]]
+    private let missionByLooseDecision: [String: String]
     private let trophiesByMission: [String: [Trophy]]
     let route: StoryRoute
     private let itemsByUnlock: [String: [Item]]
@@ -110,6 +111,15 @@ final class GameData: Sendable {
         missionAfter = Dictionary(zip(missions.map(\.id), missions.dropFirst()), uniquingKeysWith: { a, _ in a })
         missableByQuest = Dictionary(missables.flatMap { m in (m.quests ?? []).map { ($0, m) } }, uniquingKeysWith: { a, _ in a })
         decisionsByMission = Dictionary(grouping: choices.decisions.filter { $0.missionId != nil }, by: { $0.missionId ?? "" })
+        var latest: [Int: Mission] = [:], loose: [String: String] = [:]
+        for decision in choices.decisions {
+            if let mission = missions.first(where: { $0.id == decision.missionId }) {
+                if mission.number > latest[decision.chapter]?.number ?? 0 { latest[decision.chapter] = mission }
+            } else {
+                loose[decision.id] = (latest[decision.chapter] ?? missions.first { $0.chapter == decision.chapter })?.id
+            }
+        }
+        missionByLooseDecision = loose
         trophiesByMission = Dictionary(grouping: trophies.trophies.filter { $0.autoEarn?.missions?.isEmpty == false }, by: { $0.autoEarn?.missions?.last ?? "" })
         route = StoryRoute(chapters: chapters)
         categoryByID = Self.index(checklist.categories, by: \.id)
@@ -173,6 +183,17 @@ final class GameData: Sendable {
     func itemsUnlocked(by mission: Mission) -> [Item] { itemsByUnlock[mission.id] ?? [] }
     func itemsEnding(with mission: Mission) -> [Item] { itemsByDeadline[mission.id] ?? [] }
     func decisions(in mission: Mission) -> [Decision] { decisionsByMission[mission.id] ?? [] }
+    /// The decisions of a chapter in story order.
+    func decisions(in chapter: Int) -> [Decision] {
+        choices.decisions.filter { $0.chapter == chapter }.map { (decision: $0, number: mission(of: $0)?.number ?? 0) }.enumerated()
+            .sorted { ($0.element.number, $0.offset) < ($1.element.number, $1.offset) }.map(\.element.decision)
+    }
+    /// The mission a decision belongs to; one outside the story missions follows the one before it in the data, else the first of its chapter.
+    func mission(of decision: Decision) -> Mission? { mission(decision.missionId) ?? mission(missionByLooseDecision[decision.id]) }
+    /// The mission a sign of a flowchart belongs to. Without any it counts as the last of the chapter, so that it never shows too early.
+    func mission(of node: FlowNode, in chart: Flowchart) -> Mission? {
+        mission(node.mission) ?? node.number.flatMap { number in missions.first { $0.number == number } } ?? missions(in: chart.chapter).last
+    }
     func trophies(earnedBy mission: Mission) -> [Trophy] { trophiesByMission[mission.id] ?? [] }
 
     /// The checklist entry a marker stands for.

@@ -90,9 +90,6 @@ struct CategoryRow: View {
 }
 
 extension ChecklistCategory {
-    /// 18,000 as "$18,000" or "18000" as "18,000".
-    func amountText(_ value: Int) -> String { (isMoney ? "$" : "") + value.formatted(.number.locale(Locale(identifier: "en_US"))) }
-
     /// What the number means right now.
     func status(_ value: Int) -> String {
         if value >= required { return "Complete" }

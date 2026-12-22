@@ -75,6 +75,17 @@ struct Playthrough {
 
     func isReady(_ mission: Mission) -> Bool { prerequisites(of: mission).allSatisfy { isDone($0.id) } }
 
+    /// Done, open to start or in a chapter already left behind. Whatever tells what happens beyond that stays covered, everywhere in the app.
+    func hasReached(_ mission: Mission) -> Bool { isDone(mission.id) || isReady(mission) || mission.chapter < chapter }
+    func hasReached(_ decision: Decision) -> Bool { data.mission(of: decision).map(hasReached) ?? (decision.chapter <= chapter) }
+
+    /// Nothing of the chapter has been reached, so its flowchart stays closed as a whole.
+    func isAhead(_ chart: Flowchart) -> Bool { !data.missions(in: chart.chapter).contains(where: hasReached) }
+    /// The signs of a flowchart that stay covered: decisions and what comes of them. Missions can always be read.
+    func hiddenNodes(in chart: Flowchart) -> Set<String> {
+        Set(chart.nodes.filter { !$0.isMission && data.mission(of: $0, in: chart).map(hasReached) != true }.map(\.id))
+    }
+
     /// Open missions that can be started now, in story order.
     var nextMissions: [Mission] { data.missions.filter { !isDone($0.id) && isReady($0) } }
 
@@ -242,7 +253,7 @@ struct Playthrough {
         if let ids = rule.missions, !ids.isEmpty, ids.allSatisfy(isDone) {
             return ids.compactMap { data.mission($0)?.name }.map { "“\($0)” done" }.joined(separator: ", ")
         }
-        if let goal = counterGoal(of: trophy), goal.value >= goal.target { return "\(goal.category.name): \(min(goal.value, goal.target)) of \(goal.target)" }
+        if let goal = counterGoal(of: trophy), goal.value >= goal.target { return "\(goal.category.name): \(goal.category.amountText(goal.target)) of \(goal.category.amountText(goal.target))" }
         if rule.rule == "100%" && isFinished { return "100% completion" }
         if rule.rule == "platinum", data.trophies.trophies.allSatisfy({ $0.autoEarn?.rule == "platinum" || isEarned($0) }) {
             return "All other trophies earned"

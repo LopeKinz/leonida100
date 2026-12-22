@@ -54,6 +54,8 @@ struct ChecklistCategory: Decodable, Identifiable, Sendable {
     let countsTowards: [String]?
 
     var isMoney: Bool { unit == "usd" }
+    /// 18,000 as "$18,000" or "18000" as "18,000".
+    func amountText(_ value: Int) -> String { (isMoney ? "$" : "") + value.formatted(.number.locale(Locale(identifier: "en_US"))) }
     /// How many entries may be skipped; nil when the total is unknown.
     var spare: Int? { total.map { max(0, $0 - required) } }
 }
@@ -315,6 +317,12 @@ struct FlowNode: Decodable, Identifiable, Sendable {
     let id: String
     let label: String
     let kind: String
+    /// The mission it belongs to, where the id does not say so.
+    let mission: String?
+
+    /// The mission number in the id: M8 is the mission, D8 its decision, R8A and P8B what comes of it.
+    var number: Int? { id.first.map("MDRP".contains) == true ? Int(id.dropFirst().prefix { $0.isNumber }) : nil }
+    var isMission: Bool { id.hasPrefix("M") && number != nil }
 }
 
 struct FlowEdge: Decodable, Sendable {
