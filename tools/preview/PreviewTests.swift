@@ -129,11 +129,21 @@ final class PreviewTests: XCTestCase {
     /// What is still ahead stays covered on the Choices page, in the flowchart and in search until somebody asks for it.
     func testSpoilers() throws {
         try open("chapter5", tab: "story", [["flowchart": ["chapter": 5]]]); try picture("flowchart-chapter5"); audit("flowchart")
+        app.swipeUp(velocity: .slow); sleep(1); try picture("flowchart-chapter5-ahead")
         XCTAssert(app.descendants(matching: .any)["Still ahead"].firstMatch.exists, "signs without words")
         XCTAssertFalse(app.descendants(matching: .any)["Best ending: family reunited"].firstMatch.exists, "no ending before the last mission")
         tap("Show what is still ahead"); try picture("flowchart-chapter5-ask")
         tap("Show"); try picture("flowchart-chapter5-open")
         XCTAssert(app.descendants(matching: .any)["Best ending: family reunited"].firstMatch.exists, "opened on request")
+        // Now names the options of the next mission, but not what comes of them.
+        try open("chapter4", tab: "now")
+        let outcomes = app.buttons["Show the outcomes of Making Gainz"].firstMatch
+        for _ in 0..<10 where !(outcomes.exists && outcomes.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+        try picture("now-choice")
+        let option = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Take the steroids'")).firstMatch
+        XCTAssertEqual(option.label, "Take the steroids", "the option without its outcome")
+        tap("Show the outcomes of Making Gainz"); try picture("now-choice-open")
+        XCTAssert(option.label.count > "Take the steroids".count, "the outcome after a tap")
         try open("chapter1", tab: "story"); show("Choices")
         let gate = app.buttons["Show the decisions of Just Like Paradise"].firstMatch
         for _ in 0..<16 where !(gate.exists && gate.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }

@@ -288,34 +288,57 @@ struct LeftForHundred: View {
 struct ChoicesAhead: View {
     let data: GameData
     let missions: [Mission]
-    @Environment(Router.self) private var router
 
     var body: some View {
         let ahead = missions.filter { !data.decisions(in: $0).isEmpty }
         if !ahead.isEmpty {
             PageSection("Choices ahead") {
                 ForEach(ahead) { mission in
-                    ForEach(data.decisions(in: mission)) { decision in
-                        Button { router.open(.mission(mission.id)) } label: { choice(decision, in: mission) }
-                            .buttonStyle(.row)
-                            .accessibilityElement(children: .combine)
-                    }
+                    ForEach(data.decisions(in: mission)) { ChoiceAhead(decision: $0, mission: mission) }
                 }
             }
         }
     }
+}
 
-    private func choice(_ decision: Decision, in mission: Mission) -> some View {
+/// The options stand there at once. What comes of them can give the story away, so it takes a tap.
+private struct ChoiceAhead: View {
+    let decision: Decision
+    let mission: Mission
+    @Environment(Router.self) private var router
+    @State private var showsOutcomes = false
+
+    private var name: String { decision.title ?? mission.name }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(decision.title ?? mission.name).font(.body.weight(.semibold)).foregroundStyle(.ink)
-                if decision.title != nil { Text("In “\(mission.name)”").font(.subheadline).foregroundStyle(.inkSecondary) }
+            Button { router.open(.mission(mission.id)) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.body.weight(.semibold)).foregroundStyle(.ink)
+                    if decision.title != nil { Text("In “\(mission.name)”").font(.subheadline).foregroundStyle(.inkSecondary) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
-            ForEach(decision.options) { OptionRow(option: $0) }
+            .buttonStyle(.row)
+            .accessibilityHint("Opens the mission")
+            ForEach(decision.options) { OptionRow(option: $0, showsOutcome: showsOutcomes) }
+            if !showsOutcomes {
+                // In line with the options and no big button: several choices can be ahead at once.
+                Button { withAnimation(.snappy(duration: 0.3)) { showsOutcomes = true } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "eye.fill").frame(minWidth: 22)
+                        Text("Show the outcomes")
+                    }
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.go)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.row)
+                .accessibilityLabel("Show the outcomes of \(name)")
+            }
         }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 14)
+        .padding(.bottom, showsOutcomes ? 18 : 6)
         .overlay(alignment: .bottom) { Hairline() }
         .padding(.horizontal, Space.margin)
     }

@@ -205,11 +205,12 @@ private struct DecisionRow: View {
     }
 }
 
-/// What to choose and what comes of it. Also on Now.
+/// What to choose and what comes of it. Also on Now, where the second part waits for a tap.
 struct OptionRow: View {
     let option: DecisionOption
+    var showsOutcome = true
 
-    private var isBest: Bool { option.best == true }
+    private var isBest: Bool { showsOutcome && option.best == true }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -220,14 +221,16 @@ struct OptionRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(option.choice).font(.body.weight(.semibold)).foregroundStyle(.ink)
-                ForEach([option.immediate, option.longTerm].filter { !$0.isEmpty }, id: \.self) {
-                    Text($0).font(.subheadline).foregroundStyle(.inkSecondary)
+                if showsOutcome {
+                    ForEach([option.immediate, option.longTerm].filter { !$0.isEmpty }, id: \.self) {
+                        Text($0).font(.subheadline).foregroundStyle(.inkSecondary)
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) { ChoiceTags(option: option) }
+                        VStack(alignment: .leading, spacing: 5) { ChoiceTags(option: option) }
+                    }
+                    .padding(.top, 3)
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { ChoiceTags(option: option) }
-                    VStack(alignment: .leading, spacing: 5) { ChoiceTags(option: option) }
-                }
-                .padding(.top, 3)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
