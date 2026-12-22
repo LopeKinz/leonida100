@@ -10,12 +10,12 @@ Nothing. There are no accounts, no analytics, no advertising, no tracking and no
 
 ## What stays on your device
 
-- **Your progress** (ticks, counters, chapter, playthrough names) is saved in the app's Documents folder as `progress.json`.
-- **Automatic backups** are saved in `Documents/Backups` before a reset, an import, deleting a playthrough or a jump ahead in the story. The newest eight are kept.
-- **Settings**, such as map layers and the last open page, are saved in the app's own preferences.
+- **Your progress** (ticks, what you marked as missed, counters, chapter, playthrough names) is saved in the app's Documents folder as `progress.json`.
+- **Automatic backups** are saved in `Documents/Backups` before a reset, an import, deleting a playthrough or a jump ahead in the story, and when an update changes how ticks are stored. The newest eight are kept.
+- **Settings**, such as map layers, the last open page and your last six searches, are saved in the app's own preferences.
 - **Downloaded game data, map areas and pictures** are saved so that they work offline.
 
-You can see the Documents folder in the Files app. If you back up your iPhone, for example to iCloud, that backup can include it. A backup file leaves the app only when you export and share it yourself. Deleting the app deletes everything listed here.
+You can see the Documents folder in the Files app. If you back up your iPhone, for example to iCloud, that backup can include it. A backup file leaves the app only when you export and share it yourself. Deleting the app deletes everything listed here. If you run it inside another app such as LiveContainer or FlekDeck, all of this is kept there, so delete it there.
 
 ## What the app downloads
 
@@ -29,11 +29,11 @@ The app contacts these three hosts by itself, over HTTPS:
 
 Like every web server, they see your IP address and which file was requested, and handle that under their own privacy policies. The app uses no cookies and sends no identifier, no progress and nothing you typed.
 
-Source links, video searches and feedback forms open in your browser, and only when you tap them. The form for a mistake opens with the name of the entry filled in. What you post on GitHub is public.
+Source links, video searches and feedback forms open outside the app, and only when you tap them. The form for a mistake opens with the name of the entry filled in. What you post on GitHub is public.
 
 ## Ask
 
-On iPhones with Apple Intelligence and iOS 26 or later, Ask answers questions with Apple's on-device language model. Your question and your progress are processed on the device. The app does not send or save them.
+On iPhones with Apple Intelligence and iOS 26 or later, Ask answers questions with Apple's on-device language model. Your question and your progress are processed on the device. The app does not send them anywhere, and it does not save your questions.
 
 ## Children
 
