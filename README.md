@@ -34,7 +34,7 @@ All game content lives in the public repository [leonida100-data](https://github
 - Each build includes a copy of it.
 - The app looks for a newer version when it starts, at most every six hours, and downloads it only if something changed. **Check now** in the settings does the same at once.
 - A download is used only if every file can be read. Otherwise the app keeps the data it has.
-- Map markers come from GTAVIMap and are synced daily in the data repository.
+- Map markers come from GTAVIMap and Open GTA 6 Map and are synced daily in the data repository.
 
 Found a mistake? Use **Report a mistake** on the page it is on, or open an issue in the [data repository](https://github.com/LopeKinz/leonida100-data/issues/new/choose). App bugs and ideas belong [here](https://github.com/LopeKinz/leonida100/issues/new/choose).
 
@@ -58,6 +58,7 @@ open Leonida100.xcodeproj
 ## Credits
 
 - Map tiles, markers, symbols and photos: [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by Jean Ropke. Its terms allow reuse of the collected data, subject to the rights of the game's owners.
+- More markers and names: [Open GTA 6 Map](https://github.com/fbritoferreira/gta6) by fbritoferreira, data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed for this app.
 - Every entry lists the guides it was checked against under Sources.
 
 ## Disclaimer

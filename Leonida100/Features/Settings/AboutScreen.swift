@@ -35,9 +35,10 @@ struct AboutScreen: View {
     private var sources: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let map = data.map {
-                Text("The map, its markers, symbols and photos come from \(map.source). Thank you.")
+                Text("The map, its symbols and photos come from GTAVIMap, the markers from \(map.source). Thank you.")
                 Text(map.license).font(.subheadline).foregroundStyle(.inkSecondary)
                 if let url = webURL(map.sourceUrl) { AboutLink(title: "Open GTAVIMap", symbol: "map", url: url) }
+                AboutLink(title: "Visit Open GTA 6 Map", symbol: "map", url: URL(string: "https://github.com/fbritoferreira/gta6")!)
             }
             Text("Missions, side quests, trophies and tips are put together from public guides. Every entry lists its sources. Guides can be wrong: report a mistake from the menu at the top of an entry.")
             AboutLink(title: "Game data on GitHub", symbol: "doc.text", url: URL(string: Feedback.dataRepo)!)
