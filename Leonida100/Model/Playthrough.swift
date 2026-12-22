@@ -213,7 +213,17 @@ struct Playthrough {
 
     // MARK: - Map
 
-    func isFound(_ point: MapPoint) -> Bool { data.tickID(of: point).map(isDone) ?? false }
+    func isFound(_ point: MapPoint) -> Bool { data.isFound(point, checked: profile.checked) }
+
+    /// Open markers around a place that still count: nothing the checklist has enough of or that opens in a later chapter.
+    func openSpots(near place: MapSpot, within metres: Double = 250) -> Int {
+        let wanted = Set(data.checklist.categories.filter { $0.group == "exploration" && !isComplete($0) && ($0.unlockChapter ?? 0) <= chapter }.map(\.id))
+        let radius = metres / MapDistance.metres
+        return (data.map?.layers ?? []).reduce(0) { sum, layer in
+            guard let category = layer.category, wanted.contains(category), let points = data.points[layer.key] else { return sum }
+            return sum + points.filter { hypot($0.x - place.x, $0.y - place.y) < radius && !isFound($0) }.count
+        }
+    }
 }
 
 extension Playthrough {

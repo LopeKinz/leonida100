@@ -59,7 +59,10 @@ struct MarkerCard: View {
 
     @ViewBuilder private func buttons(_ isFound: Bool) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        if marker.point.id != nil || route != nil {
+        let hosted = data.items(at: marker.point)
+        if !hosted.isEmpty {
+            HostedEntries(data: data, items: hosted, checked: progress.active.checked).id(marker.id)
+        } else if marker.point.id != nil || route != nil {
             layout {
                 if let layer = marker.layer, marker.point.id != nil {
                     foundButton(isFound, layer: layer)
@@ -119,6 +122,53 @@ struct MarkerCard: View {
             if distance < shortest, !play.isFound(point) { best = point; shortest = distance }
         }
         next = best.map { MapMarker($0, layer: layer) }
+    }
+}
+
+/// The races of a meet, the trials of a drone, the weapons of a store: a tick for each of them. With more
+/// than three the card offers the first open ones and the way to the list.
+private struct HostedEntries: View {
+    let data: GameData
+    let items: [Item]
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    /// Chosen once per marker, so that a ticked row stays where it is.
+    @State private var shown: [Item]
+
+    init(data: GameData, items: [Item], checked: Set<String>) {
+        self.data = data
+        self.items = items
+        let open = items.filter { !checked.contains($0.id) }
+        _shown = State(initialValue: items.count <= 3 ? items : Array((open.isEmpty ? items : open).prefix(3)))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(shown) { item in
+                let isDone = progress.active.checked.contains(item.id)
+                HStack(spacing: 4) {
+                    TickButton(isOn: isDone, label: item.title) {
+                        progress.tick(item, data: data)
+                        // Taken back in the same place; the notice would cover the card.
+                        if let undo = progress.undo { progress.dismissUndo(undo.id) }
+                    }
+                    Button { router.open(.item(item.id)) } label: {
+                        HStack(spacing: 8) {
+                            Text(item.title).font(.callout.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.track).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityHint("Opens the details")
+                }
+            }
+            if items.count > 3, let category = data.category(ofItem: items[0].id) {
+                Button("Show the whole list") { router.open(.category(category.id)) }.buttonStyle(.secondary).padding(.top, 8)
+            }
+        }
+        .padding(.leading, -8)
     }
 }
 

@@ -17,9 +17,9 @@ struct EntryMembers: View {
             .map { GameData.PlacedMarker(layer: layer, point: $0) }
     }
 
-    /// Several markers of one entry share its tick. They are listed when their texts tell them apart.
+    /// Several markers of one entry share its tick. A few are listed when their texts tell them apart.
     private var notes: [String] {
-        guard places.markers.count > 1 else { return [] }
+        guard (2...8).contains(places.markers.count) else { return [] }
         let texts = places.markers.map(\.point).compactMap { point -> String? in
             let repeatsName = point.title?.compare(item.title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
             return repeatsName ? point.desc : point.hasRealName ? point.title : nil

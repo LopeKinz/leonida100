@@ -22,9 +22,12 @@ struct LayersSheet: View {
 
     /// Ordinary vehicles and animals come last: long lists for special searches.
     private var groups: [Group] {
-        let rest = all.filter { $0.category == nil || $0.isWildlife }
-        let ordered = rest.filter { !$0.isVehicleSpawn && !$0.isWildlife } + rest.filter(\.isVehicleSpawn) 
-            + rest.filter(\.isWildlife).map { (layer: $0, name: name($0)) }.sorted { $0.name < $1.name }.map(\.layer)
+        let rest: [MapLayerInfo] = all.filter { $0.category == nil || $0.isWildlife }
+        // One by one and with their types, because Xcode gives up on a sum of all three.
+        let other: [MapLayerInfo] = rest.filter { !$0.isVehicleSpawn && !$0.isWildlife }
+        let vehicles: [MapLayerInfo] = rest.filter { $0.isVehicleSpawn }
+        let animals: [MapLayerInfo] = rest.filter { $0.isWildlife }.sorted { name($0) < name($1) }
+        let ordered: [MapLayerInfo] = other + vehicles + animals
         var names: [String] = [], members: [String: [MapLayerInfo]] = [:]
         for layer in ordered {
             if members[layer.groupName] == nil { names.append(layer.groupName) }
@@ -83,8 +86,7 @@ struct LayersSheet: View {
             let data = data, checked = progress.active.checked
             found = await Task.detached {
                 data.points.compactMapValues { points in
-                    let ids = points.compactMap(data.tickID)
-                    return ids.isEmpty ? nil : ids.filter(checked.contains).count
+                    points.contains { $0.id != nil } ? points.filter { data.isFound($0, checked: checked) }.count : nil
                 }
             }.value
         }

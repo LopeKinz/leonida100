@@ -42,6 +42,7 @@ private struct MainTabs: View {
                 case .recap(let chapter): ChapterRecapSheet(data: data, chapter: chapter)
                 }
             }
+            .onChange(of: ObjectIdentifier(data), initial: true) { progress.adoptMarkerTicks(data) }
             .onChange(of: progress.active.checked) { old, new in
                 guard let finished = Playthrough.finishedChapter(from: old, to: new, data: data), finished >= progress.currentChapter else { return }
                 if data.chapter(finished + 1) != nil { progress.moveOn(to: finished + 1) }

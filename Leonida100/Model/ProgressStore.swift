@@ -26,6 +26,14 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+extension Profile {
+    mutating func toggle(_ id: String, in category: ChecklistCategory, amount: Int) {
+        let step = checked.contains(id) ? -amount : amount
+        checked.formSymmetricDifference([id])
+        for target in [category.id] + (category.countsTowards ?? []) { counts[target] = max(0, (counts[target] ?? 0) + step) }
+    }
+}
+
 /// Everything the user owns, as written to Documents/progress.json and used for export/import.
 struct ProgressFile: Codable, Sendable {
     static let currentVersion = 1
@@ -135,13 +143,25 @@ final class ProgressStore {
 
     /// Ticks or unticks an entry that counts towards a category (and, say, a vault towards bank jobs).
     func toggle(_ id: String, in category: ChecklistCategory, amount: Int = 1) {
-        change { profile in
-            let step = profile.checked.contains(id) ? -amount : amount
-            profile.checked.formSymmetricDifference([id])
-            for target in [category.id] + (category.countsTowards ?? []) {
-                profile.counts[target] = max(0, (profile.counts[target] ?? 0) + step)
+        change { $0.toggle(id, in: category, amount: amount) }
+    }
+
+    /// A data update can turn a map marker into part of a checklist entry. What was ticked on the
+    /// map before then counts for the entry, once all of its markers are found.
+    func adoptMarkerTicks(_ data: GameData) {
+        var adopted = false
+        for i in profiles.indices {
+            for item in Dictionary(grouping: profiles[i].checked.compactMap(data.entry(ofMarker:)), by: \.id).compactMap(\.value.first) {
+                let markers = item.points ?? []
+                guard markers.allSatisfy(profiles[i].checked.contains) else { continue }
+                profiles[i].checked.subtract(markers)
+                adopted = true
+                if !profiles[i].checked.contains(item.id), let category = data.category(ofItem: item.id) {
+                    profiles[i].toggle(item.id, in: category, amount: item.amount ?? 1)
+                }
             }
         }
+        if adopted { save() }
     }
 
     func toggle(_ item: Item, data: GameData) {

@@ -117,6 +117,37 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.setCount(3, for: data.category("story")!); store.toggle(sunset, data: data)
     check(store.active.counts["story"] == play.storyDone, "the story counter follows the ticks")
 
+    print("markers that became entries")
+    store.reset(); let owned = data.items(in: "flamingos").first { ($0.points ?? []).count == 1 && data.entry(ofMarker: $0.points![0])?.id == $0.id }!
+    store.toggle(owned.points![0]); store.adoptMarkerTicks(data)
+    check(store.active.checked == [owned.id] && store.active.counts["flamingos"] == 1, "a tick made on the map moves to the entry and counts once")
+    store.adoptMarkerTicks(data); check(store.active.counts["flamingos"] == 1, "only once"); store.toggle("map-unknown"); store.adoptMarkerTicks(data)
+    check(store.active.checked.contains("map-unknown"), "other marker ticks stay")
+
+    print("what lies on the way")
+    store.reset(); store.currentChapter = 1
+    let hoop = data.item("hoops-hoop-8")!, yard = data.markers(of: hoop)[0].point, here = MapSpot(x: yard.x, y: yard.y, label: "")
+    let around = play.openSpots(near: here); store.toggle(hoop, data: data)
+    check(around > 1 && play.openSpots(near: here) == around - data.markers(of: hoop).count, "\(around) open spots around Jason's house, fewer once the hoop is done")
+    store.setCount(90, for: data.category("hoops")!); let without = play.openSpots(near: here); store.reset(); store.currentChapter = 1
+    check(without <= around - 1 && play.openSpots(near: here) == around, "hoops no longer count once 90 are done")
+    let starts = data.missions.compactMap { m in m.location.map { (m.number, play.openSpots(near: $0)) } }
+    check(starts.count == 65 && starts.contains { $0.1 > 0 }, "65 missions with a start; open spots around them: \(starts.map(\.1).sorted())")
+
+    print("markers that stand for several entries")
+    store.reset(); let trials = data.items(in: "drones"), site = data.markers(of: trials[0])[0], hosted = data.items(at: site.point)
+    check(hosted.count == 3 && data.item(of: site.point) == nil && hosted.map(\.id) == trials.filter { $0.points == trials[0].points }.map(\.id), "a drone site hosts its three trials, in list order")
+    for (n, trial) in hosted.enumerated() { store.toggle(trial, data: data); check(play.isFound(site.point) == (n == 2), "found after trial \(n + 1): \(n == 2)") }
+    check(store.active.counts["drones"] == 3, "and three count")
+    let gold = data.item("racegold-boone-speedway-trial")!, grid = data.markers(of: gold)[0]
+    check(data.item(of: grid.point)?.id == gold.id && data.items(at: grid.point).isEmpty, "the entry of the layer's own category owns a marker that others mention")
+    let sets = data.checklist.categories.flatMap { data.items(in: $0.id) }.filter { $0.layers?.count == 1 && ($0.points ?? []).isEmpty && data.category(ofItem: $0.id)?.id != "races" }
+        .compactMap { data.layer($0.layers![0]) }.filter { $0.collectible && !$0.isWildlife }
+    check(sets.allSatisfy { layer in data.points[layer.key]!.allSatisfy { data.items(at: $0).isEmpty } }, "no list of members (\(Set(sets.map(\.key)).count) layers) contains such a marker")
+    let quest = data.items(in: "optional").first { $0.points?.first?.hasPrefix("map-quest-") == true }!
+    store.toggle(data.markers(of: quest)[0].point, layer: data.layer("side_quests")!, data: data)
+    check(play.isDone(quest.id) && store.active.counts["optional"] == quest.amount ?? 1, "a side quest can be ticked on the map: \(quest.title)")
+
     print("100 percent")
     store.select(store.profiles[0].id); store.reset(); store.currentChapter = 5
     for m in data.missions { store.toggle(m, data: data) }

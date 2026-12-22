@@ -122,7 +122,7 @@ struct MarkerField: Sendable {
                 guard isWhole || single != nil, let list = data.points[layer.key] else { continue }
                 for (i, point) in list.enumerated() {
                     guard isWhole || point.id.map({ single?.contains($0) == true }) == true else { continue }
-                    let found = data.tickID(of: point).map(checked.contains) ?? false
+                    let found = data.isFound(point, checked: checked)
                     if found && hideFound { continue }
                     let index = Int32(places.count)
                     places.append((Int32(layers.count), Int32(i)))

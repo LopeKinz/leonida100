@@ -42,6 +42,8 @@ final class GameData: Sendable {
     private let itemsByDeadline: [String: [Item]]
     private let placesByItem: [String: [Place]]
     private let itemByPoint: [String: String]
+    /// Entries of the markers that stand for several.
+    private let itemsByPoint: [String: [String]]
     private let albumByLayer: [String: Item]
 
     /// Position of a marker inside `points`.
@@ -77,10 +79,11 @@ final class GameData: Sendable {
         choices = try load(ChoicesFile.self, "choices.json")
         mapPlaces = manifest.files.contains("places.json") ? try load(PlacesFile.self, "places.json").places : []
 
-        var items: [String: [Item]] = [:]
+        var items: [String: [Item]] = [:], allItems: [Item] = []
         for name in manifest.files where name.hasPrefix("items/") {
             let file = try load(ItemFile.self, name)
             items[file.category] = file.items
+            allItems += file.items
         }
         itemsByCategory = items
 
@@ -112,27 +115,33 @@ final class GameData: Sendable {
         missionByID = Self.index(missions, by: \.id)
         missableByID = Self.index(missables, by: \.id)
         trophyByID = Self.index(trophies.trophies, by: \.id)
-        layerByKey = Self.index(map?.layers ?? [], by: \.key)
-        let allItems = items.values.flatMap { $0 }
+        let layerByKey = Self.index(map?.layers ?? [], by: \.key)
+        self.layerByKey = layerByKey
         itemByID = Self.index(allItems, by: \.id)
-        itemCategory = Dictionary(items.flatMap { category, list in list.map { ($0.id, category) } }, uniquingKeysWith: { a, _ in a })
+        let itemCategory = Dictionary(items.flatMap { category, list in list.map { ($0.id, category) } }, uniquingKeysWith: { a, _ in a })
+        self.itemCategory = itemCategory
         itemsByUnlock = Dictionary(grouping: allItems.filter { $0.unlockedBy != nil }, by: { $0.unlockedBy ?? "" })
         itemsByDeadline = Dictionary(grouping: allItems.filter { $0.availableUntil != nil }, by: { $0.availableUntil ?? "" })
 
-        // Entries list their markers. A marker shares its tick with an entry only if it belongs to
-        // that one alone (a shooting range hosts 18 challenges).
-        var owner: [String: String] = [:], shared = Set<String>()
+        // Entries list their markers. A marker shares its tick with the entry it stands for: the only one, or
+        // the only one of its layer's category. The others host several (a shooting range has 18 challenges).
+        var owners: [String: [String]] = [:]
         for item in allItems {
-            for id in item.points ?? [] where owner.updateValue(item.id, forKey: id) != nil { shared.insert(id) }
+            for id in item.points ?? [] { owners[id, default: []].append(item.id) }
         }
-        var position: [String: Place] = [:]
+        var position: [String: Place] = [:], owner: [String: String] = [:]
         for (key, list) in points {
+            let category = layerByKey[key]?.category
             for (i, point) in list.enumerated() {
-                if let id = point.id, owner[id] != nil { position[id] = Place(layer: key, index: i) }
+                guard let id = point.id, let all = owners[id] else { continue }
+                position[id] = Place(layer: key, index: i)
+                let own = all.count == 1 ? all : all.filter { itemCategory[$0] == category }
+                if own.count == 1 { owner[id] = own[0] }
             }
         }
         placesByItem = Dictionary(allItems.map { ($0.id, ($0.points ?? []).compactMap { position[$0] }) }, uniquingKeysWith: { a, _ in a })
-        itemByPoint = owner.filter { !shared.contains($0.key) }
+        itemByPoint = owner
+        itemsByPoint = owners.filter { owner[$0.key] == nil }
         let whole = allItems.filter { $0.layers?.count == 1 && ($0.points ?? []).isEmpty }
         albumByLayer = Dictionary(grouping: whole, by: { $0.layers?.first ?? "" }).compactMapValues { $0.count == 1 ? $0[0] : nil }
     }
@@ -165,10 +174,18 @@ final class GameData: Sendable {
     func decisions(in mission: Mission) -> [Decision] { decisionsByMission[mission.id] ?? [] }
     func trophies(earnedBy mission: Mission) -> [Trophy] { trophiesByMission[mission.id] ?? [] }
 
-    /// The id whose tick a marker shows: its checklist entry, else the marker itself.
-    func tickID(of point: MapPoint) -> String? { point.id.map { itemByPoint[$0] ?? $0 } }
     /// The checklist entry a marker stands for.
-    func item(of point: MapPoint) -> Item? { point.id.flatMap { itemByPoint[$0] }.flatMap { itemByID[$0] } }
+    func item(of point: MapPoint) -> Item? { point.id.flatMap(entry(ofMarker:)) }
+    func entry(ofMarker id: String) -> Item? { itemByPoint[id].flatMap { itemByID[$0] } }
+    /// The entries of a marker that stands for several: the races of a meet, the weapons of a store.
+    func items(at point: MapPoint) -> [Item] { point.id.flatMap { itemsByPoint[$0] }?.compactMap { itemByID[$0] } ?? [] }
+
+    /// Ticked through its entry, once all of its entries are, or as the marker it is.
+    func isFound(_ point: MapPoint, checked: Set<String>) -> Bool {
+        guard let id = point.id else { return false }
+        if let item = itemByPoint[id] { return checked.contains(item) }
+        return itemsByPoint[id]?.allSatisfy(checked.contains) ?? checked.contains(id)
+    }
 
     /// The entry a whole layer stands for (a card album), unless several share it (races on one track).
     func album(_ layer: MapLayerInfo) -> Item? { albumByLayer[layer.key] }
