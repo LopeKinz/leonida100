@@ -15,7 +15,7 @@ body:
       label: Steps to reproduce
       placeholder: |
         1. Open the Map tab
-        2. Tap "Hide all"
+        2. Turn off a layer
         3. ...
     validations:
       required: true
@@ -32,7 +32,7 @@ body:
     id: build
     attributes:
       label: App build
-      description: The title of the release you installed, e.g. "Latest build 2026-12-21 19:13 UTC".
+      description: The number in the app under Settings, About, e.g. "1.0 (57)".
   - type: textarea
     id: screenshots
     attributes:

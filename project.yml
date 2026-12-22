@@ -13,12 +13,16 @@ targets:
   Leonida100:
     type: application
     platform: iOS
-    # Merged with the generated Info.plist: shows Documents (progress.json) in the Files app.
+    # Merged with the generated Info.plist. File sharing shows Documents (progress.json, Backups) in the Files app.
     info:
       path: Leonida100/Info.plist
       properties:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # Map flights and scrolling at 120 Hz on ProMotion phones.
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
     sources:
       - path: Leonida100
       - path: data
@@ -28,11 +32,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.leonida100.app
         PRODUCT_NAME: Leonida100
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "2"
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_KEY_CFBundleDisplayName: "Leonida 100%"
-        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"

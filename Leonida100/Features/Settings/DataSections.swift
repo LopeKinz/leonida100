@@ -1,0 +1,76 @@
+import Accessibility
+import SwiftUI
+
+/// Version of the game data and the way to a newer one.
+struct GameDataSection: View {
+    let data: GameData
+    @Environment(DataStore.self) private var store
+
+    var body: some View {
+        Section {
+            LabeledContent("Version", value: (try? Date(data.manifest.updated, strategy: .iso8601))?.formatted(.appDate) ?? data.manifest.updated)
+            LabeledContent("Last check", value: store.lastCheck?.formatted(.appDate) ?? "Not since you opened the app")
+            Button { Task { await store.refresh() } } label: {
+                HStack {
+                    Label(store.refreshing ? "Checking" : "Check now", systemImage: "arrow.clockwise")
+                    Spacer()
+                    if store.refreshing { ProgressView().tint(.inkSecondary) }
+                }
+            }
+            .foregroundStyle(store.refreshing ? Color.inkSecondary : .go)
+            .disabled(store.refreshing)
+            .onChange(of: store.refreshing) { _, refreshing in
+                guard !refreshing else { return }
+                AccessibilityNotification.Announcement(store.problem ?? (store.needsNewerApp ? "New data needs a newer app" : "Game data is up to date")).post()
+            }
+            if store.needsNewerApp {
+                note("New game data is out, but this version of the app cannot read it.")
+                Link(destination: URL(string: Feedback.appRepo + "/releases")!) { Label("Get the new app version", systemImage: "arrow.down.circle") }
+            } else if let problem = store.problem {
+                note(problem)
+            }
+        } header: {
+            SettingsHeader("Game data")
+        } footer: {
+            SettingsNote("The app looks for corrections when you open it. Your ticks are never touched.")
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Label { Text(text).font(.subheadline) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.caution) }
+    }
+}
+
+struct StorageSection: View {
+    @State private var size: Int?
+
+    var body: some View {
+        let isEmpty = (size ?? 0) == 0
+        Section {
+            LabeledContent("Saved map areas", value: text)
+                .task { await measure() }
+            Button("Clear saved map areas") {
+                Task {
+                    await TileStore.clearAll()
+                    await measure()
+                }
+            }
+            .foregroundStyle(isEmpty ? Color.inkTertiary : .go)
+            .disabled(isEmpty)
+        } header: {
+            SettingsHeader("Storage")
+        } footer: {
+            SettingsNote("Areas you have looked at work offline. After clearing, they load again the next time you see them. The app keeps about \(DiskCache.tileBudget / 1_000_000) MB of them. Photos and symbols are saved separately and are not counted here.")
+        }
+    }
+
+    private var text: String {
+        guard let size else { return "Measuring" }
+        return size == 0 ? "None" : Int64(size).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_GB")))
+    }
+
+    private func measure() async {
+        let folder = TileStore.root
+        size = await Task.detached(priority: .utility) { DiskCache.size(of: folder) }.value
+    }
+}

@@ -18,7 +18,7 @@ body:
     id: area
     attributes:
       label: Area
-      options: [Dashboard, Now, Map, Checklist, Story / Flowcharts, Trophies, Search, Profiles & backup, Other]
+      options: [Now, Map, Progress, Trophies, Story, Search, Ask, Playthroughs and backup, Other]
     validations:
       required: true
   - type: textarea
