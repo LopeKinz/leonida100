@@ -4,9 +4,11 @@ import SwiftUI
 struct RoadmapScreen: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
+    /// Height of the 28 pt lettering every stop starts with, 16 pt from the top. The markers sit beside it, not in the middle of the paragraph.
+    @ScaledMetric(relativeTo: .largeTitle) private var firstLine: CGFloat = 34
 
     var body: some View {
-        let steps = data.trophies.steps ?? [], play = progress.play(data)
+        let steps = data.trophies.steps ?? [], play = progress.play(data), markerY = 16 + firstLine / 2
         let platinum = data.trophies.trophies.first { $0.grade == Grade.platinum.rawValue }.map(play.state)
         DetailPage(title: "The way to platinum") {
             VStack(alignment: .leading, spacing: 12) {
@@ -21,9 +23,9 @@ struct RoadmapScreen: View {
         } content: {
             VStack(spacing: 0) {
                 ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                    StepStop(number: index + 1, step: step, isFirst: index == 0, isLast: index == steps.count - 1 && platinum == nil)
+                    StepStop(number: index + 1, step: step, isFirst: index == 0, isLast: index == steps.count - 1 && platinum == nil, markerY: markerY)
                 }
-                if let platinum { PlatinumStop(state: platinum, above: steps.isEmpty ? .none : .open) }
+                if let platinum { PlatinumStop(state: platinum, above: steps.isEmpty ? .none : .open, markerY: markerY) }
             }
             .padding(.top, 20)
             PageSection("Good to know") {
@@ -40,9 +42,10 @@ private struct StepStop: View {
     let step: RoadmapStep
     let isFirst: Bool
     let isLast: Bool
+    let markerY: CGFloat
 
     var body: some View {
-        RoadStop(above: isFirst ? .none : .open, below: isLast ? .none : .open) {
+        RoadStop(above: isFirst ? .none : .open, below: isLast ? .none : .open, markerY: markerY) {
             Text("\(number)")
                 .font(.system(size: 20, weight: .black).width(.compressed))
                 .foregroundStyle(.inkOnColor)
@@ -66,11 +69,12 @@ private struct StepStop: View {
 private struct PlatinumStop: View {
     let state: TrophyState
     let above: RoadPiece
+    let markerY: CGFloat
     @Environment(Router.self) private var router
 
     var body: some View {
         Button { router.open(.trophy(state.id)) } label: {
-            RoadStop(above: above, below: .none) {
+            RoadStop(above: above, below: .none, markerY: markerY) {
                 TrophyMedal(state: state)
             } content: {
                 HStack(spacing: 10) {

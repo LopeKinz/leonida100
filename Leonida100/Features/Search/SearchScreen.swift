@@ -50,7 +50,7 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.page, for: .navigationBar)
-        .searchable(text: $query, placement: placement, prompt: "Missions, collectibles, places")
+        .searchable(text: $query, placement: placement, prompt: "Missions, items, places")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember() }
         .onChange(of: router.paths[.search]?.isEmpty) { _, isEmpty in if isEmpty == false { remember() } }

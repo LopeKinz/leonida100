@@ -140,16 +140,15 @@ struct SegmentedSwitch<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(.horizontal, 3)
         .background(.well, in: Capsule())
         .sensoryFeedback(.selection, trigger: selection)
-        .accessibilityRepresentation {
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
-            }
-        }
+        // The buttons themselves, not a stand-in: Voice Control and UI tests tap what they find here.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
     }
 }
 

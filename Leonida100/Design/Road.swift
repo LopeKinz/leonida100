@@ -8,6 +8,8 @@ enum RoadPiece { case none, open, lit }
 struct RoadStop<Marker: View, Content: View>: View {
     let above: RoadPiece
     let below: RoadPiece
+    /// How far down the middle of the marker is, to put it beside the first line of a long text; nil = halfway.
+    var markerY: CGFloat?
     @ViewBuilder let marker: Marker
     @ViewBuilder let content: Content
 
@@ -16,15 +18,15 @@ struct RoadStop<Marker: View, Content: View>: View {
     private let inset = Space.margin - 7
 
     var body: some View {
-        HStack(spacing: 10) {
-            marker.frame(width: column)
+        HStack(alignment: markerY == nil ? .center : .top, spacing: 10) {
+            marker.frame(width: column).alignmentGuide(.top) { $0.height / 2 - (markerY ?? $0.height / 2) }
             content.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, inset)
         .padding(.trailing, Space.margin)
         .background(alignment: .leading) {
             VStack(spacing: 0) {
-                RoadSegment(piece: above)
+                RoadSegment(piece: above).frame(height: markerY)
                 RoadSegment(piece: below)
             }
             .frame(width: column)

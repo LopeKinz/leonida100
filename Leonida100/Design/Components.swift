@@ -169,8 +169,12 @@ struct CountBar: View {
     var body: some View {
         GeometryReader { geometry in
             let all = max(total ?? needed, needed, 1), width = geometry.size.width
-            let need = width * CGFloat(needed) / CGFloat(all)
-            let filled = value <= 0 ? 0 : max(8, width * CGFloat(min(value, all)) / CGFloat(all))
+            // One or two spares would be a sliver without stripes, so the hatched part gets at least 14 pt.
+            let need = all > needed ? max(0, min(width * CGFloat(needed) / CGFloat(all), width - 3 - 14)) : width
+            // Each part fills by its own share: the green ends where the needed part ends once you have enough.
+            let done = CGFloat(min(value, needed)) / CGFloat(max(needed, 1))
+            let extra = CGFloat(max(0, min(value, all) - needed)) / CGFloat(max(all - needed, 1))
+            let filled = value <= 0 ? 0 : max(8, need * done + (width - need) * extra)
             ZStack(alignment: .leading) {
                 if all > needed {
                     HazardStripes(stripe: 2.5)

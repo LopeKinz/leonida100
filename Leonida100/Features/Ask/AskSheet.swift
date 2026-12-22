@@ -128,7 +128,7 @@ private struct AskScreen: View {
 
     private var composer: some View {
         HStack(spacing: 10) {
-            TextField("Your question", text: $draft, prompt: Text("Ask about a mission, place or trophy").foregroundStyle(.inkTertiary))
+            TextField("Your question", text: $draft, prompt: Text("Mission, place or trophy").foregroundStyle(.inkTertiary))
                 .focused($isTyping)
                 .submitLabel(.send)
                 .onSubmit { send(draft, topic: nil) }
