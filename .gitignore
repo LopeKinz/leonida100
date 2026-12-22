@@ -9,3 +9,7 @@ DerivedData/
 data/
 test.txt
 Leonida100/Info.plist
+tools/preview/states/
+
+# Local type-check against stubs of Apple's frameworks (Windows, no Xcode).
+tools/typecheck/

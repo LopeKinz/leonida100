@@ -1,0 +1,73 @@
+# Pictures of the app in the simulator. Publishes nothing: the result is an artifact to look at.
+# Start it by hand or by pushing to the branch "preview".
+name: Preview in the simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone 17 Pro
+            type: com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
+          - device: iPhone SE (3rd generation)
+            type: com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+    steps:
+      - uses: actions/checkout@v4
+
+      # The data repository's branch "preview" if there is one, else its published data.
+      - name: Fetch data
+        run: |
+          git clone --depth 1 --branch preview https://github.com/LopeKinz/leonida100-data data-repo 2>/dev/null \
+            || git clone --depth 1 https://github.com/LopeKinz/leonida100-data data-repo
+          mv data-repo/data data && test -f data/manifest.json
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec project-preview.yml
+          python3 tools/preview/states.py data tools/preview/states
+
+      - name: Simulator
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS'][-1])")
+          echo "UDID=$(xcrun simctl create preview '${{ matrix.type }}' "$RUNTIME")" >> "$GITHUB_ENV"
+
+      - name: Walk through the app
+        run: |
+          set -o pipefail
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
+          xcodebuild test -project Leonida100.xcodeproj -scheme Preview -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: .*Leonida100/|PREVIEW:|Test Case|\*\*" || true
+          ls /tmp/preview | head -200
+          test -n "$(ls /tmp/preview/*.png 2>/dev/null)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-${{ matrix.device }}
+          path: |
+            /tmp/preview
+            xcodebuild.log

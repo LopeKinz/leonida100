@@ -61,6 +61,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -110,6 +111,7 @@ jobs:
             echo "## Changes"
             echo "${CHANGES:-- No code changes (rebuild)}"
             echo
+            echo "Build: ${{ github.run_number }} (the number in the app under Settings, About)"
             echo "Commit: $GITHUB_SHA"
             echo "Built on: ${{ matrix.runner }}, $(xcodebuild -version | sed -n 1p)"
           } > notes.md
