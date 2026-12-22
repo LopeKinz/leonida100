@@ -1,0 +1,191 @@
+import Foundation
+
+enum SearchKind: Int, CaseIterable, Sendable {
+    case categories, missions, entries, missables, trophies, choices, places
+
+    var name: String {
+        switch self {
+        case .categories: return "Categories"
+        case .missions: return "Missions"
+        case .entries: return "Checklist entries"
+        case .missables: return "Can be missed"
+        case .trophies: return "Trophies"
+        case .choices: return "Choices"
+        case .places: return "Places"
+        }
+    }
+}
+
+struct SearchHit: Identifiable, Sendable {
+    /// Unique across all kinds.
+    let id: String
+    let kind: SearchKind
+    let title: String
+    let detail: String?
+    /// nil for a place, which opens its own list.
+    let route: Route?
+
+    init(_ kind: SearchKind, id: String, title: String, detail: String?, route: Route?) {
+        self.id = "\(kind.rawValue)-\(id)"
+        self.kind = kind
+        self.title = title
+        self.detail = detail
+        self.route = route
+    }
+
+    init(_ mission: Mission, data: GameData) {
+        self.init(.missions, id: mission.id, title: mission.name,
+                  detail: [data.chapter(mission.chapter)?.shortLabel, mission.region].compactMap { $0 }.joined(separator: ", "), route: .mission(mission.id))
+    }
+
+    init(_ item: Item, data: GameData) {
+        self.init(.entries, id: item.id, title: item.title,
+                  detail: [data.category(ofItem: item.id)?.name, item.region].compactMap { $0 }.joined(separator: ", "), route: .item(item.id))
+    }
+
+    init(_ missable: Missable) {
+        self.init(.missables, id: missable.id, title: missable.title, detail: missable.deadline, route: .missable(missable.id))
+    }
+}
+
+/// Everything that can be found, with its texts prepared once: no case, no accents, no punctuation.
+/// Every word of the query has to occur, in any order. Names count more than places, places more than descriptions.
+/// Only when nothing fits, words written together or with one wrong letter are accepted.
+struct SearchIndex: Sendable {
+    struct Group: Identifiable, Sendable {
+        let kind: SearchKind
+        let hits: [SearchHit]
+        var id: SearchKind { kind }
+    }
+
+    private struct Entry: Sendable {
+        let hit: SearchHit
+        /// Each starts with a space, so " word" finds the beginning of a word; place and text end with one too.
+        let name: String
+        let place: String
+        let text: String
+
+        init(_ hit: SearchHit, place: [String?] = [], text: [String?] = []) {
+            self.hit = hit
+            name = SearchIndex.plain(hit.title)
+            self.place = SearchIndex.plain(place.compactMap { $0 }.joined(separator: " ")) + " "
+            self.text = SearchIndex.plain(text.compactMap { $0 }.joined(separator: " ")) + " "
+        }
+
+        /// 0 is the best match, nil none.
+        func rank(_ phrase: String, _ words: [String]) -> Int? {
+            if name == phrase { return 0 }
+            if name.hasPrefix(phrase) { return 1 }
+            if words.allSatisfy({ name.contains(" " + $0) }) { return 2 }
+            // Single letters are in every text, and "13" is not meant to find 113 or "130 m south".
+            let isNumber = words.allSatisfy { Int($0) != nil }
+            if !isNumber, words.allSatisfy({ $0.count == 1 }) { return nil }
+            let parts = words.map { word -> (name: String, rest: String) in
+                if Int(word) != nil { return (" " + word, " " + word + " ") }
+                return word.count < 3 ? (" " + word, " " + word) : (word, word)
+            }
+            if parts.allSatisfy({ name.contains($0.name) }) { return 3 }
+            if parts.allSatisfy({ name.contains($0.name) || place.contains($0.rest) }) { return 4 }
+            if !isNumber, parts.allSatisfy({ name.contains($0.name) || place.contains($0.rest) || text.contains($0.rest) }) { return 5 }
+            return nil
+        }
+
+        /// "minigolf" for "mini golf", "turist" for "tourist".
+        func looseRank(_ words: [String]) -> Int? {
+            let joined = words.joined()
+            guard joined.count > 3 else { return nil }
+            if name.replacingOccurrences(of: " ", with: "").contains(joined) { return 6 }
+            let known = (name + place).split(separator: " ")
+            if words.allSatisfy({ word in known.contains { $0 == word || word.count > 3 && SearchIndex.isTypo(word, of: $0) } }) { return 7 }
+            return place.replacingOccurrences(of: " ", with: "").contains(joined) ? 8 : nil
+        }
+    }
+
+    /// The data this was built from.
+    let source: ObjectIdentifier
+    private let entries: [Entry]
+
+    init(data: GameData) {
+        source = ObjectIdentifier(data)
+        var entries: [Entry] = []
+        for category in data.checklist.categories {
+            entries.append(Entry(SearchHit(.categories, id: category.id, title: category.name, detail: nil, route: .category(category.id)), text: [category.summary]))
+            for item in data.items(in: category.id) {
+                entries.append(Entry(SearchHit(item, data: data), place: [category.name, item.kind, item.group, item.region, item.location, item.character],
+                                     text: [item.goal, item.reward, item.tip]))
+            }
+        }
+        for mission in data.missions {
+            entries.append(Entry(SearchHit(mission, data: data),
+                                 place: ["mission \(mission.number)", data.chapter(mission.chapter)?.label, mission.region, mission.area, mission.giver, mission.character],
+                                 text: [mission.description]))
+        }
+        for missable in data.missables {
+            entries.append(Entry(SearchHit(missable), place: [missable.location?.label, missable.character], text: [missable.deadline, missable.consequence, missable.trigger]))
+        }
+        for trophy in data.trophies.trophies {
+            entries.append(Entry(SearchHit(.trophies, id: trophy.id, title: trophy.name, detail: trophy.description, route: .trophy(trophy.id)),
+                                 place: [trophy.grade, "trophy"], text: [trophy.description, trophy.howToGet]))
+        }
+        let charts = Set(data.choices.flowcharts.map(\.chapter))
+        for decision in data.choices.decisions {
+            // A choice outside the story missions is shown in the flowchart of its chapter.
+            guard let route = data.mission(decision.missionId).map({ Route.mission($0.id) }) ?? (charts.contains(decision.chapter) ? .flowchart(chapter: decision.chapter) : nil) else { continue }
+            let options = decision.options.map(\.choice)
+            entries.append(Entry(SearchHit(.choices, id: decision.id, title: decision.title ?? decision.mission, detail: options.joined(separator: " or "), route: route),
+                                 place: [decision.mission], text: options))
+        }
+        for (index, place) in data.mapPlaces.enumerated() {
+            entries.append(Entry(SearchHit(.places, id: "\(index)", title: place.name, detail: place.kind.capitalized, route: nil)))
+        }
+        self.entries = entries
+    }
+
+    /// Hits by type, the type with the best hit first.
+    func search(_ query: String) -> [Group] {
+        let phrase = Self.plain(query), words = phrase.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return [] }
+        var hits = entries.compactMap { entry in entry.rank(phrase, words).map { (rank: $0, hit: entry.hit) } }
+        if hits.isEmpty { hits = entries.compactMap { entry in entry.looseRank(words).map { (rank: $0, hit: entry.hit) } } }
+        let found = Dictionary(grouping: hits, by: \.hit.kind)
+        let groups = found.map { kind, hits -> (best: Int, group: Group) in
+            let sorted = hits.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)
+            return (sorted[0].rank, Group(kind: kind, hits: sorted.map(\.hit)))
+        }
+        return groups.sorted { ($0.best, $0.group.kind.rawValue) < ($1.best, $1.group.kind.rawValue) }.map(\.group)
+    }
+
+    /// Missions and entries whose place or name mentions this one.
+    func contents(ofPlace name: String) -> [Group] {
+        let name = Self.plain(name) + " "
+        return [SearchKind.missions, .entries].compactMap { kind in
+            let hits = entries.filter { $0.hit.kind == kind && ($0.place.contains(name) || ($0.name + " ").contains(name)) }.map(\.hit)
+            return hits.isEmpty ? nil : Group(kind: kind, hits: hits)
+        }
+    }
+
+    /// One letter wrong, missing, too many, or two swapped.
+    static func isTypo(_ word: String, of other: Substring) -> Bool {
+        guard abs(word.utf8.count - other.utf8.count) < 2 else { return false }
+        var a = word[...], b = other
+        while let letter = a.first, letter == b.first { a.removeFirst(); b.removeFirst() }
+        while let letter = a.last, letter == b.last { a.removeLast(); b.removeLast() }
+        return (a.count < 2 && b.count < 2) || (a.count == 2 && b.count == 2 && a.first == b.last && a.last == b.first)
+    }
+
+    /// "Jason's Café, 24/7" as " jasons cafe 24 7".
+    static func plain(_ text: String) -> String {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US"))
+        var result = "", gap = true
+        for character in folded.unicodeScalars where !"'’‘`´".unicodeScalars.contains(character) {
+            if CharacterSet.alphanumerics.contains(character) {
+                if gap { result.append(" ") }
+                gap = false
+                result.unicodeScalars.append(character)
+            } else {
+                gap = true
+            }
+        }
+        return result
+    }
+}

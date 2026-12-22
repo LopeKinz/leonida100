@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// Before anything is typed: earlier searches, what can be started now, and every category by its symbol.
+struct SearchStart: View {
+    let data: GameData
+    let recent: [String]
+    let search: (String) -> Void
+    let clear: () -> Void
+
+    var body: some View {
+        if !recent.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+                SectionHeader("Recent")
+                Button(action: clear) {
+                    Text("Clear").font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary).frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.row)
+                .padding(.trailing, Space.margin)
+                .accessibilityLabel("Clear recent searches")
+            }
+            .padding(.top, 14)
+            ForEach(recent, id: \.self) { text in
+                Button { search(text) } label: {
+                    Label(text, systemImage: "clock.arrow.circlepath")
+                        .foregroundStyle(.ink)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                }
+                .buttonStyle(.row)
+                .padding(.horizontal, Space.margin)
+                .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin) }
+            }
+        }
+        OpenNow(data: data)
+        PageSection("Browse") { CategoryGrid(data: data) }
+    }
+}
+
+private struct OpenNow: View {
+    let data: GameData
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    private var hits: [SearchHit] {
+        let play = progress.play(data)
+        let ending = play.deadlines.prefix(2).map { deadline -> SearchHit in
+            switch deadline {
+            case .missable(let missable): return SearchHit(missable)
+            case .quest(let quest): return SearchHit(quest, data: data)
+            }
+        }
+        return play.nextMissions.prefix(2).map { SearchHit($0, data: data) } + ending + play.openSideQuests.prefix(2).map { SearchHit($0, data: data) }
+    }
+
+    var body: some View {
+        let hits = hits
+        if !hits.isEmpty {
+            PageSection("Open now") {
+                VStack(spacing: 0) {
+                    ForEach(hits) { hit in HitRow(data: data, hit: hit) { if let route = hit.route { router.open(route) } } }
+                }
+            }
+        }
+    }
+}
+
+private struct CategoryGrid: View {
+    let data: GameData
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 96
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : width), spacing: 10, alignment: .top)], spacing: 18) {
+            ForEach(data.checklist.categories) { category in
+                Button { router.open(.category(category.id)) } label: {
+                    VStack(spacing: 8) {
+                        SymbolDisc(category, data: data, size: 52)
+                        Text(category.name)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.ink)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.row)
+                .accessibilityLabel(category.name)
+            }
+        }
+        .padding(.horizontal, Space.margin)
+    }
+}
