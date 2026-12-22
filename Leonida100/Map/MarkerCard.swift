@@ -1,0 +1,250 @@
+import SwiftUI
+
+/// The selected marker: what it is, where exactly, Found, and the way to the next one.
+struct MarkerCard: View {
+    let data: GameData
+    let model: MapModel
+    let marker: MapMarker
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var next: MapMarker?
+    @State private var entry: Item?
+    /// Falls back by itself, also when a scroll view takes the drag over.
+    @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.25))) private var pull: CGFloat = 0
+    @State private var isPhotoLarge = false
+
+    /// The entry, else the list the marker counts for (a shooting range hosts 18 challenges).
+    private var route: Route? { marker.route ?? entry.map { .item($0.id) } ?? marker.layer?.category.map { .category($0) } }
+
+    var body: some View {
+        let isFound = progress.play(data).isFound(marker.point)
+        VStack(spacing: 14) {
+            Capsule().fill(.track).frame(width: 38, height: 5).padding(.bottom, -4)
+                .contentShape(.accessibility, Rectangle().inset(by: -20))
+                .accessibilityElement()
+                .accessibilityLabel("Close")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { close() }
+            ViewThatFits(in: .vertical) {
+                MarkerFacts(data: data, marker: marker, isPhotoLarge: $isPhotoLarge)
+                ScrollView { MarkerFacts(data: data, marker: marker, isPhotoLarge: $isPhotoLarge) }
+            }
+            buttons(isFound)
+            if let next {
+                Button { model.goOn(to: next) } label: { nextLabel(next) }
+                    .buttonStyle(.row)
+                    .accessibilityLabel("Next: \(next.name(data)), \(MapDistance.text(from: marker.position, to: next.position))")
+                    .accessibilityHint("Moves the map there")
+                    .padding(.vertical, -6)
+            }
+        }
+        .padding(EdgeInsets(top: 10, leading: 16, bottom: 16, trailing: 16))
+        .background(.page, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .shadow(color: Color.well.opacity(0.6), radius: 20, y: -4)
+        .contentShape(Rectangle())
+        .offset(y: max(0, pull))
+        .gesture(swipe)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.cardResized(to: $0) }
+        .onChange(of: marker.id, initial: true) {
+            entry = marker.entry(data)
+            isPhotoLarge = false
+            findNext()
+        }
+        .onChange(of: progress.active.checked) { findNext() }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { close() }
+    }
+
+    @ViewBuilder private func buttons(_ isFound: Bool) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        if marker.point.id != nil || route != nil {
+            layout {
+                if let layer = marker.layer, marker.point.id != nil {
+                    foundButton(isFound, layer: layer)
+                    if let route { Button("Details") { router.open(route) }.buttonStyle(.secondary) }
+                } else if let route {
+                    Button("Details") { router.open(route) }.buttonStyle(.primary)
+                }
+            }
+        }
+    }
+
+    private func foundButton(_ isFound: Bool, layer: MapLayerInfo) -> some View {
+        Button {
+            progress.tick(marker.point, layer: layer, data: data)
+            // This button takes it back in the same place; the notice would cover the card.
+            if let undo = progress.undo { progress.dismissUndo(undo.id) }
+        } label: {
+            Label { Text("Found") } icon: {
+                Image(systemName: isFound ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isFound ? Color.go : .inkOnColor)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .buttonStyle(FoundButtonStyle(isFound: isFound))
+        .accessibilityValue(isFound ? "Yes" : "No")
+        .accessibilityAddTraits(.isToggle)
+    }
+
+    private func nextLabel(_ next: MapMarker) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "location.fill").foregroundStyle(.go).accessibilityHidden(true)
+            // The largest text sizes leave no room for a long name between symbol and distance; the card there has it.
+            Text(typeSize.isAccessibilitySize ? "Next" : "Next: \(next.name(data))").foregroundStyle(.ink).multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            Text(MapDistance.text(from: marker.position, to: next.position)).foregroundStyle(.inkSecondary).monospacedDigit()
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 6)
+        .frame(minHeight: 44)
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($pull) { value, pull, _ in pull = value.translation.height }
+            .onEnded { if $0.translation.height > 70 || $0.predictedEndTranslation.height > 160 { close() } }
+    }
+
+    private func close() { model.selection = nil }
+
+    /// The nearest marker of the same layer that is still open.
+    private func findNext() {
+        guard let layer = marker.layer, marker.point.id != nil else { next = nil; return }
+        let play = progress.play(data)
+        var best: MapPoint?, shortest = Double.infinity
+        for point in data.points[layer.key] ?? [] where point.id != marker.point.id {
+            let distance = hypot(point.x - marker.point.x, point.y - marker.point.y)
+            if distance < shortest, !play.isFound(point) { best = point; shortest = distance }
+        }
+        next = best.map { MapMarker($0, layer: layer) }
+    }
+}
+
+/// Asks for a tap while open, steps back once found. One button, so VoiceOver stays on it.
+private struct FoundButtonStyle: ButtonStyle {
+    let isFound: Bool
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if isFound { SecondaryButtonStyle().makeBody(configuration: configuration) } else { PrimaryButtonStyle().makeBody(configuration: configuration) }
+    }
+}
+
+/// Photo or symbol, name, place, directions and door code.
+private struct MarkerFacts: View {
+    let data: GameData
+    let marker: MapMarker
+    @Binding var isPhotoLarge: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AccessibilityFocusState private var isRead: Bool
+
+    private var photo: URL? { marker.point.images?.lazy.compactMap { Net.loadable($0) }.first }
+    private var item: Item? { data.item(of: marker.point) }
+
+    /// Exact if the entry names its place, else the nearest name on the map within 2.5 km.
+    private var place: String? {
+        if marker.layer == nil { return marker.point.desc }
+        if let region = item?.region { return region }
+        let named = data.mapPlaces.filter { ["city", "town", "district", "place"].contains($0.kind) }
+            .map { (name: $0.name, distance: hypot($0.x - marker.point.x, $0.y - marker.point.y)) }
+            .min { $0.distance < $1.distance }
+        guard let named, named.distance < 2500 / MapDistance.metres else { return nil }
+        return "Near \(named.name)"
+    }
+
+    private var directions: String? { marker.layer == nil ? nil : marker.point.desc ?? item?.location }
+
+    var body: some View {
+        let isStacked = isPhotoLarge || typeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        layout {
+            if let photo {
+                Button { withAnimation(.snappy(duration: 0.3)) { isPhotoLarge.toggle() } } label: {
+                    RemotePhoto(url: photo)
+                        .frame(maxWidth: isStacked ? .infinity : 124)
+                        .frame(height: isPhotoLarge ? 184 : 100)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Photo of the place")
+                .accessibilityHint(isPhotoLarge ? "Makes it smaller" : "Makes it larger")
+            } else if let layer = marker.layer {
+                SymbolDisc(url: data.iconURL(layer), fallback: layer.isWildlife ? "pawprint.fill" : "mappin", size: 52)
+            }
+            text.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            let name = marker.name(data)
+            Text(name).signFont(32).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($isRead)
+                // VoiceOver goes on in the card once it is in place.
+                .task(id: marker.id) {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if !Task.isCancelled { isRead = true }
+                }
+            if let place { Text(place).placeFont(.body).foregroundStyle(.inkSecondary) }
+            if let layer = marker.layer {
+                let kind = layer.isWildlife ? "Lives around here" : layer.name
+                if kind != name { Text(kind).font(.footnote).foregroundStyle(.inkTertiary) }
+            }
+            if let directions, !directions.isEmpty { Text(directions).font(.subheadline).foregroundStyle(.ink).padding(.top, 2) }
+            if let code = marker.point.code {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Door code").font(.subheadline).foregroundStyle(.inkSecondary)
+                    Text(code).signFont(28).foregroundStyle(.ink).textSelection(.enabled)
+                }
+                .padding(.top, 2)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Markers that stay on one spot at every zoom.
+struct PileSheet: View {
+    let data: GameData
+    let model: MapModel
+    let markers: [MapMarker]
+    @Environment(ProgressStore.self) private var progress
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let play = progress.play(data)
+        NavigationStack {
+            List(markers) { marker in
+                let isFound = play.isFound(marker.point), name = marker.name(data)
+                Button {
+                    dismiss()
+                    model.go(to: marker)
+                } label: {
+                    HStack(spacing: 14) {
+                        if let layer = marker.layer { SymbolDisc(url: data.iconURL(layer), fallback: "mappin") }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(name).font(.body.weight(.semibold)).foregroundStyle(isFound ? .inkTertiary : .ink)
+                            if let layer = marker.layer, layer.name != name { Text(layer.name).font(.subheadline).foregroundStyle(.inkSecondary) }
+                        }
+                        Spacer(minLength: 0)
+                        if isFound { Image(systemName: "checkmark.circle.fill").foregroundStyle(.go).accessibilityLabel("Found") }
+                    }
+                    .frame(minHeight: 52)
+                }
+                .buttonStyle(.row)
+                .listRowBackground(Color.page)
+                .listRowSeparatorTint(.hairline)
+            }
+            .listStyle(.plain)
+            .pageBackground()
+            .navigationTitle("\(markers.count) in one spot")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(.page)
+    }
+}

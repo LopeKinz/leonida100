@@ -1,0 +1,250 @@
+import SwiftUI
+
+struct MapScreen: View {
+    let data: GameData
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @Environment(DataStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var model = MapModel()
+    @State private var isChoosing = false
+
+    /// Everything the markers depend on.
+    private struct FieldKey: Equatable {
+        let data: ObjectIdentifier
+        let layers: Set<String>
+        let focus: MapFocus?
+        let hideFound: Bool
+        let checked: Set<String>
+    }
+
+    private struct SpawnKey: Equatable {
+        let data: ObjectIdentifier
+        let layers: Set<String>
+        let loaded: Int
+    }
+
+    var body: some View {
+        if data.map == nil {
+            EmptyHint(title: "No map data", text: "Check for new data in Settings.", symbol: "map.fill").pageBackground()
+        } else {
+            map
+        }
+    }
+
+    private var map: some View {
+        let checked = progress.active.checked, animals = model.spawnLayers(data, checked: checked)
+        return ZStack {
+            Group {
+                MapCanvas(data: data, model: model).accessibilityHidden(true)
+                MapScroller(model: model).accessibilityHidden(true)
+                SpokenMap(data: data, model: model)
+            }
+            .ignoresSafeArea()
+            LinearGradient(colors: [.page.opacity(0.75), .page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 120)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            MapControls(data: data, model: model, isLoading: store.loadingLayers) { isChoosing = true }
+            bottom(hasAnimals: !animals.isEmpty)
+        }
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { model.safeAreaChanged(to: $0) }
+        .toolbar(.hidden, for: .navigationBar)
+        .modifier(OpaqueTabBar())
+        .sensoryFeedback(.selection, trigger: model.selection?.id) { $1 != nil }
+        .sheet(isPresented: $isChoosing) { LayersSheet(data: data, model: model) }
+        .sheet(item: Bindable(model).pile) { PileSheet(data: data, model: model, markers: $0.markers) }
+        // Taken over at once, so asking for the same place again later works too.
+        .onChange(of: router.mapFocus, initial: true) { _, focus in
+            guard let focus else { return }
+            router.mapFocus = nil
+            isChoosing = false
+            model.show(focus, data: data)
+        }
+        // The way out to the whole state without a second finger.
+        .onChange(of: router.scrollToTop[.map]) { model.showWholeState() }
+        .task(id: FieldKey(data: ObjectIdentifier(data), layers: model.layers(data), focus: model.focus, hideFound: model.hideFound, checked: checked)) {
+            await model.load(data, checked: checked)
+        }
+        .task(id: SpawnKey(data: ObjectIdentifier(data), layers: animals, loaded: store.spawns.count)) {
+            store.loadLayers(animals)
+            await model.loadSpawns(animals, data: data, from: store.spawns)
+        }
+    }
+
+    private func bottom(hasAnimals: Bool) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 190)
+            if let marker = model.selection {
+                MarkerCard(data: data, model: model, marker: marker)
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .layoutPriority(1)
+                    .accessibilitySortPriority(1)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            } else {
+                MapNotes(data: data, model: model, isEmpty: model.isReady && model.field.isEmpty && model.focusMarkers.isEmpty && !hasAnimals) { isChoosing = true }
+                    .transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: model.selection == nil)
+    }
+}
+
+/// What is shown (opens the layers) at the left; found markers and day or night at the right.
+private struct MapControls: View {
+    let data: GameData
+    let model: MapModel
+    let isLoading: Bool
+    let choose: () -> Void
+
+    private var title: String {
+        switch model.focus {
+        case nil: return model.ownLayers == nil ? "Default layers" : "My layers"
+        case .category(let id): return data.category(id)?.name ?? "Category"
+        case .item(let id): return data.item(id)?.title ?? "Entry"
+        case .mission(let id): return data.mission(id)?.name ?? "Mission"
+        case .missable(let id): return data.missable(id)?.title ?? "Entry"
+        case .place(let name): return name
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            HStack(spacing: 0) {
+                Button(action: choose) {
+                    HStack(spacing: 8) {
+                        if isLoading { ProgressView().tint(.ink).accessibilityLabel("Loading animals") } else { Image(systemName: "square.3.layers.3d").accessibilityHidden(true) }
+                        Text(title).lineLimit(4).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, model.focus == nil ? 16 : 4)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityHint("Opens the map layers")
+                if model.focus != nil {
+                    Button { model.leaveFocus() } label: {
+                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).foregroundStyle(.inkSecondary).frame(width: 46, height: 48).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Back to my layers")
+                }
+            }
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(.ink)
+            .buttonStyle(.plain)
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                toggle("Hide found", symbol: model.hideFound ? "eye.slash.fill" : "eye.fill", isOn: model.hideFound) { model.hideFound.toggle() }
+                toggle("Day map", symbol: model.isDay ? "sun.max.fill" : "moon.fill", isOn: model.isDay) { model.isDay.toggle() }
+            }
+            .buttonStyle(.plain)
+            .floatingGlass(in: Capsule())
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        // Read before the up to 60 markers of the map.
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(2)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .sensoryFeedback(.selection, trigger: model.hideFound)
+        .sensoryFeedback(.selection, trigger: model.isDay)
+    }
+
+    private func toggle(_ title: String, symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(isOn ? Color.go : .ink)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// Above the tab bar while nothing is selected: what is missing, and whose map this is.
+private struct MapNotes: View {
+    let data: GameData
+    let model: MapModel
+    let isEmpty: Bool
+    let choose: () -> Void
+
+    private var isOffline: Bool {
+        guard let tiles = data.map?.tiles, let url = Net.loadable(model.isDay ? tiles.day : tiles.night) else { return false }
+        return TileStore.shared(url).isOffline
+    }
+
+    private var hasNoLayers: Bool { model.focus == nil && model.layers(data).isEmpty }
+
+    private var emptyText: String {
+        if model.hideFound && !hasNoLayers { return "Nothing open is left here." }
+        return model.focus == nil ? "No layers are shown." : "No places are known for this yet."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if isEmpty {
+                note(emptyText, symbol: "mappin.slash") {
+                    if model.hideFound && !hasNoLayers {
+                        Button { model.hideFound = false } label: { noteAction("Show found") }
+                    } else if model.focus == nil {
+                        Button(action: choose) { noteAction("Choose layers") }
+                    }
+                }
+            }
+            if isOffline {
+                note("Offline. Parts of the map you have not seen before stay empty.", symbol: "wifi.slash") { EmptyView() }
+            }
+            if let map = data.map, let url = webURL(map.sourceUrl) {
+                Link(destination: url) {
+                    Text("Map: \(map.source)")
+                        .font(.footnote)
+                        .foregroundStyle(model.isDay ? Color.ink : .inkSecondary)
+                        .shadow(color: .page, radius: 2)
+                        .shadow(color: .page, radius: 2)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.margin)
+    }
+
+    private func noteAction(_ text: String) -> some View { Text(text).frame(minHeight: 44).contentShape(Rectangle()) }
+
+    private func note<Action: View>(_ text: String, symbol: String, @ViewBuilder action: () -> Action) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(.caution).accessibilityHidden(true)
+            Text(text).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
+            action().font(.subheadline.weight(.bold)).foregroundStyle(.go).buttonStyle(.plain)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .frame(minHeight: 48)
+        .background(.page, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Before iOS 26 the tab bar would be clear over the map.
+private struct OpaqueTabBar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+        } else {
+            content.toolbarBackground(Color.page, for: .tabBar).toolbarBackground(.visible, for: .tabBar)
+        }
+    }
+}

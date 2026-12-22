@@ -1,0 +1,144 @@
+import SwiftUI
+
+/// Everything that moves with the map. Nothing outside this file reads the camera.
+struct MapCanvas: View {
+    let data: GameData
+    let model: MapModel
+
+    var body: some View {
+        let camera = model.camera, isDay = model.isDay
+        ZStack {
+            TileLayer(data: data, camera: camera, isDay: isDay)
+                .saturation(isDay ? 1 : 1.12)
+                .brightness(isDay ? 0 : 0.035)
+            Canvas { context, size in
+                MapArt.names(context, size: size, camera: camera, places: data.mapPlaces, isDay: isDay)
+            }
+            MarkerCanvas(data: data, model: model)
+        }
+        .accessibilityIgnoresInvertColors()
+    }
+}
+
+private struct MarkerCanvas: View {
+    let data: GameData
+    let model: MapModel
+    @Environment(ProgressStore.self) private var progress
+    private let symbols = SymbolStore.shared
+
+    var body: some View {
+        let camera = model.camera, field = model.field, spawns = model.spawns, selection = model.selection, focused = model.focusMarkers
+        let play = progress.play(data), revision = symbols.revision
+        Canvas { context, size in
+            _ = revision
+            drawSpawns(context, size, camera, spawns)
+            let view = camera.visible(in: size, margin: 30)
+            field.forEach(in: view, zoom: camera.zoom) { node in
+                guard view.contains(CGPoint(x: node.x, y: node.y)) else { return }
+                let image = node.count == 1
+                    ? MarkerSprites.shared.marker(field.layer(of: node), isFound: node.found == 1, data: data)
+                    : MarkerSprites.shared.cluster(count: Int(node.count), found: Int(node.found))
+                context.draw(Image(uiImage: image), at: camera.screen(node.x, node.y, in: size))
+            }
+            for marker in focused where marker.id != selection?.id {
+                let center = camera.screen(marker.position, in: size)
+                draw(marker, context, at: center, play: play)
+                context.stroke(MapArt.circle(center, 21), with: .color(.caution), lineWidth: 2)
+            }
+            if let selection {
+                let center = camera.screen(selection.position, in: size)
+                draw(selection, context, at: center, play: play)
+                context.stroke(MapArt.circle(center, 26), with: .color(.well.opacity(0.7)), lineWidth: 6)
+                context.stroke(MapArt.circle(center, 26), with: .color(.caution), lineWidth: 3)
+            }
+        }
+    }
+
+    private func draw(_ marker: MapMarker, _ context: GraphicsContext, at center: CGPoint, play: Playthrough) {
+        if let layer = marker.layer {
+            let image = MarkerSprites.shared.marker(layer, isFound: play.isFound(marker.point), data: data)
+            context.draw(Image(uiImage: image), at: center)
+        } else {
+            MapArt.pin(context, at: center)
+        }
+    }
+
+    private func drawSpawns(_ context: GraphicsContext, _ size: CGSize, _ camera: MapCamera, _ spawns: SpawnField) {
+        var paths: [UInt16: Path] = [:]
+        let view = camera.visible(in: size, margin: 4), radius = camera.zoom < 12 ? 2.0 : 3.0
+        spawns.forEach(in: view, zoom: camera.zoom) { dot in
+            let x = Double(dot.x), y = Double(dot.y)
+            guard view.contains(CGPoint(x: x, y: y)) else { return }
+            let center = camera.screen(x, y, in: size)
+            paths[dot.layer, default: Path()].addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        }
+        for (layer, path) in paths { context.fill(path, with: .color(spawns.layers[Int(layer)].dotColor)) }
+    }
+}
+
+/// The map for VoiceOver: markers and clusters of the resting view, zoom and scroll actions.
+struct SpokenMap: View {
+    let data: GameData
+    let model: MapModel
+    @Environment(ProgressStore.self) private var progress
+    @Environment(\.accessibilityVoiceOverEnabled) private var isSpeaking
+    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitching
+
+    var body: some View {
+        ZStack {
+            if isSpeaking || isSwitching {
+                // An element of its own: actions on the container could not be reached.
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel("Map")
+                    .accessibilityZoomAction { model.zoom(by: $0.direction == .zoomIn ? 1 : -1) }
+                    .accessibilityAction(named: "Zoom in") { model.zoom(by: 1) }
+                    .accessibilityAction(named: "Zoom out") { model.zoom(by: -1) }
+                ForEach(model.spokenNodes, id: \.node.first) { node, position in
+                    element(node).position(position)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .contain)
+        .accessibilityScrollAction { model.scroll($0) }
+    }
+
+    @ViewBuilder private func element(_ node: MarkerField.Node) -> some View {
+        let area = Color.clear.frame(width: 44, height: 44).accessibilityElement().accessibilityAddTraits(.isButton)
+        if node.count == 1 {
+            let marker = model.field.marker(of: node), isFound = node.found == 1, name = marker.name(data), kind = model.field.layer(of: node).name
+            area
+                .accessibilityLabel(name == kind ? name : "\(name), \(kind)")
+                .accessibilityValue(isFound ? "Found" : "Open")
+                .accessibilityAction { model.open(node) }
+                .accessibilityAction(named: isFound ? "Mark as open" : "Mark as found") {
+                    if let layer = marker.layer { progress.tick(marker.point, layer: layer, data: data) }
+                }
+        } else {
+            area
+                .accessibilityLabel("\(node.count) places")
+                .accessibilityValue("\(node.found) found")
+                .accessibilityHint("Zooms in")
+                .accessibilityAction { model.open(node) }
+        }
+    }
+}
+
+extension MapMarker {
+    /// The checklist entry behind it, by marker or, for species and models, by layer. An entry of the
+    /// layer's own category comes first (the animal, not a challenge about it); nil if several share the layer.
+    func entry(_ data: GameData) -> Item? {
+        guard let layer else { return nil }
+        if let item = data.item(of: point) { return item }
+        let all = data.checklist.categories.flatMap { data.items(in: $0.id) }.filter { $0.layers?.contains(layer.key) == true }
+        let own = all.filter { data.category(ofItem: $0.id)?.id == layer.category }
+        return own.count == 1 ? own[0] : all.count == 1 ? all[0] : nil
+    }
+
+    func name(_ data: GameData) -> String {
+        // The map's own species names are raw, the checklist has proper ones.
+        if layer?.isWildlife == true, let species = entry(data) { return species.title }
+        return data.item(of: point)?.title ?? point.title ?? layer?.name ?? ""
+    }
+}
