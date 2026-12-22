@@ -16,9 +16,9 @@ iOS 17 or later. No account, no ads, no tracking.
 
 </div>
 
-https://github.com/user-attachments/assets/00000000-0000-0000-0000-000000000001
+https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc
 
-<p align="center"><sub>Starts muted. Not playing? <a href="https://github.com/user-attachments/assets/00000000-0000-0000-0000-000000000001">Open it here</a> or <a href="https://github.com/user-attachments/assets/00000000-0000-0000-0000-000000000002">in German</a>.</sub></p>
+<p align="center"><sub>Starts muted. Not playing? <a href="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc">Open it here</a> or <a href="https://github.com/user-attachments/assets/e24ba040-84da-4208-96fb-c4ca156bcb9c">in German</a>.</sub></p>
 
 <p align="center">
   <img src="docs/now.webp" width="32%" alt="What’s next? The next mission, where it starts and a warning that it is a point of no return">
