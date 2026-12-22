@@ -34,10 +34,13 @@ state("chapter1", 19, 0.12)
 state("chapter4", 66, 0.55)
 state("storydone", len(missions), 0.7)
 state("complete", len(missions), 1)
+# All but the last mission of Chapter 1: ticking that one opens the recap (testStory).
+state("chapter1-end", max(i for i, m in enumerate(missions) if m["chapter"] == 1), 0.12)
 
 # One entry of every sort the entry screen has to cope with.
 pick = lambda category, test=lambda i: True: next((i["id"] for i in items[category] if test(i)), None)
 samples = [items["flamingos"][12]["id"], pick("optional", lambda i: i.get("availableUntil")), pick("optional", lambda i: i.get("after")),
-           pick("cards", lambda i: i.get("layers")), pick("animals"), pick("weapons"), pick("hoops", lambda i: (i.get("amount") or 1) > 1), pick("races")]
+           pick("cards", lambda i: i.get("layers")), pick("animals"), pick("weapons"), pick("hoops", lambda i: (i.get("amount") or 1) > 1), pick("races"),
+           pick("hoops", lambda i: i["id"] == "hoops-hoop-34"), pick("stunts", lambda i: i["id"] == "stunts-stunt-jump-101")]
 (out / "entries.txt").write_text("\n".join(s for s in samples if s))
 print("states:", *sorted(p.name for p in out.glob("*.json")))

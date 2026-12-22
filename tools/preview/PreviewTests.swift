@@ -43,15 +43,20 @@ final class PreviewTests: XCTestCase {
         }
     }
 
-    private func audit(_ name: String) throws {
+    /// The report is a by-product: on a slow machine the audit gives up with an error, and the pictures after it still count.
+    private func audit(_ name: String) {
         var lines: [String] = []
-        try app.performAccessibilityAudit { issue in
-            lines.append("\(name): \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame.debugDescription ?? "-")")
-            return true
+        do {
+            try app.performAccessibilityAudit { issue in
+                lines.append("\(name): \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame.debugDescription ?? "-")")
+                return true
+            }
+        } catch {
+            lines.append("\(name): audit incomplete, \(error.localizedDescription)")
         }
         let file = output.appendingPathComponent("accessibility.txt")
         let old = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-        try (old + lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        try? (old + lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 
     private func tap(_ label: String) {
@@ -59,9 +64,16 @@ final class PreviewTests: XCTestCase {
         if button.waitForExistence(timeout: 5) { button.tap(); sleep(2) } else { print("PREVIEW: no button “\(label)”") }
     }
 
+    /// Goes to another part of a tab. The switch is at the top, and the story opens at the current mission.
+    private func show(_ part: String) {
+        let button = app.buttons[part].firstMatch
+        for _ in 0..<6 where !(button.exists && button.isHittable) { app.swipeDown(velocity: .fast) }
+        tap(part)
+    }
+
     func testNow() throws {
         try open(nil, tab: "now"); try pictures("now-first-launch", pages: 2)
-        try open("chapter1", tab: "now"); try pictures("now-chapter1", pages: 5); try audit("now")
+        try open("chapter1", tab: "now"); try pictures("now-chapter1", pages: 5); audit("now")
         try open("chapter4", tab: "now"); try pictures("now-chapter4", pages: 3)
         try open("storydone", tab: "now"); try pictures("now-story-done", pages: 3)
         try open("complete", tab: "now"); try pictures("now-complete", pages: 2)
@@ -69,7 +81,7 @@ final class PreviewTests: XCTestCase {
     }
 
     func testMap() throws {
-        try open("chapter1", tab: "map"); try picture("map"); try audit("map")
+        try open("chapter1", tab: "map"); try picture("map"); audit("map")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.45)).doubleTap(); sleep(3)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.45)).doubleTap(); sleep(4); try picture("map-closer")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); try picture("map-tapped")
@@ -77,45 +89,54 @@ final class PreviewTests: XCTestCase {
         tap("Show on map"); sleep(3); try picture("map-mission")
         try open("chapter1", tab: "progress", [["category": ["_0": "flamingos"]]])
         tap("Show on map"); sleep(4); try picture("map-flamingos")
+        try open("chapter1", tab: "progress", [["category": ["_0": "optional"]]])
+        tap("Show on map"); sleep(4); try picture("map-side-quests")
+        // Three trials at one marker: the card has a tick for each.
+        try open("chapter1", tab: "progress", [["item": ["_0": "drones-hamlet-deep-roots-trial-1"]]])
+        tap("Show on map"); sleep(4); try picture("map-hosted")
+        tap("Trial 1: Deep Roots"); try picture("map-hosted-tapped")
     }
 
     func testProgress() throws {
-        try open("chapter1", tab: "progress"); try pictures("progress", pages: 4); try audit("progress")
-        app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
-        tap("Trophies"); try pictures("trophies", pages: 3); try audit("trophies")
+        try open("chapter1", tab: "progress"); try pictures("progress", pages: 4); audit("progress")
+        // Before the trophies, because the app remembers which part was shown last.
+        try open("complete", tab: "progress"); try pictures("progress-complete")
+        try open("chapter1", tab: "progress"); show("Trophies"); try pictures("trophies", pages: 3); audit("trophies")
         for id in ["flamingos", "hoops", "fence-jewel", "animals", "story"] {
             try open("chapter1", tab: "progress", [["category": ["_0": id]]]); try pictures("category-\(id)", pages: 3)
         }
         try open("chapter4", tab: "progress", [["roadmap": [String: Any]()]]); try pictures("roadmap", pages: 2)
-        try open("complete", tab: "progress"); try pictures("progress-complete")
     }
 
     func testStory() throws {
-        try open("chapter1", tab: "story"); try pictures("story", pages: 3); try audit("story")
-        tap("Choices"); try pictures("choices", pages: 4)
-        tap("Endings"); try pictures("endings", pages: 1)
+        try open("chapter1", tab: "story"); try pictures("story", pages: 3); audit("story")
+        try open("chapter1", tab: "story"); show("Choices"); try pictures("choices", pages: 4)
+        try open("chapter1", tab: "story"); show("Endings"); try pictures("endings")
+        tap("Show the endings"); try pictures("endings-open", pages: 3)
         for id in ["m20-tourist-trap", "m44-boobie-time", "m59-the-cartel-heist"] {
             try open("chapter1", tab: "story", [["mission": ["_0": id]]]); try pictures("mission-\(id)", pages: 4)
         }
-        try audit("mission")
+        audit("mission")
         try open("chapter1", tab: "story", [["flowchart": ["chapter": 1]]]); try picture("flowchart")
         try open("chapter1", tab: "story", [["mission": ["_0": "m20-tourist-trap"]]], textSize: "UICTContentSizeCategoryAccessibilityL")
         try pictures("mission-large-text", pages: 5)
-        tap("Mark done"); sleep(4); try pictures("recap", pages: 2)
+        // The recap opens with the last mission of a chapter, not with its point of no return.
+        try open("chapter1-end", tab: "story", [["mission": ["_0": "m22-discharge-time"]]])
+        tap("Mark done"); sleep(4); try pictures("recap", pages: 3)
     }
 
     func testEntries() throws {
         let entries = (try? String(contentsOf: states.appendingPathComponent("entries.txt"), encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
         for id in entries { try open("chapter1", tab: "search", [["item": ["_0": id]]]); try pictures("entry-\(id)", pages: 2) }
         try open("chapter1", tab: "search", [["missable": ["_0": "miss-balcony-meditation"]]]); try pictures("missable", pages: 2)
-        try open("chapter1", tab: "search"); try picture("search"); try audit("search")
+        try open("chapter1", tab: "search"); try picture("search"); audit("search")
         let field = app.searchFields.firstMatch
         if field.waitForExistence(timeout: 5) { field.tap(); field.typeText("flamingo 13"); sleep(3); try picture("search-results") }
     }
 
     func testSheets() throws {
         try open("chapter1", tab: "now")
-        tap("Playthrough"); try pictures("settings", pages: 4); try audit("settings")
+        tap("Playthrough"); try pictures("settings", pages: 4); audit("settings")
         try open("chapter1", tab: "now"); tap("Ask"); try picture("ask")
         try open(nil, tab: "now")
         let offer = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'position' OR label CONTAINS[c] 'Already playing'")).firstMatch
