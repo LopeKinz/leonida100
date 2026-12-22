@@ -45,6 +45,8 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
     let title: String
     /// The header starts with a map or photo.
     var hasHero = false
+    /// Hundreds of rows. Every other page is laid out at once: a lazy stack froze some of them in the middle of a swipe.
+    var isLong = false
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
@@ -54,13 +56,17 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
 
     private var hasActions: Bool { Actions.self != EmptyView.self }
 
+    @ViewBuilder private var rows: some View {
+        header
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 100 } action: { headerIsGone = $0 }
+        content
+    }
+
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                header
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 100 } action: { headerIsGone = $0 }
-                content
+            Group {
+                if isLong { LazyVStack(alignment: .leading, spacing: 0) { rows } } else { VStack(alignment: .leading, spacing: 0) { rows } }
             }
             .padding(.bottom, 32)
         }
@@ -84,8 +90,8 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
 }
 
 extension DetailPage where Actions == EmptyView {
-    init(title: String, hasHero: Bool = false, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content, @ViewBuilder tools: () -> Tools) {
-        self.init(title: title, hasHero: hasHero, header: header, content: content, actions: { EmptyView() }, tools: tools)
+    init(title: String, hasHero: Bool = false, isLong: Bool = false, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content, @ViewBuilder tools: () -> Tools) {
+        self.init(title: title, hasHero: hasHero, isLong: isLong, header: header, content: content, actions: { EmptyView() }, tools: tools)
     }
 }
 
