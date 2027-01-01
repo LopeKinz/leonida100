@@ -1,0 +1,74 @@
+import Foundation
+
+@MainActor func testBackups(_ data: GameData, in root: URL) throws {
+    print("safe restore and recovery")
+    let fm = FileManager.default
+    let folder = root.appendingPathComponent("backup-checks", isDirectory: true)
+    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("progress.json")
+    let backups = folder.appendingPathComponent("Backups", isDirectory: true)
+    let store = ProgressStore(fileURL: url)
+    store.adoptMarkerTicks(data)
+    let m = data.missions[0]
+    let fresh = store.active
+    store.undoable("Prologue") { store.toggle(m, data: data) }
+    check(store.completedChapter == 0 && store.currentChapter == 1, "a real tick can announce a new chapter")
+    store.undoLast()
+    check(store.active == fresh && store.completedChapter == nil, "undo restores the chapter and withdraws the recap")
+    store.toggle(m, data: data)
+    let first = store.active
+    store.addProfile(named: "Second")
+    store.select(first.id)
+    check(store.completedChapter == nil && store.active == first, "switching by exactly the chapter's final tick causes no recap")
+    let safe = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
+    store.setSafeCode("00 42", for: safe, data: data)
+    store.setSafeCode("9999", for: m.id, data: data)
+    check(store.active.safeCodes.isEmpty, "only safe markers and 4-6 ASCII digits accepted")
+    store.setSafeCode("0042", for: safe, data: data)
+    store.toggleSavedPlace(safe)
+    check(store.checkpoint(), "manual recovery copy")
+    let manual = store.backups().first!
+    store.setSafeCode(nil, for: safe, data: data)
+    store.toggleSavedPlace(safe)
+    let before = store.profiles
+    let preview = try store.previewImport(manual.url)
+    check(preview.active.safeCodes[safe] == "0042" && preview.active.savedPlaces == [safe], "backups include personal codes and pins")
+    check(preview.changes.first?.previous?.safeCodes.isEmpty == true && store.profiles == before, "comparison shows profile changes with no tick changes")
+    let copied = store.importFile(preview, copying: first.id)
+    check(copied == 1 && Array(store.profiles.prefix(before.count)) == before && store.activeID != first.id, "opening a copy keeps current profiles")
+    check(store.active.safeCodes[safe] == "0042" && store.active.savedPlaces == [safe], "copied profile is active and includes saved markers")
+    store.reset()
+    check(store.active.safeCodes.isEmpty && store.active.savedPlaces.isEmpty, "reset clears personal game codes and places")
+    let bad = folder.appendingPathComponent("duplicate.json")
+    try ProgressFile(activeID: first.id, profiles: [first, first]).encoded(readable: true).write(to: bad)
+    check((try? store.previewImport(bad)) == nil, "duplicate profile IDs rejected")
+    var legacy = Profile(name: "Older")
+    legacy.checked = [m.id, data.items(in: "vaults")[0].id]
+    legacy.missed = [m.id]
+    legacy.currentChapter = Int.max
+    legacy.activeMissionID = m.id
+    legacy.counts["bankjobs"] = 4
+    try ProgressFile(activeID: UUID(), profiles: [legacy]).encoded(readable: false).write(to: bad)
+    let incoming = try store.previewImport(bad)
+    check(incoming.active.id == legacy.id && incoming.active.currentChapter == 5 && incoming.active.activeMissionID == nil, "invalid chapter, active profile and obsolete guide are handled")
+    check(incoming.active.counts["story"] == 1 && incoming.active.counts["vaults"] == 1 && incoming.active.counts["bankjobs"] == 4, "older backup infers absent counts and preserves explicit counts")
+    store.importFile(incoming)
+    check(store.active == incoming.active && store.completedChapter == nil, "restored profile agrees with the preview, without a recap")
+    let privateFile = backups.appendingPathComponent("my-notes.json")
+    let privateFolder = backups.appendingPathComponent("1000000000000-before-reset.json", isDirectory: true)
+    try Data("own file".utf8).write(to: privateFile)
+    try fm.createDirectory(at: privateFolder, withIntermediateDirectories: true)
+    for _ in 0..<12 { _ = store.checkpoint() }
+    check(store.backups().count == 8 && Set(store.backups().map(\.url)).count == 8, "eight distinct copies even during rapid saves")
+    check(fm.fileExists(atPath: privateFile.path) && fm.fileExists(atPath: privateFolder.path), "rotation leaves unrelated documents and folders alone")
+    try fm.moveItem(at: backups, to: folder.appendingPathComponent("parked"))
+    try Data("not a folder".utf8).write(to: backups)
+    let snapshot = store.profiles
+    store.reset()
+    store.delete(store.activeID)
+    let rejected = store.importFile(preview)
+    check(store.backupError != nil && rejected == 0 && store.profiles == snapshot, "no reset, deletion or replacement if the recovery copy fails")
+    store.flush()
+    let reloaded = ProgressStore(fileURL: url)
+    check(reloaded.activeID == store.activeID && reloaded.active.safeCodes == store.active.safeCodes, "flush writes the latest snapshot")
+}

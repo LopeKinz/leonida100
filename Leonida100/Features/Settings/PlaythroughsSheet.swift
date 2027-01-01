@@ -77,6 +77,9 @@ private struct SaveProblems: View {
     @Environment(ProgressStore.self) private var progress
 
     var body: some View {
+        if let error = progress.backupError {
+            warning(ui("Backup failed"), text: error)
+        }
         if let error = progress.saveError {
             warning(ui("Your progress is not being saved"), text: ui("%@ Free some space on the iPhone, then tick something to save again.", error))
         }
@@ -250,7 +253,7 @@ private struct ResetSection: View {
 
     var body: some View {
         let profile = progress.active
-        let isUntouched = profile.activeMissionID == nil && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
+        let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }
                 .foregroundStyle(isUntouched ? Color.inkTertiary : .caution)

@@ -73,6 +73,12 @@ struct Fence: Decodable, Identifiable, Sendable {
 struct ItemFile: Decodable, Sendable {
     let category: String
     let items: [Item]
+    let movedMarkers: [MovedMarker]?
+}
+
+struct MovedMarker: Decodable, Sendable {
+    let id: String
+    let marker: String
 }
 
 /// One entry of a checklist category: a collectible, shop, race, side quest, animal ...
@@ -104,6 +110,10 @@ struct Item: Decodable, Identifiable, Sendable {
     let availableUntil: String?
     /// Previous part of the same side-quest chain; this one opens once that is done.
     let after: String?
+    let alsoAfter: [String]?
+    var prerequisites: [String] { (after.map { [$0] } ?? []) + (alsoAfter ?? []) }
+    let timing: String?
+    let requiresDiscovery: Bool?
     /// Map points showing this entry, and whole map layers for sets, species and models.
     let points: [String]?
     let layers: [String]?
@@ -185,6 +195,9 @@ struct Missable: Decodable, Identifiable, Sendable {
     let deadline: String
     /// Story mission that ends the chance; nil when it is not tied to one.
     let before: String?
+    let alsoBefore: [String]?
+    let unlockedBy: String?
+    let resolvedBy: String?
     let trigger: String?
     let consequence: String
     let blocks100: Bool?
@@ -236,6 +249,7 @@ struct AutoEarn: Decodable, Sendable {
     let missions: [String]?
     let category: String?
     let count: Int?
+    let distinctGroups: Int?
     let rule: String?
 }
 

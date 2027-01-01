@@ -4,6 +4,7 @@ import SwiftUI
 struct SearchScreen: View {
     let data: GameData
     @Environment(Router.self) private var router
+    @Environment(ProgressStore.self) private var progress
     @AppStorage("recentSearches") private var recentText = ""
     @State private var query = ""
     @State private var index: SearchIndex?
@@ -20,6 +21,7 @@ struct SearchScreen: View {
     private struct Request: Equatable {
         let query: String
         let source: ObjectIdentifier?
+        let safeCodes: [String: String]
     }
 
     private static let cap = 5
@@ -58,7 +60,7 @@ struct SearchScreen: View {
             guard index?.source != ObjectIdentifier(data) else { return }
             index = await Task.detached(priority: .userInitiated) { [data] in SearchIndex(data: data) }.value
         }
-        .task(id: Request(query: words, source: index?.source)) { await search() }
+        .task(id: Request(query: words, source: index?.source, safeCodes: progress.active.safeCodes)) { await search() }
         .sheet(item: $place) { hit in
             if let index { PlaceSheet(data: data, index: index, name: hit.title) }
         }
@@ -70,7 +72,8 @@ struct SearchScreen: View {
         guard let index else { return }
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
-        let groups = await Task.detached(priority: .userInitiated) { index.search(query) }.value
+        let personal = progress.active.safeCodes
+        let groups = await Task.detached(priority: .userInitiated) { index.search(query, personal: personal) }.value
         guard !Task.isCancelled else { return }
         if results?.query != query { expanded = [] }
         results = Results(query: query, groups: groups)
@@ -78,7 +81,7 @@ struct SearchScreen: View {
 
     /// Keeps the last six searches that led somewhere.
     private func remember() {
-        guard !words.isEmpty, results?.query != words || results?.groups.isEmpty == false else { return }
+        guard !words.isEmpty, !words.split(whereSeparator: { !$0.isNumber }).contains(where: { $0.count >= 4 }), results?.query != words || results?.groups.isEmpty == false else { return }
         recentText = ([words] + recent.filter { $0.caseInsensitiveCompare(words) != .orderedSame }).prefix(6).joined(separator: "\n")
     }
 
@@ -199,7 +202,7 @@ struct HitRow: View {
             if let category = data.category(ofItem: id) { SymbolDisc(category, data: data, size: 40) }
         case .trophy: disc("trophy.fill")
         case .missable: disc("hourglass")
-        case .flowchart, .roadmap, .chapterPlan, .missionGuide: disc("arrow.triangle.branch")
+        case .flowchart, .roadmap, .chapterPlan, .planFrom, .missionGuide: disc("arrow.triangle.branch")
         case nil: disc(hit.kind == .eggs ? "sparkles" : hit.markerID == nil ? "mappin" : "lock.fill")
         }
     }

@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// Everything the trophy screens show about one trophy in the active playthrough.
 struct TrophyState: Identifiable {
@@ -17,7 +17,6 @@ struct TrophyState: Identifiable {
     let chapter: Int?
 
     var id: String { trophy.id }
-    var grade: Grade { Grade(trophy.grade) }
     /// Nothing the app can follow leads to it, so the player ticks it.
     var needsTick: Bool { trophy.autoEarn == nil && reason == nil && !isSpoiler }
     var earnedText: String? { isEarned ? reason ?? ui("Marked by you") : nil }
@@ -63,8 +62,10 @@ extension Playthrough {
     private func trophyGoal(of trophy: Trophy) -> TrophyGoal? {
         if let goal = counterGoal(of: trophy) {
             let value = min(goal.value, goal.target)  // the checklist may need more than the trophy
-            return TrophyGoal(category: goal.category, name: goal.category.name, value: value, target: goal.target,
-                              line: ui("%@ of %@ %@", goal.category.amountText(value), goal.category.amountText(goal.target), goal.category.countedNoun))
+            let groups = trophy.autoEarn?.distinctGroups != nil
+            let noun = groups ? (goal.category.id == "gangops" ? ui("different gangs") : ui("different venues")) : goal.category.countedNoun
+            return TrophyGoal(category: goal.category, name: groups ? noun : goal.category.name, value: value, target: goal.target,
+                              line: ui("%@ of %@ %@", goal.category.amountText(value), goal.category.amountText(goal.target), noun))
         }
         switch trophy.autoEarn?.rule {
         case "platinum":
@@ -84,29 +85,17 @@ private extension ChecklistCategory {
         switch id {
         case "shooting": return ui("gold medals")
         case "waink-loc": return ui("locations scanned")
-        case "challenges": return "challenges"
+        case "challenges": return ui("challenges")
         case "drones": return ui("drone trials")
         case "races": return ui("races won")
         case "meditation": return ui("meditation spots")
         case "cards": return ui("card sets")
         case "vaults": return ui("bank vaults")
         case "gangops": return ui("gang operations")
-        case "stunts": return "stunts"
+        case "stunts": return ui("stunts")
         case "vehicles": return ui("vehicles scanned")
         case "fence-bills": return ui("from marked bills")
         default: return ui("in %@", name)
-        }
-    }
-}
-
-struct TrophyMedal: View {
-    let state: TrophyState
-    var isConcealed = false
-    var size: CGFloat = 44
-
-    var body: some View {
-        Medal(grade: state.grade, isEarned: state.isEarned, size: size) {
-            Image(systemName: isConcealed ? "questionmark" : "trophy.fill").font(.system(size: size * 0.43, weight: .semibold))
         }
     }
 }

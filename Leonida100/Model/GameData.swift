@@ -25,6 +25,7 @@ final class GameData: Sendable {
     let lazyFiles: Set<String>
     let directory: URL
 
+    let movedMarkers: [String: [MovedMarker]]
     private let itemsByCategory: [String: [Item]]
     private let categoryByID: [String: ChecklistCategory]
     private let itemByID: [String: Item]
@@ -89,12 +90,15 @@ final class GameData: Sendable {
         choices = try load(ChoicesFile.self, "choices.json")
         mapPlaces = manifest.files.contains("places.json") ? try load(PlacesFile.self, "places.json").places : []
 
+        var moved: [String: [MovedMarker]] = [:]
         var items: [String: [Item]] = [:], allItems: [Item] = []
         for name in manifest.files where name.hasPrefix("items/") {
             let file = try load(ItemFile.self, name)
+            moved[file.category] = file.movedMarkers
             items[file.category] = file.items
             allItems += file.items
         }
+        movedMarkers = moved
         itemsByCategory = items
 
         // Map: decode every file with a layer that is visible by default or tied to the

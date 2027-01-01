@@ -3,7 +3,9 @@ var failures = 0
 func check(_ ok: @autoclosure () -> Bool, _ what: String, line: Int = #line) { if ok() { print("  ok  ", what) } else { failures += 1; print("  FAIL", what, "(line \(line))") } }
 let dir = URL(fileURLWithPath: CommandLine.arguments[1])
 let data = try GameData(directory: dir) { try Data(contentsOf: dir.appendingPathComponent($0)) }
-let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonida-test-\(UUID().uuidString).json")
+let sandbox = FileManager.default.temporaryDirectory.appendingPathComponent("leonida-test-\(UUID().uuidString)", isDirectory: true)
+try FileManager.default.createDirectory(at: sandbox, withIntermediateDirectories: true)
+let file = sandbox.appendingPathComponent("progress.json")
 
 @MainActor func run() throws {
     let store = ProgressStore(fileURL: file)
@@ -17,11 +19,11 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     var finished: [Int] = [], guardCount = 0
     while let next = play.nextMissions.first, guardCount < 200 {
         guardCount += 1
-        let before = store.active.checked
         store.toggle(next, data: data)
-        if let c = Playthrough.finishedChapter(from: before, to: store.active.checked, data: data) {
+        if let c = store.completedChapter {
             finished.append(c)
-            if let n = data.chapters.map(\.number).filter({ $0 > c }).min() { store.currentChapter = n }
+            check(store.currentChapter == min(5, c + 1), "chapter follows the tick at the boundary of \(c)")
+            store.dismissChapterNotice()
         }
     }
     check(guardCount == 91, "91 missions reachable one after the other (\(guardCount))")
@@ -69,6 +71,7 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.flush(); try Data("broken".utf8).write(to: file); let rescued = ProgressStore(fileURL: file); rescued.flush()
     check(rescued.profiles.count == 1 && (try! FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)).contains { $0.contains("unreadable") && $0.hasPrefix(file.deletingPathExtension().lastPathComponent) }, "unreadable file is kept aside")
 
+    try testBackups(data, in: sandbox)
     print("map markers and lists")
     store.select(store.profiles[0].id); store.reset()
     let flamingo = data.item("flamingos-flamingo-10")!, marker = data.markers(of: flamingo).first!
@@ -84,7 +87,7 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.toggle(set, data: data); store.toggle(cards[0], layer: layer, data: data)
     check(play.isDone(set.id) && store.active.counts["cards"] == 1, "a set ticked as a whole stays ticked when one card is found")
     store.toggle(cards[0], layer: layer, data: data); store.toggle(set, data: data)
-    store.undoable("x") { store.toggle(set, data: data) }; store.moveOn(to: 2); check(store.undo != nil, "moving on keeps the undo")
+    store.undoable("x") { store.toggle(set, data: data) }; check(store.undo != nil, "a tick offers undo")
     store.setCount(3, for: data.category("cards")!); check(store.undo == nil, "another change withdraws the undo")
     let odd = try JSONDecoder().decode(Profile.self, from: Data(#"{"name":"x","counts":{"a":-9223372036854775808},"currentChapter":-4}"#.utf8))
     check(odd.counts["a"] == 0 && odd.currentChapter == 0, "absurd numbers in a file are corrected")
@@ -245,9 +248,12 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     check(first.isDisjoint(with: ["D8", "P8A", "D9", "R9A"]) && first.isSuperset(of: ["HOUSE", "D11", "R21"]), "Island Dreams is next: its own outcomes are open, Coming Home is not")
     arrive(at: "m62-company-cars"); check(play.hiddenNodes(in: charts.first { $0.chapter == 4 }!).isDisjoint(with: ["POOL", "D64", "R64", "D64b", "R64b"]), "Pool Day comes before Company Cars")
     arrive(at: "m53-company-property"); check(data.decisions(in: data.mission("m53-company-property")!).flatMap(\.options).count == 2 && !play.hasReached(data.decisions(in: data.mission("m58-hidden-charges")!)[0]), "the choice of Hidden Charges belongs to Hidden Charges")
-    // Caught Slipping can be locked out, so the chapter may lag behind the missions.
-    arrive(at: "m59-the-cartel-heist"); store.toggle(data.mission("m46-caught-slipping")!, data: data)
+    // A player can reach the chapter finale without ticking Caught Slipping.
+    arrive(at: "m59-the-cartel-heist")
+    check(!play.isDone("m46-caught-slipping"), "Caught Slipping is outside the prerequisite path to The Cartel Heist")
     for m in data.missions where (59...77).contains(m.number) { store.toggle(m, data: data) }
+    check(play.chapter == 4, "an independent branch cannot hold the next chapter back")
+    store.currentChapter = 3
     check(play.chapter == 3 && !play.isAhead(charts.first { $0.chapter == 4 }!) && data.decisions(in: 4).filter { !play.hasReached($0) }.map(\.mission) == ["Starting From Zero"], "the missions count, not the chapter")
 
     print("trophies that follow a counter")
@@ -296,9 +302,10 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     check(!play.isDone(lab.id) && guide.linked.map(\.point.code).contains("0420"), "the active guide keeps the leading zero without completing the mission")
     print("language change during a mission")
     let de = try GameData(directory: dir, language: .de) { try Data(contentsOf: dir.appendingPathComponent($0)) }
+    try testChapters(data, german: de, in: sandbox)
     let german = Playthrough(data: de, profile: store.active)
     check(de.category("story")?.name == "Storyfortschritt", "German categories loaded")
-    check(de.missions.map(\.id) == data.missions.map(\.id) && de.missions.map(\.name) == data.missions.map(\.name), "mission IDs and game names stay the same")
+    check(de.missions.map(\.id) == data.missions.map(\.id), "mission IDs stay the same")
     check(zip(de.missions, data.missions).allSatisfy { $0.missables == $1.missables }, "stable save keys for mission hints")
     check(de.missions.allSatisfy { de.mission($0.id)?.trigger != data.mission($0.id)?.trigger }, "all story triggers available in German")
     check(german.activeMission?.id == lab.id && german.overall == play.overall && german.canRoam == play.canRoam, "same progress and active guide")

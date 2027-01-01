@@ -6,8 +6,29 @@ struct SearchStart: View {
     let recent: [String]
     let search: (String) -> Void
     let clear: () -> Void
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @State private var expanded = false
 
     var body: some View {
+        let pins = progress.play(data).personalPlaces
+        if !pins.isEmpty {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "bookmark.fill").foregroundStyle(.go)
+                    Text("My places and codes").font(.headline).foregroundStyle(.ink)
+                    Spacer()
+                    Text(String(pins.count)).monospacedDigit()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                }
+                .foregroundStyle(.inkSecondary).frame(minHeight: 54)
+            }
+            .buttonStyle(.row)
+            .padding(.horizontal, Space.margin)
+            if expanded {
+                GuidePins(data: data, markers: pins)
+            }
+        }
         if !recent.isEmpty {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(ui("Recent"))

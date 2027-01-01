@@ -42,42 +42,126 @@ private struct BackupDialogs: View {
     @Environment(ProgressStore.self) private var progress
 
     var body: some View {
-        let title = review.date.map { ui("Restore backup from %@?", $0.formatted(.appDate)) } ?? ui("Import this backup?")
-        ZStack {
-            Color.clear.alert(title, isPresented: Binding(get: { review.preview != nil }, set: { if !$0 { review.preview = nil } }),
-                              presenting: review.preview) { preview in
-                Button(review.date == nil ? ui("Import") : ui("Restore"), role: .destructive) {
-                    let count = progress.importFile(preview)
-                    review.outcome = Outcome(title: review.date == nil ? ui("Backup imported") : ui("Backup restored"),
-                                             text: ui("%@ loaded. Your previous progress is under Automatic backups.", count == 1 ? ui("1 playthrough was") : ui("%lld playthroughs were", count)))
+        Color.clear
+            .sheet(item: $review.preview) { preview in
+                BackupComparison(data: data, preview: preview, date: review.date) { id in
+                    let count = progress.importFile(preview, copying: id)
+                    guard count > 0 else { return false }
+                    let message = id == nil
+                        ? ui("%@ loaded. Your previous progress is under Automatic backups.", count == 1 ? ui("1 playthrough was") : ui("%lld playthroughs were", count))
+                        : ui("“%@” is now active. Your other playthroughs are unchanged.", progress.active.name)
+                    review.preview = nil
+                    review.outcome = Outcome(title: id == nil ? ui("Backup restored") : ui("Copy opened"), text: message)
                     onLoad()
+                    return true
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: { Text(verbatim: summary($0)) }
-            Color.clear.alert(review.outcome?.title ?? "", isPresented: Binding(get: { review.outcome != nil }, set: { if !$0 { review.outcome = nil } }),
-                              presenting: review.outcome) { _ in
+            }
+            .alert(review.outcome?.title ?? "", isPresented: Binding(get: { review.outcome != nil }, set: { if !$0 { review.outcome = nil } }),
+                   presenting: review.outcome) { _ in
                 Button("OK", role: .cancel) {}
             } message: { Text($0.text) }
+    }
+}
+
+/// A player can inspect one save at a time without importing the rest of the file.
+private struct BackupComparison: View {
+    let data: GameData
+    let preview: ProgressStore.ImportPreview
+    let date: Date?
+    let load: (UUID?) -> Bool
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ProgressStore.self) private var progress
+    @State private var replacing = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(ui("Restoring the full backup activates “%@”. Open just one copy to keep all your current saves.", preview.active.name))
+                        .foregroundStyle(.inkSecondary)
+                } header: {
+                    if let date { SettingsHeader(date.formatted(.appDate)) }
+                }
+                ForEach(preview.changes) { change in
+                    let after = Playthrough(data: data, profile: change.profile)
+                    let before = change.previous.map { Playthrough(data: data, profile: $0) }
+                    Section {
+                        if let old = change.previousName, old != change.name { LabeledContent("Previous name", value: old) }
+                        metric(ui("Chapter"), before?.chapter, after.chapter)
+                        metric(ui("Progress"), before?.percentDone, after.percentDone, unit: "%")
+                        metric(ui("Missions"), before?.storyDone, after.storyDone)
+                        metric(ui("Trophies"), before?.earnedTrophies, after.earnedTrophies)
+                        metric(ui("Safes"), before.map(safeCount), safeCount(after))
+                        metric(ui("Saved places"), before?.profile.savedPlaces.count, after.profile.savedPlaces.count)
+                        metric(ui("Personal safe codes"), before?.profile.safeCodes.count, after.profile.safeCodes.count)
+                        metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
+                        if let guide = after.activeMission?.name ?? after.activeQuest?.title {
+                            LabeledContent("Active mission", value: guide)
+                        }
+                        if let before { difference(change, before, after) }
+                        Button { apply(change.id) } label: { Label("Open as a copy", systemImage: "doc.on.doc") }
+                            .foregroundStyle(.go)
+                    } header: {
+                        SettingsHeader(change.name)
+                    } footer: {
+                        if before == nil { SettingsNote(ui("New playthrough on this iPhone.")) }
+                    }
+                }
+                Section {
+                    Button(role: .destructive) { replacing = true } label: {
+                        Label("Restore full backup", systemImage: "clock.arrow.circlepath")
+                    }
+                } footer: {
+                    SettingsNote(ui("Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first."))
+                }
+            }
+            .listStyle(.insetGrouped)
+            .pageBackground()
+            .navigationTitle("Review backup")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .alert("Restore full backup?", isPresented: $replacing) {
+                Button("Restore", role: .destructive) { apply(nil) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first.")
+            }
+            .alert("Backup failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(error ?? "") }
+        }
+        .presentationBackground(.page)
+    }
+
+    private func safeCount(_ play: Playthrough) -> Int {
+        (data.points[MapLayerInfo.safes] ?? []).filter(play.isFound).count
+    }
+
+    private func metric(_ title: String, _ previous: Int?, _ value: Int, unit: String = "") -> some View {
+        let new = "\(value)" + unit
+        let text = previous.flatMap { $0 == value ? nil : "\($0)\(unit) → " + new } ?? new
+        return LabeledContent(title, value: text).monospacedDigit()
+    }
+
+    @ViewBuilder private func difference(_ change: ProgressStore.ImportPreview.Change, _ before: Playthrough, _ after: Playthrough) -> some View {
+        let categories = data.checklist.categories.filter { $0.id != "story" && before.count($0) != after.count($0) }
+        let label = ui("%lld new ticks · %lld removed", change.added, change.removed)
+        if categories.isEmpty {
+            Text(label).foregroundStyle(change.removed > 0 ? Color.caution : .inkSecondary)
+        } else {
+            DisclosureGroup(label) {
+                ForEach(categories) { category in
+                    LabeledContent(category.name, value: category.amountText(before.count(category)) + " → " + category.amountText(after.count(category)))
+                }
+            }.foregroundStyle(change.removed > 0 ? Color.caution : .ink)
         }
     }
 
-    private func summary(_ preview: ProgressStore.ImportPreview) -> String {
-        let play = Playthrough(data: data, profile: preview.active)
-        let chapter = data.chapter(play.chapter)?.shortLabel ?? ui("Chapter %lld", play.chapter)
-        let safes = data.points[MapLayerInfo.safes] ?? []
-        let changes = preview.changes.map { change in
-            guard let old = change.previousName else { return ui("New playthrough “%@” with %@.", change.name, tickCount(change.added)) }
-            let name = old == change.name ? old : "\(old) → \(change.name)"
-            return ui("“%@” gains %@ and loses %lld.", name, tickCount(change.added), change.removed)
-        }
-        let deadlines = play.deadlines.count
-        let guide = play.activeMission?.name ?? play.activeQuest?.title
-        return ui("Active afterwards\n%@ · %@ · %lld%%\n", play.profile.name, chapter, play.percentDone)
-            + ui("%lld/%lld missions · %lld/%lld safes\n", play.storyDone, data.missions.count, safes.filter(play.isFound).count, safes.count)
-            + (guide.map { ui("In progress · ") + $0 + "\n" } ?? "")
-            + (deadlines == 1 ? ui("1 open deadline") : ui("%lld open deadlines", deadlines))
-            + "\n\n" + changes.joined(separator: "\n")
-            + ui("\n\nThis replaces matching playthroughs and keeps all others. Your progress is backed up first.")
+    private func apply(_ id: UUID?) {
+        guard !load(id) else { return }
+        error = progress.backupError ?? ui("Nothing was changed")
+        progress.clearBackupError()
     }
 }
 
@@ -89,6 +173,11 @@ struct BackupSection: View {
 
     var body: some View {
         Section {
+            Button {
+                if progress.checkpoint() {
+                    review.outcome = Outcome(title: ui("Backup created"), text: ui("All playthroughs are saved under Automatic backups."))
+                }
+            } label: { Label("Back up now", systemImage: "internaldrive") }
             ShareLink(item: BackupFile(progress: progress), preview: SharePreview("Leonida 100% backup")) {
                 Label("Export a backup", systemImage: "square.and.arrow.up")
             }
@@ -152,6 +241,9 @@ private struct BackupsScreen: View {
 
     private func reason(_ backup: ProgressStore.Backup) -> String {
         switch backup.reason {
+        case "manual": return ui("Saved by you")
+        case "before mission": return ui("Before a mission with a deadline")
+        case "before new map data": return ui("Before updating progress")
         case "before catch up": return ui("Before you set your position in the story")
         case "before reset": return ui("Before a reset")
         case "before delete": return ui("Before you deleted a playthrough")

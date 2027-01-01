@@ -1,0 +1,134 @@
+import Foundation
+
+@MainActor func testChapters(_ data: GameData, german de: GameData, in root: URL) throws {
+    print("branches, timers and migration")
+    let folder = root.appendingPathComponent("chapter-checks", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let store = ProgressStore(fileURL: folder.appendingPathComponent("progress.json"))
+    store.adoptMarkerTicks(data)
+    var play: Playthrough { Playthrough(data: data, profile: store.active) }
+    func m(_ n: Int) -> Mission { data.missions[n - 1] }
+    func q(_ id: String) -> Item { data.item("optional-" + id)! }
+    func go(_ number: Int) { store.reset(); store.catchUp(play.path(to: m(number)), data: data) }
+    func tick(_ number: Int) { store.toggle(m(number), data: data) }
+    func trophy(_ suffix: String) -> Trophy { data.trophies.trophies.first { $0.id == "t-" + suffix }! }
+    go(22)
+    check(!play.canRoam && play.openActivities.isEmpty, "no detours between Discharge Time and the automatic next mission")
+    tick(23)
+    check(play.canRoam && play.openActivities.contains { $0.id == "stunts" }, "activities with no exact start can be scheduled after free roam resumes")
+    check(play.lost(byStarting: m(29)).contains { $0.id == "miss-ambulance-chaser" }, "remind about ambulance before Slam Dunk")
+    tick(24)
+    check(!play.lost(byStarting: m(29)).contains { $0.id == "miss-ambulance-chaser" }, "the mission itself dismisses an ambulance warning")
+    for (number, name) in [(23,"paradise-lost"), (34,"t-s-ass-drug-money"), (61,"vice-city-baby")] {
+        go(number)
+        check(play.isEarned(trophy(name)), "trophy after #\(number)")
+        tick(number)
+        check(!play.isEarned(trophy(name)), "no early award before #\(number)")
+    }
+    go(46)
+    check(!play.isDone(m(37).id) && play.isDone(m(44).id) && play.isDone(m(45).id), "apartment chase can precede the statue job")
+    go(61)
+    let pool = data.missable("miss-pool-day")!
+    check(!play.isDone(m(46).id) && !play.nextMissions.contains { $0.number == 46 }, "the old side branch is neither checked nor suggested")
+    check(play.deadlines.contains { $0.id == pool.id }, "balcony invite appears after the flashback")
+    for number in [62, 63] {
+        check(play.lost(byStarting: m(number)).contains { $0.id == pool.id }, "both story branches explain the invite")
+        store.undoable("test") { tick(number) }
+        check(play.outcome(pool) == .missed && play.leftBehind(in: 4...4).contains { $0.id == pool.id }, "either mission closes Pool Day")
+        store.undoLast()
+        check(play.outcome(pool) == .open, "undo recovers the invite")
+    }
+    let pete = ["passing-the-torch", "backseat-pilot", "hostile-takeover", "stormy-weather", "over-and-out"].map { q("the-last-mile-" + $0) }
+    for job in pete.prefix(2) { store.toggle(job, data: data) }
+    check(play.isAvailable(pete[2]) && play.isAvailable(pete[3]), "two Pete deliveries open together")
+    store.toggle(pete[3], data: data)
+    check(!play.isAvailable(pete[4]), "one delivery is insufficient")
+    store.setMissed([pete[2].id], true)
+    check(play.missedPart(before: pete[4])?.id == pete[2].id, "missing a parallel requirement is detected")
+    store.toggle(pete[2], data: data)
+    check(play.isAvailable(pete[4]), "either order leads to the final delivery")
+    go(82)
+    store.setMissed([q("steal-the-gold-blammer").id], true)
+    check(play.isAvailable(q("that-s-where-the-money-is")), "missing the necklace cannot block eight vaults")
+    go(91)
+    check(play.isComplete(data.category("story")!) && play.storyDone == 90 && play.fraction(data.category("story")!) == 1, "finale gives full story weight with 90 recorded ticks")
+    tick(91)
+    check(!play.isComplete(data.category("story")!) && play.fraction(data.category("story")!) < 1, "undoing the finale reopens story completion")
+    for (name, id, n) in [("pest-control","gangops",9), ("top-fun","drones",14)] {
+        let t = trophy(name)
+        store.setCount(n, for: data.category(id)!)
+        check(!play.isEarned(t) && play.missingGroups(for: t).count == n, "a raw count of \(n) does not identify groups")
+        store.setCount(0, for: data.category(id)!)
+        let first = play.missingGroups(for: t)[0]
+        for x in data.items(in: id) where x.group == first.group { store.toggle(x, data: data) }
+        check(play.counterGoal(of: t)?.value == 1, "one group counted once")
+        for x in play.missingGroups(for: t) { store.toggle(x, data: data) }
+        check(play.isEarned(t) && play.missingGroups(for: t).isEmpty, "different groups earn \(name)")
+    }
+    go(26)
+    let shops = data.items(in: "stickups"), removed = data.movedMarkers["stickups"]!
+    check(shops.count == 91 && shops.filter(play.recommendable).count == 33, "only verified Chapter 2 shops suggested")
+    let candidate = shops.first { $0.requiresDiscovery == true }!
+    store.toggleSavedPlace(candidate.points!.first!)
+    check(play.recommendable(candidate), "a discovery can be added explicitly")
+    var old = Profile(name: "old")
+    old.checked = [shops[0].id, removed[0].id]
+    old.counts = ["stickups": 2]
+    var manual = Profile(name: "manual")
+    manual.checked = old.checked
+    manual.counts = ["stickups": 17]
+    let oldFile = folder.appendingPathComponent("old.json")
+    try ProgressFile(activeID: old.id, profiles: [old,manual]).encoded(readable: true).write(to: oldFile)
+    try store.importFile(oldFile)
+    store.adoptMarkerTicks(data)
+    check(store.profiles.count == 3 && store.profiles.suffix(2).map { $0.counts["stickups"] } == [1,17] && store.profiles.suffix(2).allSatisfy {
+        $0.checked == [shops[0].id, removed[0].marker]
+    }, "old restaurant ticks become map finds once, independent manual totals survive")
+
+    print("translated titles and links")
+    let index = SearchIndex(data: de)
+    check(de.missions.allSatisfy { mission in
+        let source = m(mission.number)
+        return de.text.translations[source.name] == mission.name && de.mission(mission.id)?.requires == source.requires
+    }, "every mission name is localized and the graph is unchanged")
+    check(de.trophies.trophies.allSatisfy { t in
+        data.trophies.trophies.first { $0.id == t.id }.flatMap { de.text.translations[$0.name] } == t.name
+    }, "all 55 trophy titles have a German entry")
+    check(de.chapters.allSatisfy { part in part.pointOfNoReturn == nil || de.missions(in: part.number).contains { $0.name == part.pointOfNoReturn } }, "translated chapter gates still match")
+    check(de.missables.allSatisfy { v in v.trophyRisk == nil || de.trophies.trophies.contains { $0.name == v.trophyRisk } }, "translated trophy warnings still link")
+    for text in ["Lab Fees", "Laborgebühren"] {
+        check(index.search(text).flatMap(\.hits).contains { $0.title == "Laborgebühren" && $0.route == .mission(m(5).id) }, "German search finds \(text)")
+    }
+    for text in ["Tresorcodes", "safe codes"] {
+        check(index.search(text).first { $0.kind == .safes }?.hits.count == data.points[MapLayerInfo.safes]?.filter { $0.code != nil }.count, "code search \(text)")
+    }
+
+    check(data.items(in: "optional").allSatisfy { item in
+        de.text.translations[item.title] == de.item(item.id)?.title && de.item(item.id)?.trivia?.isEmpty == false
+    }, "93 translated side jobs with personal tips")
+    let english = Playthrough(data: data, profile: store.active)
+    let german = Playthrough(data: de, profile: store.active)
+    check(de.choices.flowcharts.flatMap(\.nodes).map(\.mission) == data.choices.flowcharts.flatMap(\.nodes).map(\.mission), "flowchart references keep their IDs")
+    check(zip(de.choices.flowcharts,data.choices.flowcharts).allSatisfy { german.hiddenNodes(in: $0) == english.hiddenNodes(in: $1) }, "no spoilers appear on language change")
+    var player = Profile(name: "Test")
+    player.currentChapter = 1
+    player.checked = Set(german.path(to: de.missions[4]).map(\.id)).subtracting([m(5).id])
+    player.activeMissionID = m(5).id
+    func ask(_ text: String, data: GameData = de) -> [AskFact] {
+        AskFacts(play: Playthrough(data: data, profile: player)).facts(topic: nil, question: text)
+    }
+    for text in ["Welcher Code in meiner aktuellen Mission?", "Code für Laborgebühren", "Lab Fees safe code", "Mission 5 Code", "0420"] {
+        check(ask(text).first?.detail.contains("0420") == true, "local question includes exact door code for \(text)")
+    }
+    check(ask("What is the code for the Kingpin Bowling safe?", data: data).first?.detail.contains("0300") == true, "named safe outranks active mission")
+    check(ask("Wie funktioniert ein Quantencomputer?").isEmpty, "no invented answer to unsupported questions")
+    let personal = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
+    let code = "000039"
+    player.safeCodes[personal] = code
+    check(index.search(code, personal: player.safeCodes).first?.hits.first?.markerID == personal, "code search is profile specific")
+    check(index.search(code).flatMap(\.hits).allSatisfy { $0.markerID != personal }, "the index stores no private combinations")
+    let privateAnswer = ask(code)
+    check(privateAnswer.first?.markerID == personal && privateAnswer.first?.privateCode == true, "personal code locates only its own marker")
+    check(!AskFacts.prompt(state: "", facts: privateAnswer, question: "safe").contains(code), "private combinations never enter model facts")
+    check(ask("Was verpasse ich vor Mission 20?").contains { $0.id == "miss-balcony-meditation" }, "ask selects a named deadline")
+}

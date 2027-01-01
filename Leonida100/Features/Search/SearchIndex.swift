@@ -119,23 +119,23 @@ struct SearchIndex: Sendable {
         source = ObjectIdentifier(data)
         var entries: [Entry] = []
         for category in data.checklist.categories {
-            entries.append(Entry(SearchHit(.categories, id: category.id, title: category.name, detail: nil, route: .category(category.id)), text: [category.summary]))
+            entries.append(Entry(SearchHit(.categories, id: category.id, title: category.name, detail: nil, route: .category(category.id)), place: [data.text.alias(category.name)], text: [category.summary]))
             for item in data.items(in: category.id) {
-                entries.append(Entry(SearchHit(item, data: data), place: [category.name, item.kind, item.group, item.region, item.location, item.character],
-                                     text: [item.goal, item.reward, item.tip]))
+                entries.append(Entry(SearchHit(item, data: data), place: [data.text.alias(item.title), category.name, item.kind, item.group, item.region, item.location, item.character],
+                                     text: [item.goal, item.reward, item.tip, item.timing, item.guideCodes?.joined(separator: " "), item.trivia?.joined(separator: " ")]))
             }
         }
         for mission in data.missions {
             entries.append(Entry(SearchHit(mission, data: data),
-                                 place: [ui("mission %lld", mission.number), data.chapter(mission.chapter)?.label, mission.region, mission.area, mission.giver, mission.character],
-                                 text: [mission.description]))
+                                 place: [data.text.alias(mission.name), ui("mission %lld", mission.number), data.chapter(mission.chapter)?.label, mission.region, mission.area, mission.giver, mission.character],
+                                 text: [mission.description, mission.guideCodes?.joined(separator: " "), mission.trivia?.joined(separator: " ")]))
         }
         for missable in data.missables {
             entries.append(Entry(SearchHit(missable), place: [missable.location?.label, missable.character], text: [missable.deadline, missable.consequence, missable.trigger]))
         }
         for trophy in data.trophies.trophies {
             entries.append(Entry(SearchHit(.trophies, id: trophy.id, title: trophy.name, detail: trophy.description, route: .trophy(trophy.id)),
-                                 place: [trophy.grade, "trophy trophäe"], text: [trophy.description, trophy.howToGet]))
+                                 place: [data.text.alias(trophy.name), trophy.grade, "trophy trophäe"], text: [trophy.description, trophy.howToGet]))
         }
         let charts = Set(data.choices.flowcharts.map(\.chapter))
         for decision in data.choices.decisions {
@@ -146,7 +146,7 @@ struct SearchIndex: Sendable {
                                  place: [decision.mission], text: options))
         }
         for (index, place) in data.mapPlaces.enumerated() {
-            entries.append(Entry(SearchHit(.places, id: "\(index)", title: place.name, detail: place.kind.capitalized, route: nil)))
+            entries.append(Entry(SearchHit(.places, id: "\(index)", title: place.name, detail: ui(place.kind.capitalized), route: nil)))
         }
         let safes = data.points[MapLayerInfo.safes] ?? []
         for point in safes.filter({ $0.code != nil }) + safes.filter({ $0.code == nil }) {
@@ -154,7 +154,7 @@ struct SearchIndex: Sendable {
             let area = data.nearestName(to: point)
             let detail = [area, point.safeCodeSummary].compactMap { $0 }.joined(separator: " · ")
             let hit = SearchHit(.safes, id: id, title: point.title ?? ui("Safe"), detail: detail, route: nil, markerID: id)
-            entries.append(Entry(hit, place: [area, "safes tresore", point.code, point.code == nil ? nil : "codes safecodes tresorcodes kombinationen"], text: [point.desc], hasCode: point.code != nil))
+            entries.append(Entry(hit, place: [area, data.text.alias(point.title), "safes tresore", point.code, point.code == nil ? nil : "codes safecodes tresorcodes kombinationen"], text: [point.desc], hasCode: point.code != nil))
         }
         for layer in data.map?.layers ?? [] where layer.key != MapLayerInfo.safes {
             for point in data.points[layer.key] ?? [] where point.code != nil || layer.group == "easter_eggs" {
@@ -163,14 +163,30 @@ struct SearchIndex: Sendable {
                 let area = data.nearestName(to: point)
                 let detail = [area, point.code].compactMap { $0 }.joined(separator: " · ")
                 let hit = SearchHit(kind, id: id, title: point.title ?? layer.name, detail: detail, route: nil, markerID: id)
-                entries.append(Entry(hit, place: [area, kind.name, kind == .doors ? "door codes türcodes" : "easter eggs eastereggs", point.code, layer.name], text: [point.desc]))
+                entries.append(Entry(hit, place: [area, data.text.alias(point.title), kind.name, kind == .doors ? "door codes türcodes" : "easter eggs eastereggs", point.code, layer.name], text: [point.desc]))
             }
         }
         self.entries = entries
     }
 
     /// Hits by type, the type with the best hit first.
-    func search(_ query: String) -> [Group] {
+    func search(_ query: String, personal: [String: String] = [:]) -> [Group] {
+        let groups = standardResults(query)
+        guard !personal.isEmpty else { return groups }
+        let phrase = Self.plain(query).split(separator: " ").joined()
+        let codesOnly = ["safecodes", "tresorcodes", "safecode", "tresorcode"].contains(phrase)
+        let matching = Set(personal.compactMap { codesOnly || phrase == $1 ? $0 : nil })
+        guard !matching.isEmpty else { return groups }
+        let mine = entries.compactMap { entry -> SearchHit? in
+            guard entry.hit.kind == .safes, let id = entry.hit.markerID, matching.contains(id), let code = personal[id] else { return nil }
+            return SearchHit(.safes, id: id, title: entry.hit.title, detail: ui("My code · %@", code), route: nil, markerID: id)
+        }
+        guard !mine.isEmpty else { return groups }
+        let rest = groups.first { $0.kind == .safes }?.hits.filter { !matching.contains($0.markerID ?? "") } ?? []
+        return [Group(kind: .safes, hits: mine + rest)] + groups.filter { $0.kind != .safes }
+    }
+
+    private func standardResults(_ query: String) -> [Group] {
         let phrase = Self.plain(query), words = phrase.split(separator: " ").map(String.init)
         guard !words.isEmpty else { return [] }
         // The two shortcuts are filters. A description mentioning a code is not a usable combination.

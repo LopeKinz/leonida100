@@ -43,11 +43,14 @@ private struct MainTabs: View {
                 }
             }
             .onChange(of: ObjectIdentifier(data), initial: true) { progress.adoptMarkerTicks(data) }
-            .onChange(of: progress.active.checked) { old, new in
-                guard let finished = Playthrough.finishedChapter(from: old, to: new, data: data), finished >= progress.currentChapter else { return }
-                if data.chapter(finished + 1) != nil { progress.moveOn(to: finished + 1) }
+            .onChange(of: progress.completedChapter) { _, finished in
+                guard let finished else { return }
+                progress.dismissChapterNotice()
                 router.sheet = .recap(chapter: finished)
             }
+            .alert("Backup failed", isPresented: Binding(get: { progress.backupError != nil && router.sheet == nil }, set: { if !$0 { progress.clearBackupError() } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(progress.backupError ?? "") }
             .sensoryFeedback(.selection, trigger: router.tab)
             .modifier(MarkFeedback())
     }
@@ -104,6 +107,7 @@ private struct RouteScreen: View {
         case .trophy(let id): if let trophy = data.trophy(id) { TrophyScreen(data: data, trophy: trophy) } else { gone }
         case .missionGuide: MissionGuideScreen(data: data)
         case .chapterPlan: ChapterPlanScreen(data: data)
+        case .planFrom(let id): ChapterPlanScreen(data: data, startID: id)
         case .roadmap: RoadmapScreen(data: data)
         case .flowchart(let chapter): if let chart = data.choices.flowcharts.first(where: { $0.chapter == chapter }) { FlowchartScreen(data: data, chart: chart) } else { gone }
         }
@@ -128,9 +132,9 @@ private struct MarkFeedback: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sensoryFeedback(trigger: progress.active.checked.count) { old, new -> SensoryFeedback? in
-                if abs(new - old) > 3 { return nil }
-                return new > old ? .success : .impact(weight: .light)
+            .sensoryFeedback(trigger: Missed(player: progress.activeID, count: progress.active.checked.count)) { old, new -> SensoryFeedback? in
+                guard new.player == old.player, abs(new.count - old.count) <= 3 else { return nil }
+                return new.count > old.count ? .success : .impact(weight: .light)
             }
             .sensoryFeedback(trigger: Missed(player: progress.activeID, count: progress.active.missed.count)) { old, new -> SensoryFeedback? in
                 if old.player != new.player { return nil }

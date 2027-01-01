@@ -19,6 +19,7 @@ struct MissionGuideScreen: View {
                         if let needs = m.needs { Fact(label: ui("You need"), symbol: "backpack.fill", text: needs) }
                     } else if let quest = play.activeQuest {
                         StatusNote(status: quest.status)
+                        if let timing = quest.timing { Label(timing, systemImage: "hourglass").foregroundStyle(.caution) }
                         if let goal = quest.goal { Text(goal).foregroundStyle(.ink) }
                         if let tip = quest.tip { Text(tip).foregroundStyle(.inkSecondary) }
                     }
@@ -37,11 +38,14 @@ struct MissionGuideScreen: View {
                 Button("Mark done") {
                     if let m = play.activeMission { progress.tick(m, data: data) }
                     else if let quest = play.activeQuest { progress.tick(quest, data: data) }
-                    dismiss()
+                    if progress.active.activeMissionID == nil { dismiss() }
                 }
                 .buttonStyle(.primary)
             } tools: {
-                Button("Stop guide") { progress.stopMission(); dismiss() }
+                Button("Stop guide") {
+                    progress.undoable(ui("Guide stopped")) { progress.stopMission() }
+                    dismiss()
+                }
                     .accessibilityHint("Leaves this mission unfinished")
             }
         } else {
@@ -61,10 +65,19 @@ struct MissionGuideScreen: View {
             }
         }
         if !guide.linked.isEmpty {
-            PageSection(ui("Mission locations")) { GuidePins(data: data, markers: guide.linked) }
+            let done = guide.linked.filter { play.isFound($0.point) }.count
+            PageSection(ui("Mission locations"), detail: ui("%lld of %lld", done, guide.linked.count)) {
+                GuidePins(data: data, markers: guide.linked)
+            }
         }
         if let m = play.activeMission {
             PreparationSection(data: data, mission: m)
+            if let text = m.description {
+                PageSection(ui("What you do")) {
+                    Text(text).font(.body).lineSpacing(3).foregroundStyle(.ink)
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Space.margin)
+                }
+            }
             ChoicesAhead(data: data, missions: [m])
         }
         if !guide.facts.isEmpty {
@@ -94,7 +107,7 @@ struct MissionGuideScreen: View {
     }
 }
 
-private struct GuidePins: View {
+struct GuidePins: View {
     let data: GameData
     let markers: [GameData.PlacedMarker]
     var origin: MapSpot?
@@ -103,34 +116,20 @@ private struct GuidePins: View {
     @State private var expanded = false
 
     var body: some View {
+        let shown = expanded ? markers : Array(markers.prefix(origin == nil ? 6 : 4))
+        let ids = markers.compactMap(\.point.id)
         VStack(alignment: .leading, spacing: 0) {
-            let shown = origin == nil || expanded ? markers : Array(markers.prefix(4))
+            if ids.count > 1 {
+                Button { router.showOnMap(.stops(ids, selected: nil)) } label: {
+                    Label("Show all stops on the map", systemImage: "map.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.row)
+            }
             ForEach(shown, id: \.point.id) { marker in
-                let point = marker.point
-                if let id = point.id {
-                    Button { router.showOnMap(.stops([id], selected: id)) } label: {
-                        HStack(spacing: 10) {
-                            SymbolDisc(url: data.iconURL(marker.layer), fallback: "mappin")
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(MapMarker(point, layer: marker.layer).name(data)).font(.headline).foregroundStyle(.ink)
-                                if marker.layer.key == MapLayerInfo.safes {
-                                    Text(point.safeCodeSummary).font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(.go)
-                                } else if let code = point.code {
-                                    Text(ui("Door code · ") + code).font(.body.bold().monospacedDigit()).foregroundStyle(.go)
-                                }
-                                if let note = point.desc { Text(note).font(.subheadline).foregroundStyle(.inkSecondary) }
-                                if let origin { Text(MapDistance.text(from: origin.point, to: marker.position)).font(.footnote).foregroundStyle(.inkSecondary) }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
-                            if progress.play(data).isFound(point) {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.go).accessibilityLabel("Found")
-                            }
-                            Image(systemName: "map").foregroundStyle(.inkSecondary).accessibilityHidden(true)
-                        }
-                        .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.row)
-                    .accessibilityHint("Opens this marker on the map")
+                if let id = marker.point.id {
+                    GuidePinRow(data: data, marker: marker, id: id, ids: ids, origin: origin)
                     Hairline()
                 }
             }
@@ -139,5 +138,59 @@ private struct GuidePins: View {
             }
         }
         .padding(.horizontal, Space.margin)
+    }
+}
+
+private struct GuidePinRow: View {
+    let data: GameData
+    let marker: GameData.PlacedMarker
+    let id: String
+    let ids: [String]
+    let origin: MapSpot?
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @State private var showTools = false
+
+    var body: some View {
+        let point = marker.point
+        let play = progress.play(data)
+        let name = MapMarker(point, layer: marker.layer).name(data)
+        let isSafe = marker.layer.key == MapLayerInfo.safes
+        let mine = play.profile.safeCodes[id]
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 6) {
+                if data.items(at: point).isEmpty {
+                    TickButton(isOn: play.isFound(point), label: name) { progress.tick(point, layer: marker.layer, data: data) }
+                }
+                Button { router.showOnMap(.stops(ids, selected: id)) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(name).font(.headline).foregroundStyle(.ink)
+                        if let mine {
+                            Text(ui("My code · %@", mine)).font(.body.weight(.bold).monospacedDigit()).foregroundStyle(.go)
+                        }
+                        if isSafe {
+                            Text(point.safeCodeSummary).font(.body.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(point.code == nil ? Color.inkSecondary : .go)
+                        } else if let code = point.code {
+                            Text(ui("Door code · ") + code).font(.body.bold().monospacedDigit()).foregroundStyle(.go)
+                        }
+                        if let note = point.desc { Text(note).font(.subheadline).foregroundStyle(.inkSecondary) }
+                        if let origin { Text(MapDistance.text(from: origin.point, to: marker.position)).font(.footnote).foregroundStyle(.inkSecondary) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.row)
+                .accessibilityHint("Opens this marker on the map")
+                Button { showTools.toggle() } label: {
+                    Image(systemName: showTools ? "chevron.up" : play.profile.savedPlaces.contains(id) ? "bookmark.fill" : "ellipsis")
+                        .foregroundStyle(.go).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Place actions")
+            }
+            if showTools { PlaceTools(data: data, marker: marker, id: id) }
+        }
+        .padding(.vertical, 10)
     }
 }

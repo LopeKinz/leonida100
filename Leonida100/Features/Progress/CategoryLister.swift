@@ -78,7 +78,9 @@ struct CategoryLister {
             .sorted { ($0.element.chapter ?? 0, $0.offset) < ($1.element.chapter ?? 0, $1.offset) }.map(\.element)
         var missing = category.required - play.count(category)
         var entries: [CategoryEntry] = []
-        let ordered = route(open.filter(play.isReachable), from: here) + later
+        let verified = open.filter(play.recommendable)
+        let checkMap = open.filter { play.isReachable($0) && !play.recommendable($0) }
+        let ordered = route(verified, from: here) + route(checkMap, from: here) + later
         for item in ordered.filter({ $0.amount == 0 }) + ordered.filter({ $0.amount != 0 }) {
             guard missing > 0 else { break }
             missing -= item.amount ?? 1
@@ -89,7 +91,7 @@ struct CategoryLister {
 
     /// Open entries with a marker that can be done now, in list order.
     var candidates: [Item] {
-        let ready = needed.filter { play.isReachable($0) && !spots($0).isEmpty }, steps = ready.filter { $0.amount == 0 }
+        let ready = needed.filter { play.recommendable($0) && !spots($0).isEmpty }, steps = ready.filter { $0.amount == 0 }
         return steps.isEmpty ? ready : steps
     }
 

@@ -30,6 +30,16 @@ func ui(_ key: String, _ arguments: CustomStringConvertible...) -> String {
 /// codes and the original text used in the save key of a mission hint must stay stable.
 struct GameText {
     let translations: [String: String]
+    /// Also accept an English title copied from a guide while using the German interface.
+    private let originals: [String: String]
+
+    init(translations: [String: String]) {
+        self.translations = translations
+        originals = Dictionary(translations.filter { $0.key != $0.value && $0.key.count < 125 }.map { ($0.value, $0.key) },
+                               uniquingKeysWith: { $0 < $1 ? $0 + " " + $1 : $1 + " " + $0 })
+    }
+
+    func alias(_ title: String?) -> String? { title.flatMap { originals[$0] } }
 
     func callAsFunction(_ source: String) -> String { translations[source] ?? source }
 
@@ -39,15 +49,19 @@ struct GameText {
         "howItChanges", "howItWorks", "howToGet", "immediate", "jason", "keeps", "location", "longTerm", "loses",
         "lowers", "lucia", "mendez", "missableReason", "needs", "note", "notes", "outcome", "profileNote",
         "quickTips", "raises", "regionNote", "relationship", "requirements", "reward", "rewards", "roadmap", "summary", "text",
-        "tip", "tips", "tools", "tracking", "trigger", "trivia", "trophies", "unlockNote", "unlocks", "wait"
+        "timing", "tip", "tips", "tools", "tracking", "trigger", "trivia", "trophies", "unlockNote", "unlocks", "wait"
     ]
 
     func localized(_ raw: Data, file: String) throws -> Data {
         guard !translations.isEmpty, file != "places.json", !file.hasPrefix("map/") || file == "map/index.json" else { return raw }
         var keys = Self.prose
         if file == "checklist.json" || file == "map/index.json" || file == "chapters.json" { keys.formUnion(["name", "groupName"]) }
-        if file == "missables.json" || file == "trophies.json" { keys.insert("title") }
-        if file == "choices.json" { keys.formUnion(["title", "name", "label", "criminalProfiles"]) }
+        keys.formUnion(["region", "label"])
+        if file == "chapters.json" { keys.insert("pointOfNoReturn") }
+        if file == "missions.json" { keys.insert("name") }
+        if file == "missables.json" { keys.formUnion(["title", "trophyRisk"]) }
+        if file == "trophies.json" { keys.formUnion(["title", "name"]) }
+        if file == "choices.json" { keys.formUnion(["title", "name", "label", "mission", "criminalProfiles"]) }
         if file.hasPrefix("items/") { keys.formUnion(["kind", "group", "title"]) }
         func replace(_ node: Any, key: String) -> Any {
             if let value = node as? String {

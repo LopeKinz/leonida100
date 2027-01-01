@@ -108,12 +108,29 @@ private struct TrophyDetails: View {
     let data: GameData
     let play: Playthrough
     let state: TrophyState
+    @Environment(Router.self) private var router
 
     var body: some View {
         let trophy = state.trophy, missables = play.missables(for: trophy)
         let missions = (trophy.autoEarn?.missions ?? []).compactMap { data.mission($0) }
         // Ticked by hand: the game counted differently, so "31 to go" would contradict it.
         if let goal = state.goal, !state.isEarned || state.reason != nil { GoalRow(data: data, goal: goal).padding(.top, 26) }
+
+        let missing = play.missingGroups(for: trophy)
+        if !missing.isEmpty, !state.isEarned {
+            PageSection(ui("Still missing")) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("One win per group. Tap a group for a suggested entry.")
+                        .font(.subheadline).foregroundStyle(.inkSecondary)
+                    ForEach(missing) { item in
+                        FactLink(label: item.group ?? item.title, symbol: "scope", text: item.title, isDone: false) {
+                            router.open(.item(item.id))
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.margin)
+            }
+        }
 
         PageSection(ui("How to get it")) {
             VStack(alignment: .leading, spacing: 10) {

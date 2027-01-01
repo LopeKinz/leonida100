@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ChapterPlanScreen: View {
     let data: GameData
+    var startID: String? = nil
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var area: MapSpot?
@@ -52,6 +53,10 @@ struct ChapterPlanScreen: View {
             BeforeYouGo(data: data)
             OpenSideQuests(data: data)
         } tools: { EmptyView() }
+        .onChange(of: startID, initial: true) {
+            guard let startID, let marker = data.marker(startID) else { return }
+            area = MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.title ?? marker.layer.name)
+        }
         .onChange(of: progress.activeID) { area = nil }
         .onChange(of: play.chapter) { area = nil }
     }

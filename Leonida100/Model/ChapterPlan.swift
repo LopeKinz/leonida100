@@ -11,6 +11,13 @@ extension Playthrough {
         return true
     }
 
+    /// Triggered by calls, choices or time of day. The app cannot read a console clock.
+    var timelyJobs: [Item] {
+        guard canRoam else { return [] }
+        return data.items(in: "optional").filter { $0.timing != nil && isAvailable($0) }
+            .sorted { (lastChance($0)?.number ?? .max, $0.id) < (lastChance($1)?.number ?? .max, $1.id) }
+    }
+
     /// Compare parallel story paths without advancing the player's save.
     var missionOptions: [ChapterPlan.Option] {
         nextMissions.map { mission in
@@ -19,7 +26,7 @@ extension Playthrough {
             let after = Playthrough(data: data, profile: future)
             let opens = data.itemsUnlocked(by: mission).filter { item in
                 guard let category = data.category(ofItem: item.id) else { return false }
-                return !isComplete(category) && !isAvailable(item) && after.isAvailable(item)
+                return !isComplete(category) && !recommendable(item) && after.recommendable(item)
             }
             return ChapterPlan.Option(mission: mission, lost: lost(byStarting: mission).count, opens: opens.count)
         }.sorted { ($0.lost, -$0.opens, $0.mission.number) < ($1.lost, -$1.opens, $1.mission.number) }
@@ -33,6 +40,14 @@ struct ChapterPlan {
         let lost: Int
         let opens: Int
         var id: String { mission.id }
+        var explanation: String {
+            switch (lost, opens) {
+            case (0, 0): return ui("No open deadline is linked to this mission.")
+            case (0, let n): return ui("Opens %lld entries without closing any open tasks.", n)
+            case (let n, 0): return ui("Check %lld open tasks before starting.", n)
+            default: return ui("Check %lld open tasks first. Unlocks %lld entries.", lost, opens)
+            }
+        }
     }
 
     enum Focus: String, CaseIterable {

@@ -1,5 +1,4 @@
 import Accessibility
-import FoundationModels
 import SwiftUI
 
 /// Questions about the player's own state, answered on the iPhone.
@@ -9,65 +8,25 @@ struct AskSheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if #available(iOS 26.0, *) {
-                    AskScreen(data: data)
-                } else {
-                    AskUnavailable(reason: ui("Ask needs iOS 26 and an iPhone with Apple Intelligence."))
-                }
-            }
-            .background(Color.page.ignoresSafeArea())
-            .navigationTitle("Ask")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            AskScreen(data: data)
+                .background(Color.page.ignoresSafeArea())
+                .navigationTitle("Ask")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.page)
     }
 }
 
-/// What is missing for the assistant, and the way on without it.
-private struct AskUnavailable: View {
-    let reason: String
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(reason).font(.body).foregroundStyle(.ink)
-                Text("Search finds every mission, side quest, trophy and place by name.").font(.body).foregroundStyle(.inkSecondary)
-                Button {
-                    router.sheet = nil
-                    router.paths[.search] = []
-                    router.select(.search)
-                } label: {
-                    Label("Open search", systemImage: "magnifyingglass")
-                }
-                .buttonStyle(.primary)
-            }
-            .padding(Space.margin)
-        }
-    }
-}
-
-@available(iOS 26.0, *)
 private struct AskScreen: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @State private var assistant = AskAssistant()
     @State private var draft = ""
     @FocusState private var isTyping: Bool
-    private let model = SystemLanguageModel.default
-
     var body: some View {
-        switch model.availability {
-        case .available: conversation
-        case .unavailable(let reason): AskUnavailable(reason: explain(reason))
-        }
-    }
-
-    private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
@@ -80,7 +39,6 @@ private struct AskScreen: View {
             .onChange(of: assistant.phase == .thinking) { _, isNew in if isNew { proxy.scrollTo("answer", anchor: .top) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-        .task { assistant.prepare() }
         .onDisappear { assistant.cancel() }
         .sensoryFeedback(trigger: assistant.phase) { _, phase in
             switch phase {
@@ -94,7 +52,8 @@ private struct AskScreen: View {
             case .done:
                 // Kept until now, so a question that failed or was stopped need not be typed again.
                 if draft.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(assistant.question) { draft = "" }
-                AccessibilityNotification.Announcement(([assistant.headline] + assistant.steps).joined(separator: " ")).post()
+                let spoken = assistant.isSummary ? assistant.steps : Array(assistant.facts.prefix(1).map(\.line))
+                AccessibilityNotification.Announcement(([assistant.headline] + spoken).joined(separator: " ")).post()
             case .failed(let message): AccessibilityNotification.Announcement(message).post()
             default: break
             }
@@ -118,7 +77,7 @@ private struct AskScreen: View {
                 .buttonStyle(.row)
                 Hairline()
             }
-            Text("Apple's model runs on this iPhone and sees only the app's data and your ticks. Your questions stay here.")
+            Text("Answers come from your playthrough and the offline guide. Your questions stay on this iPhone.")
                 .font(.footnote)
                 .foregroundStyle(.inkTertiary)
                 .padding(.top, 16)
@@ -162,18 +121,8 @@ private struct AskScreen: View {
         assistant.ask(text, topic: topic, play: progress.play(data))
     }
 
-    private func explain(_ reason: SystemLanguageModel.Availability.UnavailableReason) -> String {
-        switch reason {
-        case .appleIntelligenceNotEnabled: return ui("Ask needs Apple Intelligence. Turn it on in the Settings app under Apple Intelligence & Siri.")
-        case .modelNotReady: return ui("Apple Intelligence is still downloading its model. Ask works as soon as that is finished.")
-        case .deviceNotEligible: return ui("Ask needs an iPhone with Apple Intelligence, and this one does not have it.")
-        @unknown default: return ui("Ask needs Apple Intelligence, and it is not available right now.")
-        }
-    }
 }
 
-/// The answer as it is written, then the entries it is about.
-@available(iOS 26.0, *)
 private struct AnswerView: View {
     let assistant: AskAssistant
     @Environment(Router.self) private var router
@@ -193,7 +142,15 @@ private struct AnswerView: View {
             default:
                 text.accessibilityHidden(assistant.phase == .answering)
             }
+            if assistant.foundNothing && assistant.phase == .done {
+                Text("Try a mission number, safe name or place. You can also use its English name.")
+                    .foregroundStyle(.inkSecondary)
+            }
             if !entries.isEmpty { list }
+            if assistant.canSummarize {
+                Button { assistant.summarize() } label: { Label("Summarize on this iPhone", systemImage: "sparkles") }
+                    .buttonStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.margin)
@@ -218,7 +175,7 @@ private struct AnswerView: View {
 
     /// The entries the answer names, else the first ones it was made from. Without an answer: everything found.
     private var entries: [AskFact] {
-        if hasFailed { return assistant.facts }
+        if hasFailed || !assistant.isSummary || assistant.phase == .answering { return assistant.facts }
         guard assistant.phase == .done, !assistant.foundNothing else { return [] }
         var routes = Set<Route>()
         let linked = assistant.facts.filter { $0.route.map { routes.insert($0).inserted } ?? false }
@@ -229,13 +186,17 @@ private struct AnswerView: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(hasFailed ? ui("What the app knows") : ui("Check it here"))
-                .font(.headline)
-                .foregroundStyle(.ink)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 8)
+            if hasFailed || assistant.isSummary {
+                Text(hasFailed ? ui("What the app knows") : ui("Check it here"))
+                    .font(.headline).foregroundStyle(.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 8)
+            }
             ForEach(entries) { fact in
-                if let route = fact.route {
+                if let id = fact.markerID {
+                    Button { router.showOnMap(.stops([id], selected: id)) } label: { row(fact) }
+                        .buttonStyle(.row)
+                } else if let route = fact.route {
                     Button {
                         router.sheet = nil
                         router.open(route)
@@ -253,11 +214,11 @@ private struct AnswerView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(fact.title).font(.body.weight(.semibold)).foregroundStyle(.ink)
-                Text(hasFailed ? fact.detail : fact.kind).font(.subheadline).foregroundStyle(.inkSecondary)
+                Text(assistant.isSummary && !hasFailed ? fact.kind : fact.detail).font(.subheadline).foregroundStyle(.inkSecondary)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if fact.route != nil {
+            if fact.route != nil || fact.markerID != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.track).accessibilityHidden(true)
             }
         }

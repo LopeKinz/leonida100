@@ -207,6 +207,7 @@ private struct MarkerFacts: View {
     let data: GameData
     let marker: MapMarker
     @Binding var isPhotoLarge: Bool
+    @Environment(ProgressStore.self) private var progress
     @Environment(\.dynamicTypeSize) private var typeSize
     @AccessibilityFocusState private var isRead: Bool
 
@@ -220,6 +221,15 @@ private struct MarkerFacts: View {
     var body: some View {
         let isStacked = isPhotoLarge || typeSize.isAccessibilitySize
         let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        VStack(alignment: .leading, spacing: 4) {
+            content(layout, isStacked: isStacked)
+            if let id = marker.point.id, let placed = data.marker(id) {
+                PlaceTools(data: data, marker: placed, id: id).id(id)
+            }
+        }
+    }
+
+    private func content(_ layout: AnyLayout, isStacked: Bool) -> some View {
         layout {
             if let photo {
                 Button { withAnimation(.snappy(duration: 0.3)) { isPhotoLarge.toggle() } } label: {
@@ -255,6 +265,11 @@ private struct MarkerFacts: View {
                 if kind != name { Text(kind).font(.footnote).foregroundStyle(.inkTertiary) }
             }
             let safe = marker.layer?.key == MapLayerInfo.safes
+            if let id = marker.point.id, safe, let mine = progress.active.safeCodes[id] {
+                Text(ui("My code · %@", mine)).font(.title3.bold().monospacedDigit()).foregroundStyle(.go)
+                    .accessibilityLabel(ui("My code · %@", mine.map(String.init).joined(separator: " ")))
+                    .textSelection(.enabled)
+            }
             if safe || marker.point.code != nil {
                 Text(safe ? marker.point.safeCodeLabel : ui("Door code"))
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary).padding(.top, 4)

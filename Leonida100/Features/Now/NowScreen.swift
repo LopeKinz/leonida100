@@ -10,19 +10,22 @@ struct NowScreen: View {
 
     var body: some View {
         let play = progress.play(data), profile = play.profile
-        let next = play.activeMission.map { active in [active] + play.nextMissions.filter { $0.id != active.id } } ?? play.nextMissions
+        let options = play.missionOptions
+        let next = options.map(\.mission)
+        let active = MissionGuide(play)
         let isFresh = profile.checked.isEmpty && profile.counts.values.allSatisfy { $0 == 0 }
         RootPage(tab: .now, hasHero: true) {
             NowHero(data: data, isStoryDone: next.isEmpty, topInset: topInset)
             if progress.saveError != nil { SaveWarning() }
-            if isFresh { PositionOffer().transition(.opacity) }
-            if let quest = play.activeQuest {
-                Button { router.open(.missionGuide) } label: { Label(ui("In progress · ") + quest.title, systemImage: "play.fill") }
-                    .buttonStyle(.primary)
-                    .padding(.horizontal, Space.margin)
-                    .padding(.vertical, 10)
-            }
-            if let mission = next.first {
+            if isFresh && active == nil { PositionOffer().transition(.opacity) }
+            if let active {
+                ActiveGuidePanel(play: play, guide: active).padding(.top, 8)
+            } else if let mission = next.first {
+                if let first = options.first, options.count > 1 {
+                    Label(first.explanation, systemImage: "arrow.triangle.branch")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(first.lost == 0 ? Color.go : .caution)
+                        .padding(.horizontal, Space.margin).padding(.vertical, 8)
+                }
                 ZStack(alignment: .top) {
                     NextMissionCard(data: data, mission: mission)
                         .id(mission.id)
@@ -39,8 +42,9 @@ struct NowScreen: View {
                     .padding(.horizontal, Space.margin)
                     .padding(.top, 16)
             }
+            if active == nil { TimelyJobs(play: play) }
             BeforeYouGo(data: data)
-            ChoicesAhead(data: data, missions: next)
+            if active == nil { ChoicesAhead(data: data, missions: next) }
             OpenSideQuests(data: data)
             if next.isEmpty {
                 LeftForHundred(data: data)

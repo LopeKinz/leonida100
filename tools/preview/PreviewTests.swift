@@ -80,6 +80,30 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "now", textSize: "UICTContentSizeCategoryAccessibilityL"); try pictures("now-large-text", pages: 4)
     }
 
+    func testActiveGuide() throws {
+        try open("active", tab: "now", language: "de")
+        let resume = app.buttons["now.resume"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        try picture("active-guide-de")
+        resume.tap()
+        let title = app.staticTexts["Laborgebühren"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        let codes = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "0420"))
+        XCTAssertTrue(codes.firstMatch.waitForExistence(timeout: 10))
+        try pictures("guide-de", pages: 2)
+        try open("active", tab: "now")
+        let ask = app.buttons["Ask"].firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        ask.tap()
+        let input = app.textFields.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        input.typeText("Lab Fees code")
+        app.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(codes.firstMatch.waitForExistence(timeout: 10))
+        try picture("local-answer-en")
+    }
+
     func testGermanGuide() throws {
         try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]], language: "de")
         XCTAssertTrue(app.staticTexts["Kapitelplan"].firstMatch.waitForExistence(timeout: 10))

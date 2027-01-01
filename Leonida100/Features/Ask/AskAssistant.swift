@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 import Observation
 
@@ -10,9 +11,7 @@ struct AskAnswer {
     var steps: [String]
 }
 
-/// Words the app's facts with Apple's on-device model. Every question gets a fresh session:
-/// ticks change the facts, and the model remembers only about 4,000 tokens.
-@available(iOS 26.0, *)
+/// Look up exact answers on every supported device. Summarization is optional.
 @MainActor @Observable
 final class AskAssistant {
     enum Phase: Equatable { case idle, thinking, answering, done, failed(String) }
@@ -22,15 +21,22 @@ final class AskAssistant {
     private(set) var headline = ""
     private(set) var steps: [String] = []
     private(set) var facts: [AskFact] = []
+    private(set) var isSummary = false
+    private(set) var state = ""
+    @ObservationIgnored private var work: Task<Void, Never>?
 
     var isBusy: Bool { phase == .thinking || phase == .answering }
 
-    @ObservationIgnored private var warm: LanguageModelSession?
-    @ObservationIgnored private var work: Task<Void, Never>?
+    var canSummarize: Bool {
+        guard #available(iOS 26.0, *), phase == .done, !isSummary, !facts.isEmpty, SystemLanguageModel.default.isAvailable else { return false }
+        // Never ask a language model to transcribe passwords or summarize a player's personal combinations.
+        return !facts.contains { $0.privateCode || $0.markerID != nil } && !([question] + facts.map(\.line)).contains { line in
+            line.split(whereSeparator: { !$0.isNumber }).contains { $0.count >= 4 }
+        }
+    }
 
     private static var noData: String { ui("The app has no data on that.") }
-    /// The model found nothing in the facts, so none of them belongs next to its answer.
-    var foundNothing: Bool { headline.hasPrefix(Self.noData.dropLast()) }
+    var foundNothing: Bool { facts.isEmpty }
 
     // Fixed text only: instructions outrank the prompt, so neither downloaded data nor the question belongs here.
     private static var instructions: String {
@@ -45,63 +51,70 @@ final class AskAssistant {
         """
     }
 
-    /// Loads the model while the player is still choosing a question.
-    func prepare() {
-        guard warm == nil, SystemLanguageModel.default.isAvailable else { return }
-        let session = LanguageModelSession(instructions: Self.instructions)
-        session.prewarm()
-        warm = session
-    }
-
-    func ask(_ text: String, topic: AskTopic?, play: Playthrough) {
-        let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+    func ask(_ input: String, topic: AskTopic?, play: Playthrough) {
+        let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
         guard !text.isEmpty, !isBusy else { return }
         question = text
+        headline = ""
+        steps = []
+        facts = []
+        isSummary = false
         phase = .thinking
         work = Task {
-            await answer(AskFacts(play: play), topic: topic)
-            if !Task.isCancelled { prepare() }
+            let source = AskFacts(play: play)
+            let (context, results) = await Task.detached(priority: .userInitiated) {
+                (source.state, source.facts(topic: topic, question: text))
+            }.value
+            guard !Task.isCancelled else { return }
+            facts = results
+            state = context
+            headline = results.isEmpty ? Self.noData : ui("From your playthrough")
+            phase = .done
         }
     }
 
     func cancel() {
         work?.cancel()
-        if isBusy { phase = .idle }
+        if phase == .answering {
+            isSummary = false
+            headline = ui("From your playthrough")
+            steps = []
+            phase = .done
+        } else if phase == .thinking { phase = .idle }
     }
 
-    private func answer(_ source: AskFacts, topic: AskTopic?) async {
-        headline = ""
-        steps = []
-        facts = []
-        let question = question
-        let (state, found) = await Task.detached(priority: .userInitiated) { (source.state, source.facts(topic: topic, question: question)) }.value
-        guard !Task.isCancelled else { return }
-        facts = found
-        let session = warm ?? LanguageModelSession(instructions: Self.instructions)
-        warm = nil
+    func summarize() {
+        guard #available(iOS 26.0, *), canSummarize else { return }
+        phase = .answering
+        isSummary = true
+        headline = ui("Summarizing on this iPhone…")
+        work = Task { await summarizeFacts() }
+    }
+
+    @available(iOS 26.0, *)
+    private func summarizeFacts() async {
+        let session = LanguageModelSession(instructions: Self.instructions)
         do {
-            let stream = session.streamResponse(to: AskFacts.prompt(state: state, facts: found, question: question), generating: AskAnswer.self,
-                                                options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 300))
-            for try await snapshot in stream {
-                guard !Task.isCancelled else { return }
-                if let text = snapshot.content.headline { headline = text }
-                if let list = snapshot.content.steps { steps = list }
-                if phase != .answering, !headline.isEmpty { phase = .answering }
-            }
+            let prompt = AskFacts.prompt(state: state, facts: facts, question: question)
+            let answer = try await session.respond(to: prompt, generating: AskAnswer.self,
+                                                   options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 300))
             guard !Task.isCancelled else { return }
-            phase = headline.isEmpty ? .failed(ui("No answer came back.")) : .done
+            let result = answer.content
+            guard !result.headline.isEmpty, !result.headline.hasPrefix(Self.noData.dropLast()) else {
+                cancel()
+                return
+            }
+            headline = result.headline
+            steps = result.steps
+            phase = .done
         } catch {
             guard !Task.isCancelled else { return }
-            if case .exceededContextWindowSize? = error as? LanguageModelSession.GenerationError, !source.isCompact {
-                phase = .thinking
-                return await answer(AskFacts(play: source.play, isCompact: true), topic: topic)
-            }
-            headline = ""
-            steps = []
+            isSummary = false
             phase = .failed(Self.message(error))
         }
     }
 
+    @available(iOS 26.0, *)
     private static func message(_ error: Error) -> String {
         switch error as? LanguageModelSession.GenerationError {
         case .guardrailViolation?, .refusal?: return ui("The model on this iPhone will not answer that.")

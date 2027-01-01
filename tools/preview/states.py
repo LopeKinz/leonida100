@@ -8,7 +8,7 @@ categories = load("checklist.json")["categories"]
 items = {f.stem: json.loads(f.read_text(encoding="utf-8"))["items"] for f in (data / "items").glob("*.json")}
 
 
-def state(name, story, share, missed=(), still_open=()):
+def state(name, story, share, missed=(), still_open=(), active=None):
     """The first `story` missions and about `share` of every category up to that chapter, without what was missed or is still open."""
     done, chapter = missions[:story], missions[min(story, len(missions) - 1)]["chapter"]
     checked, counts = {m["id"] for m in done}, {"story": len(done)}
@@ -28,11 +28,13 @@ def state(name, story, share, missed=(), still_open=()):
         counts[c["id"]] = max(count, need) if share >= 1 or c["id"] not in items else count
     profile = {"id": str(uuid.uuid4()).upper(), "name": "Playthrough 1", "checked": sorted(checked), "missed": sorted(missed), "counts": counts,
                "currentChapter": chapter, "created": "2026-12-01T20:00:00Z"}
+    if active: profile["activeMissionID"] = active
     (out / f"{name}.json").write_text(json.dumps({"version": 1, "activeID": profile["id"], "profiles": [profile]}))
 
 
 out.mkdir(parents=True, exist_ok=True)
 state("chapter1", 19, 0.12)
+state("active", 4, 0, active=missions[4]["id"])
 state("chapter4", 66, 0.55)
 # VC Baby is next: decisions and endings after it stay covered (testSpoilers).
 state("chapter5", 86, 0.65)

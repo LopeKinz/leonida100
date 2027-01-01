@@ -21,12 +21,28 @@ struct EntryScreen: View {
                     .padding(.horizontal, Space.margin)
                     .padding(.top, 16)
             }
+            if let timing = item.timing, !isDone, !play.isGone(item) {
+                Label(timing, systemImage: "hourglass")
+                    .font(.callout.weight(.medium)).foregroundStyle(.caution)
+                    .padding(.horizontal, Space.margin).padding(.top, 14)
+            }
             if places.needsPreview { preview(places) }
             EntryFacts(item: item, categoryID: category?.id, places: places) { router.showOnMap(.item(item.id)) }
             EntryOpening(data: data, item: item, play: play, categoryID: category?.id)
             if isDone || play.isAvailable(item) { choices }
             if let category { categories(category) }
             if let tip = item.tip ?? category?.tip, !tip.isEmpty { TipLine(text: tip).padding(.horizontal, Space.margin).padding(.top, 20) }
+            let linked = (item.guidePoints ?? []).compactMap(data.marker)
+            if !linked.isEmpty {
+                PageSection(ui("Related places and finds")) { GuidePins(data: data, markers: linked) }
+            }
+            if let facts = item.trivia, !facts.isEmpty {
+                PageSection(ui("Did you know?")) {
+                    ForEach(facts, id: \.self) { text in
+                        FactRow(symbol: "lightbulb.fill") { Text(text).foregroundStyle(.ink) }.padding(.horizontal, Space.margin)
+                    }
+                }
+            }
             EntryMembers(data: data, item: item, categoryID: category?.id, places: places)
             VStack(alignment: .leading, spacing: 8) {
                 StatusNote(status: item.status)
@@ -219,11 +235,11 @@ private struct EntryOpening: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let mission = data.mission(item.unlockedBy), previous = item.after.flatMap { data.item($0) }
-        let next = categoryID == "optional" ? data.items(in: "optional").filter { $0.after == item.id } : []
+        let mission = data.mission(item.unlockedBy), previous = item.prerequisites.compactMap(data.item)
+        let next = categoryID == "optional" ? data.items(in: "optional").filter { $0.prerequisites.contains(item.id) } : []
         let opens = item.chapterNote.map { repeats($0, mission) ? nil : $0 } ?? (mission == nil ? data.chapter(item.chapter).map { ui("Opens in %@.", $0.label) } : nil)
         let trigger = item.trigger.flatMap { repeats($0, mission) ? nil : $0 }
-        if opens != nil || trigger != nil || mission != nil || previous != nil || !next.isEmpty {
+        if opens != nil || trigger != nil || mission != nil || !previous.isEmpty || !next.isEmpty {
             PageSection(ui("How it opens")) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let opens { Fact(label: ui("When"), symbol: "calendar", text: opens) }
@@ -235,8 +251,12 @@ private struct EntryOpening: View {
                     }
                     if play.outcome(item) == .missed, let lost = play.missedPart(before: item) {
                         part(ui("Was missed, so this one does not open"), "xmark", lost)
-                    } else if let previous {
-                        part(ui("Do this first"), "arrow.up", previous)
+                    } else if previous.count > 3 {
+                        DisclosureGroup(ui("Do this first")) {
+                            ForEach(previous) { part(ui("Do this first"), "arrow.up", $0) }
+                        }
+                    } else {
+                        ForEach(previous) { part(ui("Do this first"), "arrow.up", $0) }
                     }
                     ForEach(next) { part(ui("Comes next"), "arrow.down", $0) }
                 }

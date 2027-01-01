@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// "Where are you in the story?": pick the last finished mission, everything before it is ticked.
+/// Catch up a returning player. A current mission is left open and its guide starts immediately.
 struct StartPositionSheet: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @State private var chapter = 0
+    @State private var starting = false
+    @State private var query = ""
     @State private var last: Mission?
     /// What the skipped part of the story has closed: asked once the position is set.
     @State private var leftBehind: [Playthrough.Deadline] = []
@@ -20,10 +23,11 @@ struct StartPositionSheet: View {
                 .padding(.bottom, 24)
             }
             .id(leftBehind.isEmpty)  // the second page starts at its top
+            .scrollDismissesKeyboard(.interactively)
             .pageBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 ActionBar {
-                    if leftBehind.isEmpty { confirm(play) } else { Button("Continue") { dismiss() }.buttonStyle(.primary) }
+                    if leftBehind.isEmpty { confirm(play) } else { Button("Continue") { finish() }.buttonStyle(.primary) }
                 }
             }
             .toolbar {
@@ -35,19 +39,42 @@ struct StartPositionSheet: View {
         .sensoryFeedback(.selection, trigger: last?.id)
         .onAppear { chapter = progress.currentChapter }
         .onChange(of: chapter) { last = nil }
+        .onChange(of: query) { last = nil }
+        .alert("Backup failed", isPresented: Binding(get: { progress.backupError != nil }, set: { if !$0 { progress.clearBackupError() } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(progress.backupError ?? "") }
     }
 
     @ViewBuilder private func picker(_ play: Playthrough) -> some View {
         intro
-        if play.storyDone == 0 {
+        Picker("Story position", selection: $starting) {
+            Text("Last finished").tag(false)
+            Text("Playing now").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, Space.margin)
+        .padding(.top, 14)
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.inkSecondary)
+            TextField("Mission name or number", text: $query).foregroundStyle(.ink).autocorrectionDisabled()
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
+                    .accessibilityLabel("Clear")
+            }
+        }
+        .frame(minHeight: 46).padding(.horizontal, 12).background(.well, in: RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal, Space.margin).padding(.top, 12)
+        if play.storyDone == 0 && !starting && query.isEmpty {
             Button("I am at the very beginning") { dismiss() }
                 .buttonStyle(SecondaryButtonStyle(fill: .surface))
                 .padding(.horizontal, Space.margin)
                 .padding(.top, 20)
         }
-        FilterBar(options: data.chapters.map { (value: $0.number, name: $0.shortLabel, count: nil) }, selection: $chapter)
-            .padding(.top, 20)
-        if chapter > 0, let name = data.chapter(chapter)?.name {
+        if query.isEmpty {
+            FilterBar(options: data.chapters.map { (value: $0.number, name: $0.shortLabel, count: nil) }, selection: $chapter)
+                .padding(.top, 16)
+        }
+        if query.isEmpty, chapter > 0, let name = data.chapter(chapter)?.name {
             Text(name)
                 .headingFont(22)
                 .foregroundStyle(.ink)
@@ -55,7 +82,12 @@ struct StartPositionSheet: View {
                 .padding(.top, 16)
                 .accessibilityAddTraits(.isHeader)
         }
-        ForEach(data.missions(in: chapter)) { mission in
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        let rows = query.isEmpty ? data.missions(in: chapter) : data.missions.filter { mission in
+            Int(term) == mission.number || mission.name.localizedStandardContains(term) || data.text.alias(mission.name)?.localizedStandardContains(term) == true
+        }
+        if rows.isEmpty { Text("No matching missions").padding(Space.margin).foregroundStyle(.inkSecondary) }
+        ForEach(rows) { mission in
             PositionRow(mission: mission, isSelected: mission.id == last?.id, isDone: play.isDone(mission.id)) { last = mission }
         }
     }
@@ -63,25 +95,47 @@ struct StartPositionSheet: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Where are you in the story?").headingFont(32).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-            Text("Pick the last mission you finished. Every mission before it gets ticked too.").foregroundStyle(.inkSecondary)
+            Text(starting ? ui("Choose your current mission. Only its prerequisites are ticked. Your mission stays open in the guide.") : ui("Choose the last mission you finished. Only that mission and its prerequisites are ticked."))
+                .foregroundStyle(.inkSecondary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Space.margin)
     }
 
+    private func finish() {
+        dismiss()
+        if starting, progress.active.activeMissionID == last?.id { router.open(.missionGuide) }
+    }
+
     private func confirm(_ play: Playthrough) -> some View {
-        let path = last.map { play.path(to: $0) } ?? [], count = path.filter { !play.isDone($0.id) }.count
+        let path = last.map { play.path(to: $0) }?.filter { !starting || $0.id != last?.id } ?? []
+        let pending = path.filter { !play.isDone($0.id) }, count = pending.count
         let missions = count == 1 ? ui("1 mission") : ui("%lld missions", count)
-        return Button(last == nil ? ui("Pick a mission") : count == 0 ? ui("Already ticked") : ui("Tick %@", missions)) {
-            let known = Set(play.leftBehind(in: 0...play.chapter).map(\.id))
-            progress.undoable(ui("%@ done", missions)) {
-                progress.catchUp(path, data: data)
+        let unavailable = starting && last.map { play.isDone($0.id) || $0.chapter < play.chapter } == true
+        let known = Set(play.leftBehind(in: 0...play.chapter).map(\.id))
+        let changes = last == nil ? [] : play.projectedPosition(path, starting: starting ? last : nil)
+            .leftBehind(in: 0...5).filter { !known.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 8) {
+            if unavailable {
+                Text("This playthrough is already past that mission. Use another playthrough to start there.")
+                    .font(.footnote).foregroundStyle(.caution)
+            } else if let last {
+                Text(ui("%@ · %lld new ticks · %lld to review", last.name, count, changes.count))
+                    .font(.footnote.weight(.medium)).foregroundStyle(.inkSecondary)
             }
-            leftBehind = progress.play(data).leftBehind(in: 0...progress.currentChapter).filter { !known.contains($0.id) }
-            if leftBehind.isEmpty { dismiss() }
+            Button(last == nil ? ui("Pick a mission") : starting ? ui("Start mission guide") : count == 0 ? ui("Already ticked") : ui("Tick %@", missions)) {
+                let current = starting ? last : nil
+                progress.undoable(starting ? ui("Mission guide started") : ui("%@ done", missions)) {
+                    progress.catchUp(path, data: data, starting: current)
+                }
+                guard progress.backupError == nil else { return }
+                leftBehind = progress.play(data).leftBehind(in: 0...progress.currentChapter).filter { !known.contains($0.id) }
+                if leftBehind.isEmpty { finish() }
+            }
+            .buttonStyle(.primary)
+            .disabled(last == nil || unavailable || (!starting && count == 0))
+            .accessibilityIdentifier("position.confirm")
         }
-        .buttonStyle(.primary)
-        .disabled(count == 0)
     }
 }
 

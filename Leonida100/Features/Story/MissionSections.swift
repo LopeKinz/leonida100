@@ -274,7 +274,7 @@ struct AfterwardsSection: View {
 
     /// Entries that open, by category. Later parts of a side-quest chain wait for the part before them.
     private var opened: [(category: ChecklistCategory, items: [Item])] {
-        let items = Dictionary(grouping: data.itemsUnlocked(by: mission).filter { $0.after == nil }) { data.category(ofItem: $0.id)?.id ?? "" }
+        let items = Dictionary(grouping: data.itemsUnlocked(by: mission).filter { $0.prerequisites.isEmpty && $0.requiresDiscovery != true }) { data.category(ofItem: $0.id)?.id ?? "" }
         return data.checklist.categories.compactMap { category in items[category.id].map { (category, $0) } }
     }
 

@@ -76,7 +76,7 @@ private struct PrivacyText: View {
                     Hairline()
                 }
             }
-            Text("Questions in Ask are answered by Apple's model on this iPhone and are not sent anywhere. Links to sources and videos open outside the app.")
+            Text("Answers use your offline guide and progress. Optional Apple Intelligence summaries run on this iPhone. Links to sources and videos open outside the app.")
             AboutLink(title: ui("Full privacy policy"), symbol: "hand.raised", url: Feedback.privacy)
         }
     }

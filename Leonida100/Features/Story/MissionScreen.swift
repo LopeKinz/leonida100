@@ -22,7 +22,7 @@ struct MissionScreen: View {
             if play.endsChapter(mission) || mission.loses?.isEmpty == false {
                 NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 26)
             }
-            if !isDone && isReady {
+            if !isDone && isReady && mission.chapter >= play.chapter {
                 MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
                     .padding(.horizontal, Space.margin)
                     .padding(.top, 16)
