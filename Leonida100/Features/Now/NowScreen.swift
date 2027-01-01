@@ -18,6 +18,9 @@ struct NowScreen: View {
             NowHero(data: data, isStoryDone: next.isEmpty, topInset: topInset)
             if progress.saveError != nil { SaveWarning() }
             if isFresh && active == nil { PositionOffer().transition(.opacity) }
+            if !profile.tripIDs.isEmpty && active == nil {
+                TripResume(play: play).padding(.horizontal, Space.margin).padding(.top, 8)
+            }
             if let active {
                 ActiveGuidePanel(play: play, guide: active).padding(.top, 8)
             } else if let mission = next.first {

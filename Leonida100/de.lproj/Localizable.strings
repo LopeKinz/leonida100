@@ -14,6 +14,7 @@
 "%@ You lose %@." = "%@ Du verlierst %@.";
 "%@ counts as missed" = "%@ gilt als verpasst";
 "%@ done" = "%@ erledigt";
+"%@ in straight lines. Deadlines first, then nearby places. Check access in the game." = "%@ Luftlinie. Zuerst Fristen, dann nahe Ziele. Prüfe den Zugang im Spiel.";
 "%@ is open again" = "%@ ist wieder offen";
 "%@ loaded. Your previous progress is under Automatic backups." = "%@ geladen. Deinen vorherigen Fortschritt findest du unter „Automatische Backups“.";
 "%@ marked as missed" = "%@ als verpasst markiert";
@@ -62,10 +63,12 @@
 "%lld of %lld are spare" = "%lld von %lld sind Reserve";
 "%lld of %lld complete" = "%lld von %lld abgeschlossen";
 "%lld of %lld earned" = "%lld von %lld erhalten";
+"%lld of %lld files" = "%lld von %lld Dateien";
 "%lld of %lld found" = "%lld von %lld gefunden";
 "%lld of %lld hearts" = "%lld von %lld Herzen";
 "%lld of %lld other trophies" = "%lld von %lld weiteren Trophäen";
 "%lld of %lld shown" = "%lld von %lld sichtbar";
+"%lld of %lld stops left" = "%lld von %lld Stopps offen";
 "%lld of %lld trophies earned." = "%lld von %lld Trophäen erhalten.";
 "%lld open deadlines" = "%lld offene Fristen";
 "%lld open spots for 100%% within 250 m" = "%lld offene Orte für 100 %% im Umkreis von 250 m";
@@ -267,6 +270,7 @@
 "Easter eggs" = "Easter Eggs";
 "Edit my safe code" = "Eigenen Safecode bearbeiten";
 "Elsewhere" = "Sonstige Orte";
+"End trip" = "Tour beenden";
 "Ended with mission %lld" = "Seit Mission %lld vorbei";
 "Endings" = "Enden";
 "Ends %@." = "Damit endet %@.";
@@ -291,7 +295,9 @@
 "Finish this story sequence to get back to free roam." = "Schließe diese Missionsfolge ab, um wieder frei durch die Spielwelt zu streifen.";
 "Flowchart" = "Ablaufdiagramm";
 "Flowchart of this chapter" = "Ablauf dieses Kapitels";
+"Focus" = "Schwerpunkt";
 "For 100%" = "Für 100 %";
+"For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress." = "Für jede verpasste Aktivität zeigt dir Leonida die letzte Sicherung, in der sie noch möglich war. Öffne eine Kopie, um deinen aktuellen Fortschritt zu behalten.";
 "Found" = "Gefunden";
 "Free" = "Frei";
 "Free roam" = "Freies Spiel";
@@ -345,6 +351,7 @@
 "Kept after" = "Bleibt nach";
 "Language" = "Sprache";
 "Last check" = "Letzte Prüfung";
+"Last download" = "Letzter Download";
 "Last finished" = "Zuletzt beendet";
 "Later" = "Später";
 "Later: " = "Später folgt ";
@@ -354,6 +361,7 @@
 "Left for 100%" = "Noch offen für 100 %";
 "Leonida 100%" = "Leonida 100%";
 "Leonida 100% backup" = "Backup von Leonida 100%";
+"Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game." = "Leonida hält deinen Fortschritt fest. Zum Nachspielen in GTA VI brauchst du den passenden Spielstand im Spiel.";
 "Lives around here" = "Lebt in dieser Gegend";
 "Loading" = "Wird geladen";
 "Loading animals" = "Tiere werden geladen";
@@ -389,6 +397,7 @@
 "Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first." = "Gleichlautende Profil-IDs ersetzen die entsprechenden Spielstände. Alle anderen bleiben erhalten. Die App sichert den bisherigen Stand vorher.";
 "Measuring" = "Größe wird ermittelt";
 "Missed" = "Verpasst";
+"Missed since this backup · %lld" = "Seit dieser Sicherung verpasst · %lld";
 "Missed. %@" = "Verpasst. %@";
 "Mission" = "Mission";
 "Mission %lld" = "Mission %lld";
@@ -522,7 +531,7 @@
 "Other trophies" = "Andere Trophäen";
 "Overall progress" = "Gesamtfortschritt";
 "Part of the story" = "Teil der Story";
-"Pay $%@ into Family Savings." = "Zahle $%@ in die Familienersparnisse ein.";
+"Pay $%@ into Family Savings." = "Zahle %@ $ aufs Familiensparkonto ein.";
 "Personal safe codes" = "Eigene Safe-Codes";
 "Photo %lld of %lld, %@" = "Foto %lld von %lld, %@";
 "Photo not available" = "Foto nicht verfügbar";
@@ -571,6 +580,7 @@
 "Remove my code" = "Meinen Code entfernen";
 "Rename" = "Umbenennen";
 "Rename playthrough" = "Spieldurchlauf umbenennen";
+"Replace your current trip?" = "Aktuelle Tour ersetzen?";
 "Report a mistake" = "Fehler melden";
 "Report missing data" = "Fehlende Daten melden";
 "Reported code · may vary" = "Gemeldeter Code · kann abweichen";
@@ -583,6 +593,7 @@
 "Restore full backup?" = "Gesamtes Backup wiederherstellen?";
 "Restoring the full backup activates “%@”. Open just one copy to keep all your current saves." = "Beim vollständigen Wiederherstellen wird „%@“ aktiv. Öffne eine einzelne Kopie, um alle aktuellen Spielstände zu behalten.";
 "Restrained profile" = "Zurückhaltendes Verhalten";
+"Resume on the map" = "Tour auf der Karte fortsetzen";
 "Review backup" = "Backup prüfen";
 "Reward" = "Belohnung";
 "Ruthless profile" = "Rücksichtsloses Verhalten";
@@ -651,11 +662,15 @@
 "Side quests open now" = "Offene Nebenjobs";
 "Silver" = "Silber";
 "Skip" = "Überspringen";
+"Skip stop" = "Überspringen";
+"Some German guide titles are editorial translations. Search also understands the original names." = "Einige deutsche Titel sind redaktionelle Übersetzungen. Die Suche findet auch die Originalnamen.";
 "Something was missed" = "Etwas verpasst";
 "Spare" = "Reserve";
 "Start" = "Start";
 "Start a guide from Now or an open side quest." = "Starte den Guide unter „Jetzt“ oder bei einem offenen Nebenjob.";
 "Start mission guide" = "Missionsguide starten";
+"Start this trip" = "Diese Tour starten";
+"Start trip · %lld stops" = "Tour starten · %lld Stopps";
 "Start, unlock and tools" = "Start, Freischaltung und Ausrüstung";
 "Starting this closes %@." = "Mit dem Start verpasst du %@.";
 "Step" = "Schritt";
@@ -663,10 +678,13 @@
 "Step done" = "Schritt erledigt";
 "Step is open again" = "Schritt ist wieder offen";
 "Still ahead" = "Steht noch aus";
+"Still available here · %lld" = "Hier noch möglich · %lld";
 "Still missing" = "Noch offen";
 "Still open." = "Noch offen.";
 "Stop" = "Stopp";
+"Stop %lld of %lld" = "Stopp %lld von %lld";
 "Stop guide" = "Guide beenden";
+"Stop skipped" = "Stopp übersprungen";
 "Stops" = "Stopps";
 "Storage" = "Speicher";
 "Story" = "Story";
@@ -726,6 +744,9 @@
 "Timed" = "Zeitgebunden";
 "Tip" = "Tipp";
 "Town" = "Ortschaft";
+"Trip complete" = "Tour abgeschlossen";
+"Trip ended" = "Tour beendet";
+"Trip stops left" = "Offene Tourstopps";
 "Trophies" = "Trophäen";
 "Trophies in this chapter" = "Trophäen in diesem Kapitel";
 "Trophies left" = "Fehlende Trophäen";
@@ -785,6 +806,7 @@
 "You play %@" = "Du spielst als %@";
 "Your choice" = "Deine Entscheidung";
 "Your choices" = "Deine Entscheidungen";
+"Your finds and saved places will stay as they are." = "Deine Funde und gemerkten Orte bleiben erhalten.";
 "Your old progress could not be read" = "Dein bisheriger Fortschritt konnte nicht gelesen werden";
 "Your progress is not being saved" = "Dein Fortschritt wird nicht gespeichert";
 "Your progress is not being saved. Tap for details." = "Dein Fortschritt wird nicht gespeichert. Tippe für Details.";

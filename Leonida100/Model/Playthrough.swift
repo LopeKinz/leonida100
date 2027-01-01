@@ -234,7 +234,14 @@ struct Playthrough {
     }
 
     /// Something that will be lost: a missable or a side quest with an end.
-    enum Deadline: Identifiable {
+    enum Deadline: Identifiable, Sendable {
+        var title: String {
+            switch self {
+            case .missable(let m): return m.title
+            case .quest(let q): return q.title
+            }
+        }
+
         case missable(Missable)
         case quest(Item)
 
@@ -287,6 +294,18 @@ struct Playthrough {
 
     /// What is still open and gone for good once this mission starts.
     func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { outcome($0) == .open } }
+
+    /// Only recommend a backup in which the activity was actually available to this profile.
+    func missedSince(_ earlier: Profile) -> [Deadline] {
+        guard earlier.id == profile.id else { return [] }
+        let snapshot = Playthrough(data: data, profile: earlier)
+        var matches = snapshot.deadlines.filter { outcome($0) == .missed }
+        let known = Set(matches.map(\.id))
+        for item in data.items(in: "optional") where !known.contains(item.id) && outcome(item) == .missed && snapshot.isAvailable(item) {
+            matches.append(.quest(item))
+        }
+        return matches
+    }
 
     func endsChapter(_ mission: Mission) -> Bool { data.chapter(mission.chapter)?.pointOfNoReturn == mission.name }
 

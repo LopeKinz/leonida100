@@ -52,6 +52,12 @@ final class MapModel {
 
     // MARK: - Content
 
+    func itinerary(_ play: Playthrough) -> ChapterTrip? {
+        guard case .stops(let ids, _) = focus, !play.profile.tripIDs.isEmpty else { return nil }
+        let trip = ChapterTrip(play: play)
+        return trip.ids == ids ? trip : nil
+    }
+
     func layers(_ data: GameData) -> Set<String> { ownLayers ?? data.map?.defaultLayers ?? [] }
 
     /// nil goes back to the standard selection.

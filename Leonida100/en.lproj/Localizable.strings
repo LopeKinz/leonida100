@@ -14,6 +14,7 @@
 "%@ You lose %@." = "%@ You lose %@.";
 "%@ counts as missed" = "%@ counts as missed";
 "%@ done" = "%@ done";
+"%@ in straight lines. Deadlines first, then nearby places. Check access in the game." = "%@ in straight lines. Deadlines first, then nearby places. Check access in the game.";
 "%@ is open again" = "%@ is open again";
 "%@ loaded. Your previous progress is under Automatic backups." = "%@ loaded. Your previous progress is under Automatic backups.";
 "%@ marked as missed" = "%@ marked as missed";
@@ -62,10 +63,12 @@
 "%lld of %lld are spare" = "%lld of %lld are spare";
 "%lld of %lld complete" = "%lld of %lld complete";
 "%lld of %lld earned" = "%lld of %lld earned";
+"%lld of %lld files" = "%lld of %lld files";
 "%lld of %lld found" = "%lld of %lld found";
 "%lld of %lld hearts" = "%lld of %lld hearts";
 "%lld of %lld other trophies" = "%lld of %lld other trophies";
 "%lld of %lld shown" = "%lld of %lld shown";
+"%lld of %lld stops left" = "%lld of %lld stops left";
 "%lld of %lld trophies earned." = "%lld of %lld trophies earned.";
 "%lld open deadlines" = "%lld open deadlines";
 "%lld open spots for 100%% within 250 m" = "%lld open spots for 100%% within 250 m";
@@ -267,6 +270,7 @@
 "Easter eggs" = "Easter eggs";
 "Edit my safe code" = "Edit my safe code";
 "Elsewhere" = "Elsewhere";
+"End trip" = "End trip";
 "Ended with mission %lld" = "Ended with mission %lld";
 "Endings" = "Endings";
 "Ends %@." = "Ends %@.";
@@ -291,7 +295,9 @@
 "Finish this story sequence to get back to free roam." = "Finish this story sequence to get back to free roam.";
 "Flowchart" = "Flowchart";
 "Flowchart of this chapter" = "Flowchart of this chapter";
+"Focus" = "Focus";
 "For 100%" = "For 100%";
+"For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress." = "For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress.";
 "Found" = "Found";
 "Free" = "Free";
 "Free roam" = "Free roam";
@@ -345,6 +351,7 @@
 "Kept after" = "Kept after";
 "Language" = "Language";
 "Last check" = "Last check";
+"Last download" = "Last download";
 "Last finished" = "Last finished";
 "Later" = "Later";
 "Later: " = "Later: ";
@@ -354,6 +361,7 @@
 "Left for 100%" = "Left for 100%";
 "Leonida 100%" = "Leonida 100%";
 "Leonida 100% backup" = "Leonida 100% backup";
+"Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game." = "Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game.";
 "Lives around here" = "Lives around here";
 "Loading" = "Loading";
 "Loading animals" = "Loading animals";
@@ -389,6 +397,7 @@
 "Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first." = "Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first.";
 "Measuring" = "Measuring";
 "Missed" = "Missed";
+"Missed since this backup · %lld" = "Missed since this backup · %lld";
 "Missed. %@" = "Missed. %@";
 "Mission" = "Mission";
 "Mission %lld" = "Mission %lld";
@@ -571,6 +580,7 @@
 "Remove my code" = "Remove my code";
 "Rename" = "Rename";
 "Rename playthrough" = "Rename playthrough";
+"Replace your current trip?" = "Replace your current trip?";
 "Report a mistake" = "Report a mistake";
 "Report missing data" = "Report missing data";
 "Reported code · may vary" = "Reported code · may vary";
@@ -583,6 +593,7 @@
 "Restore full backup?" = "Restore full backup?";
 "Restoring the full backup activates “%@”. Open just one copy to keep all your current saves." = "Restoring the full backup activates “%@”. Open just one copy to keep all your current saves.";
 "Restrained profile" = "Restrained profile";
+"Resume on the map" = "Resume on the map";
 "Review backup" = "Review backup";
 "Reward" = "Reward";
 "Ruthless profile" = "Ruthless profile";
@@ -651,11 +662,15 @@
 "Side quests open now" = "Side quests open now";
 "Silver" = "Silver";
 "Skip" = "Skip";
+"Skip stop" = "Skip stop";
+"Some German guide titles are editorial translations. Search also understands the original names." = "Some German guide titles are editorial translations. Search also understands the original names.";
 "Something was missed" = "Something was missed";
 "Spare" = "Spare";
 "Start" = "Start";
 "Start a guide from Now or an open side quest." = "Start a guide from Now or an open side quest.";
 "Start mission guide" = "Start mission guide";
+"Start this trip" = "Start this trip";
+"Start trip · %lld stops" = "Start trip · %lld stops";
 "Start, unlock and tools" = "Start, unlock and tools";
 "Starting this closes %@." = "Starting this closes %@.";
 "Step" = "Step";
@@ -663,10 +678,13 @@
 "Step done" = "Step done";
 "Step is open again" = "Step is open again";
 "Still ahead" = "Still ahead";
+"Still available here · %lld" = "Still available here · %lld";
 "Still missing" = "Still missing";
 "Still open." = "Still open.";
 "Stop" = "Stop";
+"Stop %lld of %lld" = "Stop %lld of %lld";
 "Stop guide" = "Stop guide";
+"Stop skipped" = "Stop skipped";
 "Stops" = "Stops";
 "Storage" = "Storage";
 "Story" = "Story";
@@ -726,6 +744,9 @@
 "Timed" = "Timed";
 "Tip" = "Tip";
 "Town" = "Town";
+"Trip complete" = "Trip complete";
+"Trip ended" = "Trip ended";
+"Trip stops left" = "Trip stops left";
 "Trophies" = "Trophies";
 "Trophies in this chapter" = "Trophies in this chapter";
 "Trophies left" = "Trophies left";
@@ -785,6 +806,7 @@
 "You play %@" = "You play %@";
 "Your choice" = "Your choice";
 "Your choices" = "Your choices";
+"Your finds and saved places will stay as they are." = "Your finds and saved places will stay as they are.";
 "Your old progress could not be read" = "Your old progress could not be read";
 "Your progress is not being saved" = "Your progress is not being saved";
 "Your progress is not being saved. Tap for details." = "Your progress is not being saved. Tap for details.";

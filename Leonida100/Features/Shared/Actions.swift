@@ -115,13 +115,6 @@ extension ChecklistCategory {
 }
 
 extension Playthrough.Deadline {
-    var title: String {
-        switch self {
-        case .missable(let m): return m.title
-        case .quest(let q): return q.title
-        }
-    }
-
     var route: Route {
         switch self {
         case .missable(let m): return .missable(m.id)

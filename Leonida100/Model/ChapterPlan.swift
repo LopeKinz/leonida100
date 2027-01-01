@@ -54,6 +54,8 @@ struct ChapterPlan {
         case mixed = "All stops"
         case checklist = "100% only"
         case codes = "Safe codes"
+        case saved = "Saved places"
+        case secrets = "Easter eggs"
     }
 
     struct Stop: Identifiable {
@@ -68,17 +70,29 @@ struct ChapterPlan {
     let start: MapSpot?
     let stops: [Stop]
 
-    init(play: Playthrough, from chosen: MapSpot? = nil, focus: Focus = .mixed, radius: Double = 750) {
+    var distance: Double {
+        guard let start else { return 0 }
+        let positions = [start.point] + stops.map(\.marker.position)
+        return zip(positions, positions.dropFirst()).reduce(0.0) { $0 + StoryRoute.distance($1.0, $1.1) } * MapDistance.metres
+    }
+
+    init(play: Playthrough, from chosen: MapSpot? = nil, focus: Focus = .mixed, radius: Double = 750, limit: Int = 12) {
         let data = play.data
         guard play.canRoam else { starts = []; start = nil; stops = []; return }
         var origins = play.nextMissions.compactMap(\.location)
         if let base = data.chapter(play.chapter)?.place { origins.append(base) }
+        let personal = play.personalPlaces
+        for marker in personal.prefix(50) {
+            origins.append(MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.title ?? marker.layer.name))
+        }
+        let standard = focus == .mixed || focus == .checklist
+        let saved = Set(play.profile.savedPlaces)
         var candidates: [Stop] = []
         var left: [String: Int] = [:]
         for category in data.checklist.categories where category.id != "story" && !play.isComplete(category)
             && (category.unlockChapter ?? 1) <= play.chapter {
             let quests = category.id == "optional"
-            if !quests && focus == .codes { continue }
+            if !quests && !standard { continue }
             left[category.id] = category.required - play.count(category)
             let items = quests ? data.items(in: category.id).filter(play.isAvailable) : CategoryLister(play: play, category: category).candidates
             for item in items {
@@ -88,14 +102,38 @@ struct ChapterPlan {
                     // One home console per chapter, none at the motel.
                     if marker.layer.key == "ogm_safehouses", !Self.isHome(id, chapter: play.chapter) { continue }
                     if quests { origins.append(MapSpot(x: p.x, y: p.y, label: item.title)) }
-                    if focus != .codes {
+                    if standard {
                         candidates.append(Stop(id: id, marker: marker, item: item, deadline: play.lastChance(item)))
                     }
                 }
             }
         }
-        if focus != .checklist, let layer = data.layer(MapLayerInfo.safes) {
-            for p in data.points[layer.key] ?? [] where !play.isFound(p) && (focus == .mixed || p.code != nil) {
+        if standard, let cards = data.category("cards"), !play.isComplete(cards) {
+            // A card is a step towards its album. Never mark the album as done by visiting a single card.
+            for layer in data.map?.layers ?? [] where layer.category == "cards" && layer.collectible {
+                guard let album = data.album(layer), play.recommendable(album) else { continue }
+                for p in data.points[layer.key] ?? [] where !play.isFound(p) {
+                    if let id = p.id { candidates.append(Stop(id: id, marker: .init(layer: layer, point: p), item: nil, deadline: nil)) }
+                }
+            }
+        }
+        if focus == .saved {
+            for pin in personal {
+                guard let id = pin.point.id, play.outcome(at: pin.point) == .open else { continue }
+                let item = data.item(of: pin.point)
+                if let item, !play.isReachable(item) { continue }
+                candidates.append(Stop(id: id, marker: pin, item: item, deadline: item.flatMap(play.lastChance)))
+            }
+        }
+        if focus == .secrets {
+            for layer in data.map?.layers ?? [] where layer.group == "easter_eggs" {
+                for p in data.points[layer.key] ?? [] where play.outcome(at: p) == .open {
+                    if let id = p.id { candidates.append(Stop(id: id, marker: .init(layer: layer, point: p), item: nil, deadline: nil)) }
+                }
+            }
+        }
+        if focus == .mixed || focus == .codes, let layer = data.layer(MapLayerInfo.safes) {
+            for p in data.points[layer.key] ?? [] where !play.isFound(p) && (focus == .mixed || p.code != nil || p.id.flatMap { play.profile.safeCodes[$0] } != nil) {
                 guard let id = p.id else { continue }
                 candidates.append(Stop(id: id, marker: .init(layer: layer, point: p), item: nil, deadline: nil))
             }
@@ -112,18 +150,29 @@ struct ChapterPlan {
         let current = play.activeMission?.location ?? play.activeQuest.flatMap { quest in
             origins.first { $0.label == quest.title }
         }
-        let origin = chosen ?? current ?? suggested ?? starts.map { ($0, Set(nearby($0).map(\.id)).count) }.max { $0.1 < $1.1 }?.0
+        func coverage(_ spot: MapSpot) -> Int { Set(nearby(spot).map(\.id)).count }
+        let preferred = focus == .saved ? nil : current
+        let counts = starts.map { ($0, coverage($0)) }
+        var best = suggested ?? counts.max { $0.1 < $1.1 }?.0
+        if best.map(coverage) ?? 0 == 0, let fallback = candidates.first {
+            best = MapSpot(x: fallback.marker.point.x, y: fallback.marker.point.y, label: fallback.title)
+        }
+        let origin = chosen ?? preferred ?? best
         start = origin
         guard let origin else { stops = []; return }
         var open = nearby(origin), here = origin.point, trip: [Stop] = []
-        while trip.count < 12, !open.isEmpty {
-            func rank(_ stop: Stop) -> (Int, Double) {
-                (stop.deadline?.number ?? .max, StoryRoute.distance(here, stop.marker.position))
+        while trip.count < min(12, limit), !open.isEmpty {
+            func rank(_ stop: Stop) -> (Int, Double, String) {
+                let deadline = stop.deadline?.number ?? .max
+                // Small detours for a bookmarked place are worthwhile. A deadline still wins.
+                let distance = StoryRoute.distance(here, stop.marker.position) * MapDistance.metres
+                let preference = saved.contains(stop.id) ? 80.0 : 0
+                return (deadline, max(0, distance - preference), stop.id)
             }
             guard let next = open.min(by: { rank($0) < rank($1) }) else { break }
             // A shared venue is one visit. A second copy of the same item adds nothing.
             open.removeAll { $0.id == next.id || (next.item != nil && $0.item?.id == next.item?.id) }
-            if let item = next.item, let category = data.category(ofItem: item.id) {
+            if standard, let item = next.item, let category = data.category(ofItem: item.id) {
                 guard left[category.id, default: 0] > 0 || next.deadline != nil else { continue }
                 for id in [category.id] + (category.countsTowards ?? []) { left[id, default: 0] -= item.amount ?? 1 }
             }
@@ -135,5 +184,31 @@ struct ChapterPlan {
 
     private static func isHome(_ id: String, chapter: Int) -> Bool {
         [1: "map-ogm-safehouse-001", 3: "map-ogm-safehouse-002", 4: "map-ogm-safehouse-005", 5: "map-ogm-safehouse-006"][chapter] == id
+    }
+}
+
+/// An itinerary belongs to one profile and chapter. Out-of-date pins are ignored until the map knows them again.
+struct ChapterTrip {
+    let ids: [String]
+    let remaining: [String]
+
+    init(play: Playthrough) {
+        let data = play.data
+        ids = play.profile.tripIDs.filter { data.marker($0) != nil }
+        remaining = ids.filter { id in
+            guard let marker = data.marker(id), play.outcome(at: marker.point) == .open else { return false }
+            if let item = data.item(of: marker.point) { return play.isReachable(item) }
+            let hosted = data.items(at: marker.point)
+            return hosted.isEmpty || hosted.contains(where: play.isReachable)
+        }
+    }
+
+    var progressText: String {
+        remaining.isEmpty ? ui("Trip complete") : ui("%lld of %lld stops left", remaining.count, ids.count)
+    }
+
+    func next(after id: String?) -> String? {
+        guard let id, let index = ids.firstIndex(of: id) else { return remaining.first }
+        return (Array(ids.dropFirst(index + 1)) + ids.prefix(index)).first { remaining.contains($0) }
     }
 }

@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: preview
+  # A focused check may run while the complete screenshot walk is still finishing.
+  group: preview-${{ contains(github.event.head_commit.message, '[smoke]') && 'smoke' || 'all' }}
   cancel-in-progress: true
 
 jobs:
@@ -54,13 +55,21 @@ jobs:
           echo "UDID=$(xcrun simctl create preview '${{ matrix.type }}' "$RUNTIME")" >> "$GITHUB_ENV"
 
       - name: Walk through the app
+        env:
+          SMOKE: ${{ contains(github.event.head_commit.message, '[smoke]') }}
         run: |
           set -o pipefail
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
-          xcodebuild test -project Leonida100.xcodeproj -scheme Preview -configuration Debug \
+          TESTS=()
+          if [ "$SMOKE" = true ]; then
+            for name in testActiveGuide testTrip testGermanGuide testBackupReview; do
+              TESTS+=("-only-testing:PreviewTests/PreviewTests/$name")
+            done
+          fi
+          xcodebuild test -parallel-testing-enabled NO "${TESTS[@]}" -project Leonida100.xcodeproj -scheme Preview -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: .*Leonida100/|PREVIEW:|Test Case|\*\*" || true
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild.log | grep -E "error:|warning: .*Leonida100/|PREVIEW:|Test Case|TEST (SUCCEEDED|FAILED)|Executed [0-9]+"
           ls /tmp/preview | head -200
           test -n "$(ls /tmp/preview/*.png 2>/dev/null)"
 

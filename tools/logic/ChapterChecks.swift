@@ -12,6 +12,20 @@ import Foundation
     func go(_ number: Int) { store.reset(); store.catchUp(play.path(to: m(number)), data: data) }
     func tick(_ number: Int) { store.toggle(m(number), data: data) }
     func trophy(_ suffix: String) -> Trophy { data.trophies.trophies.first { $0.id == "t-" + suffix }! }
+    let manifest = data.manifest
+    check(manifest.hasConsistentFiles && !manifest.shouldDownload(over: manifest), "the file list is consistent and unchanged updates are skipped")
+    let legacyIndex = Manifest(schemaVersion: 1, updated: "2020-01-01T00:00:00Z", files: ["missions.json"], sha256: nil)
+    check(legacyIndex.hasConsistentFiles && !legacyIndex.shouldDownload(over: manifest) && manifest.shouldDownload(over: legacyIndex), "upgrades from old data work, a stale response cannot downgrade the app")
+    let invalid = Manifest(schemaVersion: 1, updated: manifest.updated, files: legacyIndex.files, sha256: ["missions.json": "1234"])
+    let missing = Manifest(schemaVersion: 1, updated: manifest.updated, files: legacyIndex.files, sha256: [:])
+    let duplicate = Manifest(schemaVersion: 1, updated: manifest.updated, files: legacyIndex.files + legacyIndex.files, sha256: nil)
+    check(!invalid.hasConsistentFiles && !missing.hasConsistentFiles && !duplicate.hasConsistentFiles, "incorrect hashes, missing files and duplicates are rejected")
+    let hint = m(54).missables!.first!
+    check(hint.contains("1922") && m(54).hintID(hint).contains("1992") && de.missions[53].hintID(hint) == m(54).hintID(hint), "a corrected hint keeps the original English and German save key")
+    let watch = data.item("styles-uhr-34-unbekannt")!
+    check(watch.points?.count == 4 && watch.points!.allSatisfy { data.entry(ofMarker: $0)?.id == watch.id }, "all four VR houses share one watch")
+    store.toggle(data.marker(watch.points![0])!.point, layer: data.marker(watch.points![0])!.layer, data: data)
+    check(play.count(data.category("styles")!) == 1 && watch.points!.allSatisfy { play.isFound(data.marker($0)!.point) }, "all four watch pins count once")
     go(22)
     check(!play.canRoam && play.openActivities.isEmpty, "no detours between Discharge Time and the automatic next mission")
     tick(23)
@@ -35,7 +49,13 @@ import Foundation
         check(play.lost(byStarting: m(number)).contains { $0.id == pool.id }, "both story branches explain the invite")
         store.undoable("test") { tick(number) }
         check(play.outcome(pool) == .missed && play.leftBehind(in: 4...4).contains { $0.id == pool.id }, "either mission closes Pool Day")
+        let earlier = try store.previewImport(store.backups().first!.url).active
+        check(play.missedSince(earlier).contains { $0.id == pool.id }, "the automatic backup identifies the lost invitation")
+        var unrelated = earlier
+        unrelated.id = UUID()
+        check(play.missedSince(unrelated).isEmpty && play.missedSince(play.profile).isEmpty, "no advice across profiles or after the deadline")
         store.undoLast()
+        check(play.missedSince(earlier).isEmpty, "a recovered opportunity is no longer suggested")
         check(play.outcome(pool) == .open, "undo recovers the invite")
     }
     let pete = ["passing-the-torch", "backseat-pilot", "hostile-takeover", "stormy-weather", "over-and-out"].map { q("the-last-mile-" + $0) }
@@ -122,6 +142,17 @@ import Foundation
     }
     check(ask("What is the code for the Kingpin Bowling safe?", data: data).first?.detail.contains("0300") == true, "named safe outranks active mission")
     check(ask("Wie funktioniert ein Quantencomputer?").isEmpty, "no invented answer to unsupported questions")
+    check(ask("Passwort Laptop").first?.detail.contains("Königin") == true && ask("Laptop password", data: data).first?.detail.contains("Queen") == true, "language-specific laptop choices without a mission name")
+    check(ask("0612").first?.detail.contains("Präsident") == true && ask("Computer Passwort").first?.exactText == true, "computer selection is shown verbatim and keeps the initial zero")
+    check(ask("92665").first?.markerID == "map-garages-native_activity_location_6edea84d", "garage code resolves to the actual garage")
+    check(ask("Fundsachen in Mission 54").first?.detail.contains("KZ-59") == true, "named mission returns specific loot")
+    check(ask("Easter Eggs Mission 34").first?.markerID?.contains("vanessas_gift") == true, "named mission returns its linked Easter egg")
+    check(ask("7304").first?.detail.contains("Tallaloko") == true && ask("092319").first?.detail.contains("Spiderweb") == true,
+          "side doors and clue-only combinations give context")
+    check(index.search("0612").flatMap(\.hits).contains { $0.route == .item("optional-project-rumba-brainwashing") }, "numeric lookup indexes mission-only codes")
+    check(index.search("0502").flatMap(\.hits).contains { $0.markerID?.contains("b71b4a233545371e") == true },
+          "the reported variant is searchable even for a dynamic safe")
+    check(!index.search("06959").flatMap(\.hits).contains { $0.detail?.contains("0695") == true }, "typo matching never changes a combination")
     let personal = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
     let code = "000039"
     player.safeCodes[personal] = code
@@ -131,4 +162,45 @@ import Foundation
     check(privateAnswer.first?.markerID == personal && privateAnswer.first?.privateCode == true, "personal code locates only its own marker")
     check(!AskFacts.prompt(state: "", facts: privateAnswer, question: "safe").contains(code), "private combinations never enter model facts")
     check(ask("Was verpasse ich vor Mission 20?").contains { $0.id == "miss-balcony-meditation" }, "ask selects a named deadline")
+
+    print("personal routes")
+    go(26)
+    let secret = ChapterPlan(play: play, focus: .secrets, radius: 3000, limit: 3)
+    check(secret.stops.count == 3 && secret.stops.allSatisfy { $0.marker.layer.group == "easter_eggs" }, "short Easter egg trip")
+    check(secret.distance > 0 && secret.distance.isFinite, "trip reports straight-line distance")
+    store.setSafeCode(code, for: personal, data: data)
+    let savePin = data.marker(personal)!
+    let home = MapSpot(x: savePin.point.x, y: savePin.point.y, label: "Start")
+    let around = ChapterPlan(play: play, from: home, focus: .codes, radius: 5)
+    check(around.stops.contains { $0.id == personal } && play.codeText(for: savePin).contains(code), "self-entered code in a route")
+    for stop in secret.stops { store.toggleSavedPlace(stop.id) }
+    let saved = ChapterPlan(play: play, focus: .saved, radius: 40_000, limit: 12)
+    let route = saved.stops.map(\.id)
+    check(route.count == 4 && route.allSatisfy { store.active.savedPlaces.contains($0) || $0 == personal }, "saved trip contains only personal destinations")
+    store.startTrip(route + route + ["map-invalid"], data: data)
+    check(ChapterTrip(play: play).ids == route, "unknown and duplicate trip pins ignored")
+    let firstPin = data.marker(route[0])!
+    store.toggle(firstPin.point, layer: firstPin.layer, data: data)
+    let remaining = ChapterTrip(play: play)
+    check(remaining.ids == route && remaining.remaining == Array(route.dropFirst()) && remaining.next(after: route.last) == route[1], "the route stays stable, wraps and skips found places")
+    store.undoable("skip") { store.skipStop(route[1]) }
+    check(ChapterTrip(play: play).ids.count == 3 && !play.isFound(data.marker(route[1])!.point), "skipping never checks a pin")
+    store.undoLast()
+    check(ChapterTrip(play: play).ids == route, "skipping can be undone")
+    let exported = try store.exportFile()
+    let preview = try store.previewImport(exported)
+    check(preview.active.tripIDs == route && preview.active.savedPlaces == store.active.savedPlaces, "restore preview preserves order and bookmarks")
+    let id = store.activeID
+    store.addProfile(named: "tester")
+    check(ChapterTrip(play: play).ids.isEmpty && play.personalPlaces.isEmpty, "no cross-profile trip or private codes")
+    store.select(id)
+    store.currentChapter = 3
+    check(ChapterTrip(play: play).ids.isEmpty && play.personalPlaces.count == 4, "chapter change ends trip but keeps saved places")
+    store.reset()
+    let during = m(68)
+    let path = play.path(to: during)
+    let plan = play.projectedPosition(path, starting: during)
+    store.catchUp(path, data: data, starting: during)
+    check(store.active == plan.profile && play.isDone(m(67).id) && !play.isDone(during.id) && play.activeMission?.id == during.id, "position preview and current mission import agree")
+    check(!play.isDone(m(46).id), "selecting an active mission leaves unrelated branches open")
 }

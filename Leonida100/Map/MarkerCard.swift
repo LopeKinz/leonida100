@@ -26,6 +26,23 @@ struct MarkerCard: View {
                 .accessibilityLabel("Close")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { close() }
+            if let trip = model.itinerary(progress.play(data)), let index = trip.ids.firstIndex(of: marker.id) {
+                HStack(spacing: 8) {
+                    Text(ui("Stop %lld of %lld", index + 1, trip.ids.count))
+                        .font(.subheadline.weight(.bold)).foregroundStyle(.go)
+                    Spacer(minLength: 0)
+                    if outcome == .open {
+                        Button("Skip stop") {
+                            progress.undoable(ui("Stop skipped")) { progress.skipStop(marker.id) }
+                        }
+                        .font(.subheadline).foregroundStyle(.inkSecondary).frame(minHeight: 44)
+                        .accessibilityIdentifier("trip.skip")
+                    } else if trip.remaining.isEmpty {
+                        Button("End trip") { progress.endTrip() }
+                            .font(.subheadline).foregroundStyle(.inkSecondary).frame(minHeight: 44)
+                    }
+                }
+            }
             ViewThatFits(in: .vertical) {
                 MarkerFacts(data: data, marker: marker, isPhotoLarge: $isPhotoLarge)
                 ScrollView { MarkerFacts(data: data, marker: marker, isPhotoLarge: $isPhotoLarge) }
@@ -55,6 +72,7 @@ struct MarkerCard: View {
         }
         .onChange(of: progress.active.checked) { findNext() }
         .onChange(of: progress.active.missed) { findNext() }
+        .onChange(of: model.focus) { findNext() }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { close() }
     }
@@ -125,6 +143,10 @@ struct MarkerCard: View {
     private func findNext() {
         guard let layer = marker.layer, marker.point.id != nil else { next = nil; return }
         let play = progress.play(data)
+        if let trip = model.itinerary(play) {
+            next = trip.next(after: marker.id).flatMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
+            return
+        }
         if case .stops(let ids, _) = model.focus, ids.count > 1, let index = ids.firstIndex(of: marker.id) {
             let remaining = ids.dropFirst(index + 1) + ids.prefix(index)
             let stop = remaining.compactMap(data.marker).first { play.outcome(at: $0.point) == .open }

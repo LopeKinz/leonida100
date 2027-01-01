@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 
@@ -16,6 +17,7 @@ final class DataStore {
     /// GitHub has data that only a newer version of the app can read.
     private(set) var needsNewerApp = false
     private(set) var lastCheck: Date?
+    private(set) var lastDownload: (changed: Int, total: Int)?
     /// Spawn areas of the map files that are decoded on demand, by layer key.
     private(set) var spawns: [String: [SpawnPoint]] = [:]
     private(set) var loadingLayers = false
@@ -76,17 +78,34 @@ final class DataStore {
             let manifest = try JSONDecoder().decode(Manifest.self, from: body)
             needsNewerApp = manifest.schemaVersion > GameData.supportedSchema
             // The map data alone is several MB: skip the download when nothing changed.
-            if needsNewerApp || (manifest.updated == data?.manifest.updated && manifest.files == data?.manifest.files) {
+            if needsNewerApp || !manifest.shouldDownload(over: data?.manifest) {
                 lastCheck = Date()
                 if data != nil { problem = nil }
                 return
             }
-            guard manifest.files.count <= 400, manifest.files.allSatisfy(Self.isSafe) else { throw URLError(.cannotParseResponse) }
-            var files = ["manifest.json": body]
+            guard manifest.hasConsistentFiles, manifest.files.allSatisfy(Self.isSafe) else { throw URLError(.cannotParseResponse) }
+            let folderURL = data?.directory
+            let local = try await Task.detached(priority: .utility) {
+                try Self.reusableFiles(in: folderURL, for: manifest)
+            }.value
+            var files = local
+            files["manifest.json"] = body
+            let missing = manifest.files.filter { local[$0] == nil }
             try await withThrowingTaskGroup(of: (String, Data).self) { group in
-                for name in manifest.files { group.addTask { (name, try await Self.fetch(name)) } }
-                for try await (name, body) in group { files[name] = body }
+                var iterator = missing.makeIterator()
+                for _ in 0..<min(6, missing.count) {
+                    if let name = iterator.next() { group.addTask { (name, try await Self.fetch(name)) } }
+                }
+                while let (name, bytes) = try await group.next() {
+                    guard manifest.sha256?[name].map({ Self.digest(bytes) == $0 }) ?? true else {
+                        // A CDN can still serve the previous revision. Keep the known-good local copy.
+                        throw URLError(.cannotDecodeContentData)
+                    }
+                    files[name] = bytes
+                    if let next = iterator.next() { group.addTask { (next, try await Self.fetch(next)) } }
+                }
             }
+            try Task.checkCancellation()
             let downloaded = files, folder = saved
             data = try await Task.detached(priority: .userInitiated) {
                 let fresh = try GameData(directory: folder, language: AppLanguage.current) { name in
@@ -98,6 +117,7 @@ final class DataStore {
             }.value
             if data?.language != AppLanguage.current { await load(language: AppLanguage.current) }
             lastCheck = Date()
+            lastDownload = (missing.count, manifest.files.count)
             requestedFiles = []
             spawns = [:]
             problem = nil
@@ -109,6 +129,23 @@ final class DataStore {
             if !(error is URLError) { lastCheck = Date() }
             problem = data == nil ? ui("The game data could not be downloaded. Check your connection and try again.") : error.plainMessage
         }
+    }
+
+    /// Compare the actual bytes, including files from older bundles without a hash list.
+    nonisolated private static func reusableFiles(in folder: URL?, for manifest: Manifest) throws -> [String: Data] {
+        guard let folder, let digests = manifest.sha256 else { return [:] }
+        var result: [String: Data] = [:]
+        for (name, hash) in digests {
+            try Task.checkCancellation()
+            if let bytes = try? Data(contentsOf: folder.appendingPathComponent(name)), digest(bytes) == hash {
+                result[name] = bytes
+            }
+        }
+        return result
+    }
+
+    nonisolated private static func digest(_ bytes: Data) -> String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
 
     /// File names come from the download: nothing may point outside the data folder.

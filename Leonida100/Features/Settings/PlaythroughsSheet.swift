@@ -24,6 +24,9 @@ struct PlaythroughsSheet: View {
                         }
                         Toggle("Keep screen on", isOn: $keepAwake)
                     } footer: {
+                        if language == .de {
+                            SettingsNote(ui("Some German guide titles are editorial translations. Search also understands the original names."))
+                        }
                         SettingsNote(ui("The phone stays awake next to your TV while the app is open."))
                     }
                     BackupSection(data: data)

@@ -88,8 +88,10 @@ final class PreviewTests: XCTestCase {
         resume.tap()
         let title = app.staticTexts["Laborgebühren"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10))
-        let codes = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "0420"))
-        XCTAssertTrue(codes.firstMatch.waitForExistence(timeout: 10))
+        func hasCode() -> Bool {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "0420")).firstMatch.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(hasCode())
         try pictures("guide-de", pages: 2)
         try open("active", tab: "now")
         let ask = app.buttons["Ask"].firstMatch
@@ -100,8 +102,52 @@ final class PreviewTests: XCTestCase {
         input.tap()
         input.typeText("Lab Fees code")
         app.buttons["Send"].firstMatch.tap()
-        XCTAssertTrue(codes.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(hasCode())
         try picture("local-answer-en")
+    }
+
+    private func reveal(_ id: String) throws -> XCUIElement {
+        let button = app.buttons[id].firstMatch
+        for _ in 0..<5 {
+            if button.exists && button.isHittable { return button }
+            app.swipeUp(velocity: .slow)
+        }
+        try picture("missing-" + id)
+        throw PreviewFailure.missingButton(id)
+    }
+
+    private enum PreviewFailure: Error { case missingButton(String) }
+
+    func testTrip() throws {
+        try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]], language: "de")
+        let start = try reveal("plan.start")
+        try picture("trip-start-de")
+        start.tap()
+        let skip = app.buttons["trip.skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        try picture("trip-map-de")
+        if skip.exists {
+            skip.tap()
+            XCTAssertTrue(app.buttons["Rückgängig"].firstMatch.waitForExistence(timeout: 4))
+            try picture("trip-skip-de")
+        }
+    }
+
+    func testBackupReview() throws {
+        try open("chapter4", tab: "now")
+        tap("Playthrough")
+        let make = try reveal("backup.create")
+        make.tap()
+        let ok = app.alerts.buttons["OK"].firstMatch
+        XCTAssertTrue(ok.waitForExistence(timeout: 8))
+        if ok.exists { ok.tap() }
+        let records = try reveal("backup.browse")
+        records.tap()
+        let backup = app.buttons["backup.review"].firstMatch
+        XCTAssertTrue(backup.waitForExistence(timeout: 8))
+        if backup.exists { backup.tap() }
+        _ = try reveal("Open as a copy")
+        try picture("backup-review")
     }
 
     func testGermanGuide() throws {

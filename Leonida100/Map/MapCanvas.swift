@@ -52,9 +52,11 @@ private struct MarkerCanvas: View {
     var body: some View {
         let camera = model.camera, field = model.field, spawns = model.spawns, selection = model.selection, focused = model.focusMarkers
         let play = progress.play(data), revision = symbols.revision
+        let trip = model.itinerary(play)
         Canvas { context, size in
             _ = revision
             drawSpawns(context, size, camera, spawns)
+            if let trip { drawLegs(trip, in: context, camera: camera, size: size) }
             let view = camera.visible(in: size, margin: 30)
             field.forEach(in: view, zoom: camera.zoom) { node in
                 guard view.contains(CGPoint(x: node.x, y: node.y)) else { return }
@@ -74,6 +76,31 @@ private struct MarkerCanvas: View {
                 context.stroke(MapArt.circle(center, 26), with: .color(.well.opacity(0.7)), lineWidth: 6)
                 context.stroke(MapArt.circle(center, 26), with: .color(.caution), lineWidth: 3)
             }
+            if let trip { drawNumbers(trip, in: context, camera: camera, size: size) }
+        }
+    }
+
+    private func drawLegs(_ trip: ChapterTrip, in context: GraphicsContext, camera: MapCamera, size: CGSize) {
+        let coordinates = trip.remaining.compactMap(data.marker).map { camera.screen($0.position, in: size) }
+        guard let first = coordinates.first, coordinates.count > 1 else { return }
+        var line = Path()
+        line.move(to: first)
+        for end in coordinates.dropFirst() { line.addLine(to: end) }
+        context.stroke(line, with: .color(.well.opacity(0.82)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+        context.stroke(line, with: .color(.go), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [7, 6]))
+    }
+
+    private func drawNumbers(_ trip: ChapterTrip, in context: GraphicsContext, camera: MapCamera, size: CGSize) {
+        var labels: [CGPoint] = []
+        for (index, id) in trip.ids.enumerated() where trip.remaining.contains(id) {
+            guard let marker = data.marker(id) else { continue }
+            let pin = camera.screen(marker.position, in: size)
+            let at = CGPoint(x: pin.x + 14, y: pin.y - 17)
+            guard !labels.contains(where: { hypot($0.x - at.x, $0.y - at.y) < 24 }) else { continue }
+            labels.append(at)
+            context.fill(MapArt.circle(at, 12), with: .color(.well))
+            context.fill(MapArt.circle(at, 10), with: .color(index == 0 ? .caution : .go))
+            context.draw(Text(String(index + 1)).font(.system(size: 12, weight: .heavy)).foregroundStyle(Color.inkOnColor), at: at)
         }
     }
 

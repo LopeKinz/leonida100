@@ -30,7 +30,7 @@ final class AskAssistant {
     var canSummarize: Bool {
         guard #available(iOS 26.0, *), phase == .done, !isSummary, !facts.isEmpty, SystemLanguageModel.default.isAvailable else { return false }
         // Never ask a language model to transcribe passwords or summarize a player's personal combinations.
-        return !facts.contains { $0.privateCode || $0.markerID != nil } && !([question] + facts.map(\.line)).contains { line in
+        return !facts.contains { $0.privateCode || $0.exactText || $0.markerID != nil } && !([question] + facts.map(\.line)).contains { line in
             line.split(whereSeparator: { !$0.isNumber }).contains { $0.count >= 4 }
         }
     }

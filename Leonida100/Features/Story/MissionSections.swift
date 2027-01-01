@@ -108,7 +108,7 @@ struct PreparationSection: View {
 
     /// The text is part of the id: after an update that adds or moves a hint, a tick must not end up on another one.
     private var hints: [Stop] {
-        distinct(mission.missables ?? []).map { .hint(id: "todo-\(mission.id)-\($0)", text: data.text($0)) }
+        distinct(mission.missables ?? []).map { .hint(id: mission.hintID($0), text: data.text($0)) }
     }
 
     var body: some View {

@@ -39,20 +39,25 @@ private struct BackupDialogs: View {
     let data: GameData
     @Binding var review: BackupReview
     var onLoad: () -> Void = {}
+    @State private var afterDismiss: Outcome?
     @Environment(ProgressStore.self) private var progress
 
     var body: some View {
         Color.clear
-            .sheet(item: $review.preview) { preview in
+            .sheet(item: $review.preview, onDismiss: {
+                guard let afterDismiss else { return }
+                review.outcome = afterDismiss
+                self.afterDismiss = nil
+                onLoad()
+            }) { preview in
                 BackupComparison(data: data, preview: preview, date: review.date) { id in
                     let count = progress.importFile(preview, copying: id)
                     guard count > 0 else { return false }
                     let message = id == nil
                         ? ui("%@ loaded. Your previous progress is under Automatic backups.", count == 1 ? ui("1 playthrough was") : ui("%lld playthroughs were", count))
                         : ui("“%@” is now active. Your other playthroughs are unchanged.", progress.active.name)
+                    afterDismiss = Outcome(title: id == nil ? ui("Backup restored") : ui("Copy opened"), text: message)
                     review.preview = nil
-                    review.outcome = Outcome(title: id == nil ? ui("Backup restored") : ui("Copy opened"), text: message)
-                    onLoad()
                     return true
                 }
             }
@@ -94,12 +99,26 @@ private struct BackupComparison: View {
                         metric(ui("Trophies"), before?.earnedTrophies, after.earnedTrophies)
                         metric(ui("Safes"), before.map(safeCount), safeCount(after))
                         metric(ui("Saved places"), before?.profile.savedPlaces.count, after.profile.savedPlaces.count)
+                        metric(ui("Trip stops left"), before.map { ChapterTrip(play: $0).remaining.count }, ChapterTrip(play: after).remaining.count)
                         metric(ui("Personal safe codes"), before?.profile.safeCodes.count, after.profile.safeCodes.count)
                         metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
                         if let guide = after.activeMission?.name ?? after.activeQuest?.title {
                             LabeledContent("Active mission", value: guide)
                         }
-                        if let before { difference(change, before, after) }
+                        if let before {
+                            let opportunities = before.missedSince(change.profile)
+                            if !opportunities.isEmpty {
+                                DisclosureGroup(ui("Missed since this backup · %lld", opportunities.count)) {
+                                    ForEach(opportunities) { entry in
+                                        Label(entry.title, systemImage: "clock.arrow.circlepath")
+                                    }
+                                    Text("Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game.")
+                                        .font(.footnote).foregroundStyle(.inkSecondary)
+                                }
+                                .tint(.go)
+                            }
+                            difference(change, before, after)
+                        }
                         Button { apply(change.id) } label: { Label("Open as a copy", systemImage: "doc.on.doc") }
                             .foregroundStyle(.go)
                     } header: {
@@ -178,6 +197,7 @@ struct BackupSection: View {
                     review.outcome = Outcome(title: ui("Backup created"), text: ui("All playthroughs are saved under Automatic backups."))
                 }
             } label: { Label("Back up now", systemImage: "internaldrive") }
+            .accessibilityIdentifier("backup.create")
             ShareLink(item: BackupFile(progress: progress), preview: SharePreview("Leonida 100% backup")) {
                 Label("Export a backup", systemImage: "square.and.arrow.up")
             }
@@ -190,6 +210,7 @@ struct BackupSection: View {
                 }
                 .background { BackupDialogs(data: data, review: $review) }
             NavigationLink { BackupsScreen(data: data) } label: { Label("Automatic backups", systemImage: "clock.arrow.circlepath") }
+                .accessibilityIdentifier("backup.browse")
         } header: {
             SettingsHeader(ui("Backup"))
         } footer: {
@@ -203,6 +224,7 @@ private struct BackupsScreen: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @State private var backups: [ProgressStore.Backup]?
+    @State private var opportunities: [URL: [String]] = [:]
     @State private var review = BackupReview()
 
     var body: some View {
@@ -211,9 +233,14 @@ private struct BackupsScreen: View {
                 Section {
                     ForEach(backups) { backup in
                         Button { review.open(backup.url, date: backup.date, progress: progress) } label: { row(backup) }
+                            .accessibilityIdentifier("backup.review")
                     }
                 } footer: {
                     SettingsNote(ui("The app keeps the newest 8 copies. Tap one to review it before restoring."))
+                    if !opportunities.isEmpty {
+                        SettingsNote(ui("For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress."))
+                        SettingsNote(ui("Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game."))
+                    }
                 }
                 .listRowBackground(Color.surface)
                 .listRowSeparatorTint(.hairline)
@@ -229,12 +256,23 @@ private struct BackupsScreen: View {
         .navigationTitle("Automatic backups")
         .navigationBarTitleDisplayMode(.inline)
         .task { backups = progress.backups() }
+        .task(id: backups?.map(\.url)) {
+            guard let backups else { return }
+            opportunities = [:]
+            let result = await ProgressStore.recoveryOptions(in: backups, for: progress.active, data: data)
+            if !Task.isCancelled { opportunities = result }
+        }
     }
 
     private func row(_ backup: ProgressStore.Backup) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(backup.date.formatted(.appDate)).font(.body.weight(.semibold)).foregroundStyle(.ink)
             Text(reason(backup)).font(.subheadline).foregroundStyle(.inkSecondary)
+            if let names = opportunities[backup.url] {
+                Label(ui("Still available here · %lld", names.count), systemImage: "clock.arrow.circlepath")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.go).padding(.top, 4)
+                Text(names.prefix(3).joined(separator: " · ")).font(.footnote).foregroundStyle(.ink)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }

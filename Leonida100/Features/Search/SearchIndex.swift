@@ -121,14 +121,14 @@ struct SearchIndex: Sendable {
         for category in data.checklist.categories {
             entries.append(Entry(SearchHit(.categories, id: category.id, title: category.name, detail: nil, route: .category(category.id)), place: [data.text.alias(category.name)], text: [category.summary]))
             for item in data.items(in: category.id) {
-                entries.append(Entry(SearchHit(item, data: data), place: [data.text.alias(item.title), category.name, item.kind, item.group, item.region, item.location, item.character],
-                                     text: [item.goal, item.reward, item.tip, item.timing, item.guideCodes?.joined(separator: " "), item.trivia?.joined(separator: " ")]))
+                entries.append(Entry(SearchHit(item, data: data), place: [data.text.alias(item.title), category.name, item.kind, item.group, item.region, item.location, item.character, item.guideCodes?.joined(separator: " ")],
+                                     text: [item.goal, item.reward, item.tip, item.timing, item.trivia?.joined(separator: " ")]))
             }
         }
         for mission in data.missions {
             entries.append(Entry(SearchHit(mission, data: data),
-                                 place: [data.text.alias(mission.name), ui("mission %lld", mission.number), data.chapter(mission.chapter)?.label, mission.region, mission.area, mission.giver, mission.character],
-                                 text: [mission.description, mission.guideCodes?.joined(separator: " "), mission.trivia?.joined(separator: " ")]))
+                                 place: [data.text.alias(mission.name), ui("mission %lld", mission.number), data.chapter(mission.chapter)?.label, mission.region, mission.area, mission.giver, mission.character, mission.guideCodes?.joined(separator: " ")],
+                                 text: [mission.description, mission.trivia?.joined(separator: " ")]))
         }
         for missable in data.missables {
             entries.append(Entry(SearchHit(missable), place: [missable.location?.label, missable.character], text: [missable.deadline, missable.consequence, missable.trigger]))
@@ -154,16 +154,16 @@ struct SearchIndex: Sendable {
             let area = data.nearestName(to: point)
             let detail = [area, point.safeCodeSummary].compactMap { $0 }.joined(separator: " · ")
             let hit = SearchHit(.safes, id: id, title: point.title ?? ui("Safe"), detail: detail, route: nil, markerID: id)
-            entries.append(Entry(hit, place: [area, data.text.alias(point.title), "safes tresore", point.code, point.code == nil ? nil : "codes safecodes tresorcodes kombinationen"], text: [point.desc], hasCode: point.code != nil))
+            entries.append(Entry(hit, place: [area, data.text.alias(point.title), "safes tresore", point.code, point.hintCodes?.joined(separator: " "), point.code == nil ? nil : "codes safecodes tresorcodes kombinationen"], text: [point.desc], hasCode: point.code != nil))
         }
         for layer in data.map?.layers ?? [] where layer.key != MapLayerInfo.safes {
-            for point in data.points[layer.key] ?? [] where point.code != nil || layer.group == "easter_eggs" {
+            for point in data.points[layer.key] ?? [] where point.code != nil || point.hintCodes != nil || layer.group == "easter_eggs" {
                 guard let id = point.id else { continue }
-                let kind: SearchKind = point.code == nil ? .eggs : .doors
+                let kind: SearchKind = point.code == nil && layer.group == "easter_eggs" ? .eggs : .doors
                 let area = data.nearestName(to: point)
-                let detail = [area, point.code].compactMap { $0 }.joined(separator: " · ")
+                let detail = [area, point.code ?? (point.hintCodes != nil ? point.desc : nil)].compactMap { $0 }.joined(separator: " · ")
                 let hit = SearchHit(kind, id: id, title: point.title ?? layer.name, detail: detail, route: nil, markerID: id)
-                entries.append(Entry(hit, place: [area, data.text.alias(point.title), kind.name, kind == .doors ? "door codes türcodes" : "easter eggs eastereggs", point.code, layer.name], text: [point.desc]))
+                entries.append(Entry(hit, place: [area, data.text.alias(point.title), kind.name, kind == .doors ? "door codes türcodes" : "easter eggs eastereggs", point.code, point.hintCodes?.joined(separator: " "), layer.name], text: [point.desc]))
             }
         }
         self.entries = entries
@@ -200,7 +200,9 @@ struct SearchIndex: Sendable {
             return hits.isEmpty ? [] : [Group(kind: .eggs, hits: hits)]
         }
         var hits = entries.compactMap { entry in entry.rank(phrase, words).map { (rank: $0, hit: entry.hit) } }
-        if hits.isEmpty { hits = entries.compactMap { entry in entry.looseRank(words).map { (rank: $0, hit: entry.hit) } } }
+        if hits.isEmpty && !words.contains(where: Profile.validCode) {
+            hits = entries.compactMap { entry in entry.looseRank(words).map { (rank: $0, hit: entry.hit) } }
+        }
         let found = Dictionary(grouping: hits, by: \.hit.kind)
         let groups = found.map { kind, hits -> (best: Int, group: Group) in
             let sorted = hits.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)

@@ -10,6 +10,9 @@ struct GameDataSection: View {
         Section {
             LabeledContent("Version", value: (try? Date(data.manifest.updated, strategy: .iso8601))?.formatted(.appDate) ?? data.manifest.updated)
             LabeledContent("Last check", value: store.lastCheck?.formatted(.appDate) ?? ui("Not since you opened the app"))
+            if let last = store.lastDownload {
+                LabeledContent("Last download", value: ui("%lld of %lld files", last.changed, last.total))
+            }
             Button { Task { await store.refresh() } } label: {
                 HStack {
                     Label(store.refreshing ? ui("Checking") : ui("Check now"), systemImage: "arrow.clockwise")

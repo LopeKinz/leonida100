@@ -117,7 +117,7 @@ final class GameData: Sendable {
                 // Preserve coordinates and code strings directly from the source decoder.
                 let localized = strings.translations.isEmpty ? layer.points : layer.points.map { pin in
                     MapPoint(id: pin.id, title: pin.title.map { strings($0) }, x: pin.x, y: pin.y,
-                             desc: pin.desc.map { strings($0) }, code: pin.code, codeStatus: pin.codeStatus, images: pin.images)
+                             desc: pin.desc.map { strings($0) }, code: pin.code, codeStatus: pin.codeStatus, hintCodes: pin.hintCodes, images: pin.images)
                 }
                 points[layer.key, default: []] += localized
             }

@@ -7,6 +7,23 @@ struct Manifest: Codable, Sendable {
     let schemaVersion: Int
     let updated: String
     let files: [String]
+    /// Optional for data published before selective updates were supported.
+    let sha256: [String: String]?
+
+    func shouldDownload(over current: Manifest?) -> Bool {
+        guard let current else { return true }
+        if updated != current.updated { return updated > current.updated }
+        return files != current.files || (sha256 != nil && sha256 != current.sha256)
+    }
+
+    var hasConsistentFiles: Bool {
+        let names = Set(files)
+        guard !names.isEmpty, names.count == files.count, names.count <= 400, !names.contains("manifest.json") else { return false }
+        guard let sha256 else { return true }
+        return Set(sha256.keys) == names && sha256.values.allSatisfy {
+            $0.utf8.count == 64 && $0.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+        }
+    }
 }
 
 // MARK: - Checklist
@@ -171,6 +188,9 @@ struct Mission: Decodable, Identifiable, Sendable {
     let unlocks: [String]?
     /// Things to grab or do around this mission that cannot be done later.
     let missables: [String]?
+    /// Corrections to the wording must not change the key used in older saves.
+    let hintKeys: [String: String]?
+    func hintID(_ text: String) -> String { "todo-\(id)-\(hintKeys?[text] ?? text)" }
     let guidePoints: [String]?
     let guideCodes: [String]?
     let trivia: [String]?
@@ -432,6 +452,9 @@ struct MapPoint: Decodable, Sendable {
     let desc: String?
     let code: String?
     var codeStatus: String?
+    /// Numbers mentioned in a clue, e.g. a nearby garage or a mission-specific variant.
+    /// Searchable, but never a replacement for the code on the marker itself.
+    var hintCodes: [String]?
     let images: [String]?
 }
 

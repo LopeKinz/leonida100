@@ -68,6 +68,23 @@ struct MapScreen: View {
         // The way out to the whole state without a second finger.
         .onChange(of: progress.activeID) { if case .stops = model.focus { model.leaveFocus() } }
         .onChange(of: profile.currentChapter) { if case .stops = model.focus { model.leaveFocus() } }
+        .onChange(of: profile.tripIDs) { previous, ids in
+            guard case .stops(let shown, _) = model.focus, shown == previous else { return }
+            if ids.isEmpty { model.leaveFocus() }
+            else {
+                let trip = ChapterTrip(play: progress.play(data))
+                model.show(.stops(trip.ids, selected: trip.remaining.first), data: data)
+            }
+        }
+        .onChange(of: ObjectIdentifier(data)) {
+            if let focus = model.focus {
+                if case .stops(let ids, _) = focus {
+                    model.show(.stops(ids, selected: model.selection?.id), data: data)
+                } else { model.show(focus, data: data) }
+            } else if let id = model.selection?.id, let pin = data.marker(id) {
+                model.selection = MapMarker(pin.point, layer: pin.layer)
+            }
+        }
         .onChange(of: router.scrollToTop[.map]) { model.showWholeState() }
         .task(id: FieldKey(data: ObjectIdentifier(data), layers: model.layers(data), focus: model.focus, hideFound: model.hideFound,
                            checked: profile.checked, missed: profile.missed, chapter: profile.currentChapter)) {
@@ -91,6 +108,20 @@ struct MapScreen: View {
                     .accessibilitySortPriority(1)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else {
+                if let trip = model.itinerary(progress.play(data)) {
+                    Button {
+                        if let id = trip.remaining.first, let pin = data.marker(id) {
+                            model.go(to: MapMarker(pin.point, layer: pin.layer))
+                        } else {
+                            progress.endTrip()
+                            model.leaveFocus()
+                        }
+                    } label: {
+                        Label(trip.progressText, systemImage: trip.remaining.isEmpty ? "checkmark.circle.fill" : "arrow.forward.circle.fill")
+                    }
+                    .buttonStyle(.primary)
+                    .padding(.horizontal, Space.margin)
+                }
                 MapNotes(data: data, model: model, isEmpty: model.isReady && model.field.isEmpty && model.focusMarkers.isEmpty && !hasAnimals) { isChoosing = true }
                     .transition(.opacity)
             }
@@ -103,6 +134,7 @@ struct MapScreen: View {
 private struct MapControls: View {
     let data: GameData
     let model: MapModel
+    @Environment(ProgressStore.self) private var progress
     let isLoading: Bool
     let choose: () -> Void
 
@@ -114,7 +146,9 @@ private struct MapControls: View {
         case .mission(let id): return data.mission(id)?.name ?? ui("Mission")
         case .missable(let id): return data.missable(id)?.title ?? ui("Entry")
         case .place(let name): return name
-        case .stops(let ids, _): return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? ui("Place") : ui("Chapter plan")
+        case .stops(let ids, _):
+            if ids == progress.active.tripIDs { return ui("Chapter plan") }
+            return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? ui("Place") : ui("%lld places", ids.count)
         }
     }
 

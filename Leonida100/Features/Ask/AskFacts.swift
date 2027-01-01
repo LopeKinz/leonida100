@@ -29,6 +29,7 @@ struct AskFact: Identifiable, Sendable {
     let route: Route?
     var markerID: String? = nil
     var privateCode = false
+    var exactText = false
 
     var line: String { "\(kind): \(title). \(detail)" }
 }
@@ -152,10 +153,18 @@ struct AskFacts: Sendable {
         if let quest = play.activeQuest { lines += [quest.tip, quest.goal].compactMap { $0 } }
         lines += guide.facts
         return [AskFact(id: "guide", kind: ui("Active mission"), title: guide.name,
-                        detail: clip(lines.joined(separator: " "), isCompact ? 480 : 1100), route: .missionGuide)]
+                        detail: clip(lines.joined(separator: " "), isCompact ? 480 : 1100), route: .missionGuide,
+                        exactText: !guide.codes.isEmpty)]
     }
 
     private func tripFacts() -> [AskFact] {
+        guard play.canRoam else { return [] }
+        let trip = ChapterTrip(play: play)
+        if !trip.remaining.isEmpty {
+            let names = trip.remaining.compactMap(data.marker).map { $0.point.title ?? $0.layer.name }
+            return [AskFact(id: "trip", kind: ui("Chapter plan"), title: trip.progressText,
+                            detail: names.joined(separator: " → "), route: .chapterPlan)]
+        }
         let plan = ChapterPlan(play: play)
         guard let start = plan.start, !plan.stops.isEmpty else { return [] }
         let names = plan.stops.prefix(isCompact ? 4 : 8).map { $0.title }.joined(separator: ", ")
@@ -192,7 +201,39 @@ struct AskFacts: Sendable {
         let texts = combinations ?? []
         guard !texts.isEmpty else { return here }
         return [AskFact(id: "combination-" + title, kind: ui("Mission codes"), title: title,
-                        detail: texts.joined(separator: " · "), route: route)] + here
+                        detail: texts.joined(separator: " · "), route: route, exactText: true)] + here
+    }
+
+    /// Codes on devices can belong to a mission without a pin. Match the actual clue or
+    /// digits in either language, keeping repeated clues only once, in story order.
+    private func devices(_ asked: Set<String>) -> [AskFact] {
+        let terms = asked.subtracting(["code", "tresor", "tresorcode", "safe", "safecode", "kombination",
+                                       "türcode", "passwort", "password", "door", "tür", "ein", "eine", "mir"])
+        guard !terms.isEmpty else { return [] }
+        let numbers = terms.filter(Profile.validCode)
+        var matches: [(score: Int, fact: AskFact)] = []
+        func add(_ combinations: [String]?, _ name: String, _ id: String, _ route: Route) {
+            for line in combinations ?? [] {
+                let words = Self.words(line + " " + (data.text.alias(line) ?? ""))
+                guard numbers.isEmpty || !numbers.isDisjoint(with: words) else { continue }
+                let count = terms.intersection(words).count
+                guard count > 0 else { continue }
+                let fact = AskFact(id: "device-" + line, kind: ui("Mission codes"), title: name,
+                                   detail: line, route: route, exactText: true)
+                matches.append((count * 2 + (id == play.profile.activeMissionID ? 1 : 0), fact))
+            }
+        }
+        for m in data.missions { add(m.guideCodes, m.name, m.id, .mission(m.id)) }
+        for q in data.items(in: "optional") { add(q.guideCodes, q.title, q.id, .item(q.id)) }
+        let best = matches.map(\.score).max()
+        return matches.filter { $0.score == best }.map(\.fact)
+    }
+
+    private func extras(_ points: [String]?, _ facts: [String]?, title: String, route: Route, eggs: Bool) -> [AskFact] {
+        let pins = (points ?? []).compactMap(data.marker).filter { !eggs || $0.layer.group == "easter_eggs" }.compactMap(pinFact)
+        guard !eggs, let facts, !facts.isEmpty else { return pins }
+        return [AskFact(id: "facts-" + title, kind: ui("Good to know"), title: title,
+                        detail: facts.joined(separator: " "), route: route)] + pins
     }
 
     private func atPins(asked: Set<String>, eggs: Bool) -> [AskFact] {
@@ -203,11 +244,12 @@ struct AskFacts: Sendable {
         var result: [(Int, GameData.PlacedMarker)] = []
         for layer in data.map?.layers ?? [] {
             let isSafe = layer.key == MapLayerInfo.safes
-            if eggs ? layer.group != "easter_eggs" : (!isSafe && layer.key != "keypad_doors") { continue }
+            if eggs && layer.group != "easter_eggs" { continue }
             for p in data.points[layer.key] ?? [] {
+                if !eggs && !isSafe && p.code == nil && p.hintCodes == nil { continue }
                 guard let id = p.id else { continue }
                 let mine = play.profile.safeCodes[id]
-                let digits = Self.words([mine, p.code].compactMap { $0 }.joined(separator: " "))
+                let digits = Self.words([mine, p.code, p.hintCodes?.joined(separator: " ")].compactMap { $0 }.joined(separator: " "))
                 if !numbers.isEmpty && digits.isDisjoint(with: numbers) { continue }
                 let names = Self.words([p.title, data.text.alias(p.title)].compactMap { $0 }.joined(separator: " "))
                 let details = Self.words(p.desc ?? "")
@@ -231,8 +273,9 @@ struct AskFacts: Sendable {
     private func answers(to question: String) -> [AskFact] {
         let asked = Self.words(question)
         let numbers = asked.filter(Profile.validCode)
-        let codes = !numbers.isEmpty || !asked.isDisjoint(with: ["code", "safe", "tresor", "tresorcode", "safecode", "passwort", "password", "türcode", "kombination"])
+        let codes = !numbers.isEmpty || !asked.isDisjoint(with: ["code", "safe", "tresor", "tresorcode", "safecode", "passwort", "password", "türcode", "kombination", "laptop", "computer", "garagencode", "pin"])
         let eggs = !asked.isDisjoint(with: ["easter", "easteregg", "egg", "geheimnis", "eastereggs"])
+        let details = eggs || !asked.isDisjoint(with: ["beute", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp", "hinweise", "find", "trivia", "versteckt", "hidden"])
         let urgent = !asked.isDisjoint(with: ["deadline", "miss", "missable", "lose", "verpasse", "verpassen", "verpassbar", "verpassbare", "frist", "verliere", "vorher", "zuerst", "ablauf"])
         let explicit = question.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         var number: Int?
@@ -253,12 +296,14 @@ struct AskFacts: Sendable {
             if urgent { return leaving(m) }
             let links = codes ? codeFacts(m.guidePoints, m.guideCodes, title: m.name, route: .mission(m.id)) : []
             if codes && links.isEmpty { return [noCode(m.name, route: .mission(m.id))] }
-            return links + [fact(m, kind: ui("Story mission"))]
+            let more = details ? extras(m.guidePoints, m.trivia, title: m.name, route: .mission(m.id), eggs: eggs) : []
+            return links + more + [fact(m, kind: ui("Story mission"))]
         }
         if let job = data.items(in: "optional").filter({ identifies($0.title) }).max(by: { $0.title.count < $1.title.count }) {
             let links = codes ? codeFacts(job.guidePoints, job.guideCodes, title: job.title, route: .item(job.id)) : []
             if codes && links.isEmpty { return [noCode(job.title, route: .item(job.id))] }
-            return links + [fact(job)]
+            let more = details ? extras(job.guidePoints, job.trivia, title: job.title, route: .item(job.id), eggs: eggs) : []
+            return links + more + [fact(job)]
         }
 
         if !asked.isDisjoint(with: ["route", "trip", "plan", "nearby", "nähe", "umgebung", "tour", "kapitelplan"]) {
@@ -282,7 +327,11 @@ struct AskFacts: Sendable {
             }
             return guideFacts()
         }
-        if codes || eggs { return atPins(asked: asked, eggs: eggs) }
+        if codes || eggs {
+            let pins = atPins(asked: asked, eggs: eggs)
+            let clues = codes ? devices(asked) : []
+            return pins.first?.privateCode == true ? pins + clues : clues + pins
+        }
         if !asked.isDisjoint(with: ["fortschritt", "progress", "prozent", "fehlt", "percent"]) {
             let overall = AskFact(id: "overall", kind: ui("Progress"), title: ui("%lld%% complete", play.percentDone), detail: state, route: .chapterPlan)
             return [overall] + closest(4)

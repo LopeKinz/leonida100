@@ -15,6 +15,8 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     /// Personal combinations from this game only. Keep leading zeroes, including in backups.
     var safeCodes: [String: String] = [:]
     var savedPlaces: [String] = []
+    /// A started trip keeps its order. It is not replaced when a recommendation changes.
+    var tripIDs: [String] = []
     var created = Date()
 
     init(name: String) { self.name = name }
@@ -35,6 +37,12 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         var seen = Set<String>()
         savedPlaces = (try c.decodeIfPresent([String].self, forKey: .savedPlaces) ?? [])
             .filter { $0.hasPrefix("map-") && seen.insert($0).inserted }
+        seen = []
+        let stops = try c.decodeIfPresent([String].self, forKey: .tripIDs) ?? []
+        for id in stops where id.hasPrefix("map-") && seen.insert(id).inserted {
+            tripIDs.append(id)
+            if tripIDs.count == 12 { break }
+        }
         created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date()
     }
 
@@ -174,6 +182,25 @@ final class ProgressStore {
         set { if newValue >= 0, newValue != active.currentChapter { change { $0.currentChapter = newValue } } }
     }
 
+    func startTrip(_ ids: [String], data: GameData) {
+        guard Playthrough(data: data, profile: active).canRoam else { return }
+        var seen = Set<String>()
+        let ids = ids.filter { data.marker($0) != nil && seen.insert($0).inserted }
+        guard !ids.isEmpty else { return }
+        change { $0.tripIDs = Array(ids.prefix(12)) }
+    }
+
+    /// Skipping is not finding. The place remains available for another trip.
+    func skipStop(_ id: String) {
+        guard active.tripIDs.contains(id) else { return }
+        change { $0.tripIDs.removeAll { $0 == id } }
+    }
+
+    func endTrip() {
+        guard !active.tripIDs.isEmpty else { return }
+        change { $0.tripIDs = [] }
+    }
+
     func toggleSavedPlace(_ markerID: String) {
         guard markerID.hasPrefix("map-") else { return }
         change { profile in
@@ -212,7 +239,9 @@ final class ProgressStore {
     private func change(_ edit: (inout Profile) -> Void) {
         completedChapter = nil
         let i = index
+        let previousChapter = profiles[i].currentChapter
         edit(&profiles[i])
+        if profiles[i].currentChapter != previousChapter { profiles[i].tripIDs = [] }
         if !profiles[i].missed.isDisjoint(with: profiles[i].checked) { profiles[i].missed.subtract(profiles[i].checked) }
         if let id = profiles[i].activeMissionID {
             if profiles[i].checked.contains(id) || profiles[i].missed.contains(id) {
@@ -376,6 +405,7 @@ final class ProgressStore {
             profile.activeMissionID = nil
             profile.safeCodes = [:]
             profile.savedPlaces = []
+            profile.tripIDs = []
             profile.checked = []
             profile.missed = []
             profile.counts = [:]
@@ -483,7 +513,7 @@ final class ProgressStore {
 
     // MARK: - Backups
 
-    struct Backup: Identifiable {
+    struct Backup: Identifiable, Sendable {
         var id: URL { url }
         let url: URL
         let date: Date
@@ -564,8 +594,21 @@ final class ProgressStore {
         }
     }
 
-    /// Keep the decoded profiles through confirmation. A provider URL might no longer be readable by then.
-    func previewImport(_ url: URL) throws -> ImportPreview {
+    /// Each opportunity is listed only on the latest matching backup. A corrupt file does
+    /// not hide readable copies. The same analysis is also used for imported files.
+    nonisolated static func recoveryOptions(in backups: [Backup], for profile: Profile, data: GameData) async -> [URL: [String]] {
+        let current = Playthrough(data: data, profile: profile)
+        var result: [URL: [String]] = [:], seen = Set<String>()
+        for backup in backups.sorted(by: { $0.date > $1.date }).prefix(8) {
+            if Task.isCancelled { break }
+            guard let file = try? readBackup(backup.url), let old = file.profiles.first(where: { $0.id == profile.id }) else { continue }
+            let names = current.missedSince(old).filter { seen.insert($0.id).inserted }.map(\.title)
+            if !names.isEmpty { result[backup.url] = names }
+        }
+        return result
+    }
+
+    nonisolated private static func readBackup(_ url: URL) throws -> ProgressFile {
         #if canImport(Darwin)
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -577,7 +620,12 @@ final class ProgressStore {
         }
         let body = try Data(contentsOf: url, options: .mappedIfSafe)
         guard body.count <= limit else { throw CocoaError(.fileReadTooLarge) }
-        let incoming = try ProgressFile.read(body)
+        return try ProgressFile.read(body)
+    }
+
+    /// Keep the decoded profiles through confirmation. A provider URL might no longer be readable by then.
+    func previewImport(_ url: URL) throws -> ImportPreview {
+        let incoming = try Self.readBackup(url)
         let updated = data.map { reconciled(incoming.profiles, data: $0) } ?? incoming.profiles
         let selected = updated.first { $0.id == incoming.activeID } ?? updated[0]
         let previous = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0) })
