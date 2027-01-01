@@ -19,7 +19,7 @@ struct MissableScreen: View {
             }
             facts
             if !quests.isEmpty {
-                PageSection(!play.isSideQuest(missable) ? "On the checklist" : quests.count == 1 ? "Side quest" : "Side quests") {
+                PageSection(!play.isSideQuest(missable) ? ui("On the checklist") : quests.count == 1 ? ui("Side quest") : ui("Side quests")) {
                     VStack(spacing: 0) { ForEach(quests) { EntryRow(data: data, item: $0) } }
                 }
             }
@@ -30,7 +30,7 @@ struct MissableScreen: View {
             .padding(.horizontal, Space.margin)
             .padding(.top, 20)
         } actions: {
-            EntryActions(word: "Done", outcome: outcome, isClosed: play.isClosed(missable), press: { progress.press(missable, data: data) },
+            EntryActions(word: ui("Done"), outcome: outcome, isClosed: play.isClosed(missable), press: { progress.press(missable, data: data) },
                          miss: { progress.miss(missable, data: data) },
                          showMap: missable.location == nil ? nil : { router.showOnMap(.missable(missable.id)) })
         } tools: {
@@ -49,7 +49,7 @@ struct MissableScreen: View {
                 EntryTitle(name: missable.title)
                 if let place = missable.location?.label { Text(place).placeFont(.title3).foregroundStyle(.inkSecondary) }
                 if let chapter = data.chapter(missable.chapter) { Text(chapter.label).font(.subheadline).foregroundStyle(.inkSecondary) }
-                if outcome == .done { DoneLabel(word: "Done").padding(.top, 2) }
+                if outcome == .done { DoneLabel(word: ui("Done")).padding(.top, 2) }
                 if outcome == .missed { MissedLabel().padding(.top, 2) }
             }
             .padding(.horizontal, Space.margin)
@@ -59,12 +59,12 @@ struct MissableScreen: View {
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let trigger = missable.trigger { Fact(label: "What to do", symbol: "target", text: trigger) }
+            if let trigger = missable.trigger { Fact(label: ui("What to do"), symbol: "target", text: trigger) }
             if let character = missable.character { PersonFact(character: character) }
             if let blocks = missable.blocks100 {
-                Fact(label: "For 100%", symbol: "percent", text: blocks ? "Needed. Without it 100% is out of reach." : "Not needed. You can still reach 100% without it.")
+                Fact(label: ui("For 100%"), symbol: "percent", text: blocks ? ui("Needed. Without it 100% is out of reach.") : ui("Not needed. You can still reach 100% without it."))
             }
-            if let note = missable.note { Fact(label: "Good to know", symbol: "info.circle.fill", text: note) }
+            if let note = missable.note { Fact(label: ui("Good to know"), symbol: "info.circle.fill", text: note) }
         }
         .padding(.horizontal, Space.margin)
         .padding(.top, 14)

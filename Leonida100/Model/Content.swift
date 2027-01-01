@@ -55,7 +55,7 @@ struct ChecklistCategory: Decodable, Identifiable, Sendable {
 
     var isMoney: Bool { unit == "usd" }
     /// 18,000 as "$18,000" or "18000" as "18,000".
-    func amountText(_ value: Int) -> String { (isMoney ? "$" : "") + value.formatted(.number.locale(Locale(identifier: "en_US"))) }
+    func amountText(_ value: Int) -> String { (isMoney ? "$" : "") + value.formatted(.number.locale(AppLanguage.current.locale)) }
     /// How many entries may be skipped; nil when the total is unknown.
     var spare: Int? { total.map { max(0, $0 - required) } }
 }
@@ -132,8 +132,8 @@ struct Chapter: Decodable, Identifiable, Sendable {
     let route: [[Double]]?
 
     var id: Int { number }
-    var shortLabel: String { number == 0 ? name : "Chapter \(number)" }
-    var label: String { number == 0 ? name : "Chapter \(number): \(name)" }
+    var shortLabel: String { number == 0 ? name : ui("Chapter %lld", number) }
+    var label: String { number == 0 ? name : ui("Chapter %lld: %@", number, name) }
 }
 
 struct MissionsFile: Decodable, Sendable {
@@ -425,12 +425,12 @@ extension MapPoint {
     /// A reported combination can differ between playthroughs. Keep leading zeros and alternatives intact.
     var safeCodeLabel: String {
         switch codeStatus {
-        case "fixed": return "Safe code"
-        case "reported": return "Reported code · may vary"
-        case "possible": return "Possible codes"
-        case "dynamic": return "Code set in game"
-        case "none": return "No code configured"
-        default: return code == nil ? "Code unknown" : "Safe code"
+        case "fixed": return ui("Safe code")
+        case "reported": return ui("Reported code · may vary")
+        case "possible": return ui("Possible codes")
+        case "dynamic": return ui("Code set in game")
+        case "none": return ui("No code configured")
+        default: return code == nil ? ui("Code unknown") : ui("Safe code")
         }
     }
 

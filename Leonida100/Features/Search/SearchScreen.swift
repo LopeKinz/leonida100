@@ -149,21 +149,21 @@ struct HitRow: View {
     private var cover: String? {
         let play = progress.play(data)
         if let decision = hit.decision {
-            return play.hasReached(decision) ? nil : data.mission(decision.missionId).map { "Choice in “\($0.name)”" } ?? "Choice in chapter \(decision.chapter)"
+            return play.hasReached(decision) ? nil : data.mission(decision.missionId).map { ui("Choice in “%@”", $0.name) } ?? ui("Choice in chapter %lld", decision.chapter)
         }
         guard case .trophy(let id) = hit.route else { return nil }
-        return data.trophy(id).map { play.state(of: $0).isSpoiler } == true ? "Hidden trophy" : nil
+        return data.trophy(id).map { play.state(of: $0).isSpoiler } == true ? ui("Hidden trophy") : nil
     }
 
     private var detail: String? {
         guard case .category(let id) = hit.route, let category = data.category(id) else { return hit.detail }
         let value = progress.active.counts[id] ?? 0
-        return "\(category.amountText(value)) of \(category.amountText(category.required))"
+        return ui("%@ of %@", category.amountText(value), category.amountText(category.required))
     }
 
     var body: some View {
         let isDone = isDone, isMissed = isMissed, cover = cover, title = cover ?? hit.title
-        let detail = cover == nil ? detail : "Could spoil the story. Open it to reveal."
+        let detail = cover == nil ? detail : ui("Could spoil the story. Open it to reveal.")
         Button(action: action) {
             HStack(spacing: 14) {
                 symbol.frame(width: 40)
@@ -184,7 +184,7 @@ struct HitRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 54) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(isDone ? "Done" : isMissed ? "Missed" : "")
+        .accessibilityValue(isDone ? ui("Done") : isMissed ? ui("Missed") : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
     }
@@ -212,7 +212,7 @@ private struct NothingFound: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            EmptyHint(title: "Nothing found for “\(query)”", text: "Check the spelling or use fewer words. If the game has it and the app does not, report it.",
+            EmptyHint(title: ui("Nothing found for “%@”", query), text: ui("Check the spelling or use fewer words. If the game has it and the app does not, report it."),
                       symbol: "magnifyingglass")
                 .fixedSize(horizontal: false, vertical: true)
             Link(destination: Feedback.missingData) { Label("Report missing data", systemImage: "exclamationmark.bubble") }

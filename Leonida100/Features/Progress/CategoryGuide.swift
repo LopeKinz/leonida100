@@ -9,21 +9,21 @@ struct CategoryGuide: View {
     private var isLocked: Bool { (category.unlockChapter ?? 0) > progress.currentChapter }
 
     private var facts: [(title: String, text: String)] {
-        let all: [(String, String?)] = [("Start", category.trigger), ("Unlock", isLocked ? nil : category.unlockNote), ("Bring", category.tools),
-                                        ("Where the game counts it", category.tracking), ("Good to know", category.notes)]
+        let all: [(String, String?)] = [(ui("Start"), category.trigger), (ui("Unlock"), isLocked ? nil : category.unlockNote), (ui("Bring"), category.tools),
+                                        (ui("Where the game counts it"), category.tracking), (ui("Good to know"), category.notes)]
         return all.compactMap { title, text in text.flatMap { $0.isEmpty ? nil : (title, $0) } }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if isLocked { line(category.unlockNote, symbol: "lock.fill", meaning: "Not open yet") }
+            if isLocked { line(category.unlockNote, symbol: "lock.fill", meaning: ui("Not open yet")) }
             if !category.tip.isEmpty { TipLine(text: category.tip) }
-            if let warning = category.beforeContinuing { line(warning, symbol: "exclamationmark.triangle.fill", meaning: "Before you continue the story") }
+            if let warning = category.beforeContinuing { line(warning, symbol: "exclamationmark.triangle.fill", meaning: ui("Before you continue the story")) }
         }
         .padding(.horizontal, Space.margin)
         .padding(.top, 24)
         if category.howItWorks != nil || !facts.isEmpty {
-            PageSection("How it works") {
+            PageSection(ui("How it works")) {
                 VStack(alignment: .leading, spacing: 8) {
                     if let text = category.howItWorks { Text(text).foregroundStyle(.ink) }
                     if !facts.isEmpty { details }
@@ -76,7 +76,7 @@ struct CategoryFences: View {
     }
 
     var body: some View {
-        PageSection("Buyers and sources") {
+        PageSection(ui("Buyers and sources")) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(data.checklist.fencingHowItWorks).font(.callout).foregroundStyle(.ink).padding(.bottom, 6)
                 ForEach(fences) { row($0) }
@@ -86,11 +86,11 @@ struct CategoryFences: View {
     }
 
     private func row(_ fence: Fence) -> some View {
-        let place = [fence.location, fence.region].compactMap { $0 }.joined(separator: ", ")
+        let place = [fence.location.map { data.text($0) }, fence.region].compactMap { $0 }.joined(separator: ", ")
         return VStack(alignment: .leading, spacing: 3) {
-            Text(fence.title).font(.body.weight(.semibold)).foregroundStyle(.ink)
+            Text(data.text(fence.title)).font(.body.weight(.semibold)).foregroundStyle(.ink)
             if !place.isEmpty { Text(place).placeFont().foregroundStyle(.inkSecondary) }
-            Text(fence.tip).font(.subheadline).foregroundStyle(.inkSecondary)
+            Text(data.text(fence.tip)).font(.subheadline).foregroundStyle(.inkSecondary)
             if let chapter = data.chapter(fence.chapter) { Text("From \(chapter.shortLabel)").font(.subheadline).foregroundStyle(.inkTertiary) }
         }
         .padding(.vertical, 12)

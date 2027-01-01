@@ -58,10 +58,10 @@ struct MissionGuideButton: View {
             start()
             if progress.active.activeMissionID == id { router.open(.missionGuide) }
         } label: {
-            Label(isActive ? "Mission guide" : "Start mission guide", systemImage: isActive ? "book.fill" : "play.fill")
+            Label(isActive ? ui("Mission guide") : ui("Start mission guide"), systemImage: isActive ? "book.fill" : "play.fill")
         }
         .buttonStyle(.secondary)
-        .accessibilityHint(isActive ? "Opens the current guide" : "Pins this mission to Now and opens the guide")
+        .accessibilityHint(isActive ? ui("Opens the current guide") : ui("Pins this mission to Now and opens the guide"))
     }
 }
 
@@ -133,7 +133,7 @@ private struct MissionTitle: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             if let chapter { chapterLine(chapter) }
-            if isDone { DoneLabel(word: "Done") }
+            if isDone { DoneLabel(word: ui("Done")) }
         }
         .padding(.horizontal, Space.margin)
     }
@@ -149,7 +149,7 @@ private struct MissionFacts: View {
     let mission: Mission
     let needsSave: Bool
 
-    private var who: String { mission.character.replacingOccurrences(of: " & ", with: " and ") }
+    private var who: String { mission.character.replacingOccurrences(of: " & ", with: ui(" and ")) }
 
     private var place: String {
         guard let area = mission.area, !mission.region.localizedCaseInsensitiveContains(area) else { return mission.region }
@@ -226,7 +226,7 @@ private struct MissionActions: View {
                 .buttonStyle(.primary)
             }
             if let focus = data.mapFocus(mission) {
-                GlassButton(title: mission.location == nil ? "Show the area on the map" : "Show on map", symbol: "map.fill", size: 54) { router.showOnMap(focus) }
+                GlassButton(title: mission.location == nil ? ui("Show the area on the map") : ui("Show on map"), symbol: "map.fill", size: 54) { router.showOnMap(focus) }
             }
         }
         .confirmationDialog("Missions before this one are still open", isPresented: $asksForPath, titleVisibility: .visible) {

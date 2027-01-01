@@ -40,11 +40,11 @@ struct EntryRow: View {
         .padding(.trailing, Space.margin)
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([item.title, line, (item.amount ?? 1) > 1 ? "counts \(item.amount ?? 1)" : nil].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(outcome == .missed || !isFind ? outcome.spoken : isDone ? "Found" : "Not found")
+        .accessibilityLabel([item.title, line, (item.amount ?? 1) > 1 ? ui("counts %lld", item.amount ?? 1) : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(outcome == .missed || !isFind ? outcome.spoken : isDone ? ui("Found") : ui("Not found"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.item(item.id)) }
-        .accessibilityAction(named: outcome.next(isClosed: play.isClosed(item), word: isFind ? "found" : "done")) { progress.press(item, data: data) }
+        .accessibilityAction(named: outcome.next(isClosed: play.isClosed(item), word: isFind ? ui("found") : ui("done"))) { progress.press(item, data: data) }
     }
 }
 
@@ -92,9 +92,9 @@ struct CategoryRow: View {
 extension ChecklistCategory {
     /// What the number means right now.
     func status(_ value: Int) -> String {
-        if value >= required { return "Complete" }
-        if let spare, !isMoney { return spare == 0 ? "Every one is needed" : "\(spare) spare" }
-        return "\(amountText(required - value)) to go"
+        if value >= required { return ui("Complete") }
+        if let spare, !isMoney { return spare == 0 ? ui("Every one is needed") : ui("%lld spare", spare) }
+        return ui("%@ to go", amountText(required - value))
     }
 }
 
@@ -110,7 +110,7 @@ struct DeadlineStop: View {
     private var detail: String? {
         switch deadline {
         case .missable(let m): return m.consequence
-        case .quest(let q): return data.missable(quest: q.id)?.consequence ?? data.mission(q.availableUntil).map { "Side quest. Gone once “\($0.name)” starts." }
+        case .quest(let q): return data.missable(quest: q.id)?.consequence ?? data.mission(q.availableUntil).map { ui("Side quest. Gone once “%@” starts.", $0.name) }
         }
     }
 
@@ -137,7 +137,7 @@ struct DeadlineStop: View {
                         Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isOpen ? .ink : .inkTertiary)
                         if let detail, isOpen { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
                         if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
-                        if trophy != nil, isOpen { CautionTag(text: "Trophy at risk", symbol: "trophy.fill").padding(.top, 3) }
+                        if trophy != nil, isOpen { CautionTag(text: ui("Trophy at risk"), symbol: "trophy.fill").padding(.top, 3) }
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -149,7 +149,7 @@ struct DeadlineStop: View {
             .buttonStyle(.row)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([deadline.title, isOpen ? detail : nil, trophy != nil && isOpen ? "Trophy at risk" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([deadline.title, isOpen ? detail : nil, trophy != nil && isOpen ? ui("Trophy at risk") : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(outcome.spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(deadline.route) }

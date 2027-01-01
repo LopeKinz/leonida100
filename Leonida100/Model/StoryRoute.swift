@@ -133,6 +133,6 @@ enum MapDistance {
     static func text(from a: CGPoint, to b: CGPoint) -> String {
         let m = StoryRoute.distance(a, b) * metres
         if m >= 950 { return String(format: "%.1f km", m / 1000) }
-        return "\(Int((m / 10).rounded()) * 10) m"
+        return ui("%lld m", Int((m / 10).rounded()) * 10)
     }
 }

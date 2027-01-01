@@ -25,19 +25,26 @@ final class DataStore {
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("data", isDirectory: true)
 
     /// Local data, decoded off the main thread.
-    func load() async {
-        guard data == nil else { return }
+    func load(language: AppLanguage) async {
+        guard data?.language != language else { return }
+        let previous = data
         let folders = (saved, Bundle.main.url(forResource: "data", withExtension: nil))
         do {
-            data = try await Task.detached(priority: .userInitiated) { try Self.newest(saved: folders.0, bundled: folders.1) }.value
+            let result = try await Task.detached(priority: .userInitiated) {
+                try Self.newest(saved: folders.0, bundled: folders.1, language: language)
+            }.value
+            guard !Task.isCancelled, language == AppLanguage.current else { return }
+            if let data, data !== previous, data.manifest.updated > result.manifest.updated { return await load(language: language) }
+            if previous != nil { requestedFiles = []; spawns = [:] }
+            data = result
             problem = nil
         } catch {
             Log.data.error("local data unreadable: \(String(describing: error), privacy: .public)")
-            problem = "The game data in this app could not be read. Connect to the internet and try again."
+            problem = ui("The game data in this app could not be read. Connect to the internet and try again.")
         }
     }
 
-    nonisolated private static func newest(saved: URL, bundled: URL?) throws -> GameData {
+    nonisolated private static func newest(saved: URL, bundled: URL?, language: AppLanguage) throws -> GameData {
         func updated(_ folder: URL?) -> String? {
             guard let folder, let body = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")) else { return nil }
             return (try? JSONDecoder().decode(Manifest.self, from: body))?.updated
@@ -48,7 +55,7 @@ final class DataStore {
         for folder in savedFirst ? [saved, bundled] : [bundled, saved] {
             guard let folder else { continue }
             do {
-                return try GameData(directory: folder) { try Data(contentsOf: folder.appendingPathComponent($0)) }
+                return try GameData(directory: folder, language: language) { try Data(contentsOf: folder.appendingPathComponent($0)) }
             } catch { failure = error }
         }
         throw failure
@@ -82,13 +89,14 @@ final class DataStore {
             }
             let downloaded = files, folder = saved
             data = try await Task.detached(priority: .userInitiated) {
-                let fresh = try GameData(directory: folder) { name in
+                let fresh = try GameData(directory: folder, language: AppLanguage.current) { name in
                     guard let body = downloaded[name] else { throw URLError(.fileDoesNotExist) }
                     return body
                 }
                 try Self.save(downloaded, to: folder)
                 return fresh
             }.value
+            if data?.language != AppLanguage.current { await load(language: AppLanguage.current) }
             lastCheck = Date()
             requestedFiles = []
             spawns = [:]
@@ -99,7 +107,7 @@ final class DataStore {
             Log.data.error("refresh failed: \(String(describing: error), privacy: .public)")
             // A failed connection is tried again soon, broken data only after the usual hours.
             if !(error is URLError) { lastCheck = Date() }
-            problem = data == nil ? "The game data could not be downloaded. Check your connection and try again." : error.plainMessage
+            problem = data == nil ? ui("The game data could not be downloaded. Check your connection and try again.") : error.plainMessage
         }
     }
 

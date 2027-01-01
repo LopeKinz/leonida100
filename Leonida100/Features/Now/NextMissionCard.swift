@@ -98,7 +98,7 @@ struct NextMissionCard: View {
     private var onTheWay: String? {
         guard let start = mission.location else { return nil }
         let count = progress.play(data).openSpots(near: start)
-        return count == 0 ? nil : count == 1 ? "1 open spot for 100% within 250 m" : "\(count) open spots for 100% within 250 m"
+        return count == 0 ? nil : count == 1 ? ui("1 open spot for 100% within 250 m") : ui("%lld open spots for 100%% within 250 m", count)
     }
 
     private var place: some View {
@@ -120,9 +120,9 @@ struct NextMissionCard: View {
     }
 
     private var pointOfNoReturn: some View {
-        let ends = "Ends \(data.chapter(mission.chapter)?.shortLabel ?? "this chapter")."
+        let ends = ui("Ends %@.", data.chapter(mission.chapter)?.shortLabel ?? ui("this chapter"))
         let losses = mission.loses ?? []
-        let text = losses.isEmpty ? ends : "\(ends) You lose \(shortList(losses.map(inSentence)))."
+        let text = losses.isEmpty ? ends : ui("%@ You lose %@.", ends, shortList(losses.map(inSentence)))
         return HazardBand {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "nosign").font(.system(size: 25, weight: .bold)).foregroundStyle(.caution).accessibilityHidden(true)
@@ -162,9 +162,9 @@ struct NextMissionCard: View {
             others {
                 if let focus = data.mapFocus(mission) {
                     // Without an exact start the map only shows the area.
-                    let isExact = mission.location != nil, title = isExact ? "Show on map" : "Show the area on the map"
+                    let isExact = mission.location != nil, title = isExact ? ui("Show on map") : ui("Show the area on the map")
                     Button { router.showOnMap(focus) } label: {
-                        if hasMapWord { Label(isExact ? "Map" : "Area", systemImage: "map.fill") } else { Image(systemName: "map.fill") }
+                        if hasMapWord { Label(isExact ? ui("Map") : ui("Area"), systemImage: "map.fill") } else { Image(systemName: "map.fill") }
                     }
                     .accessibilityLabel(title)
                     .accessibilityShowsLargeContentViewer { Label(title, systemImage: "map.fill") }
@@ -198,5 +198,5 @@ struct NextMissionCard: View {
 
 /// "A", "A and B" or "A, B, plus 4 more" (the names often contain an "and" themselves).
 private func shortList(_ names: [String]) -> String {
-    names.count > 2 ? "\(names[0]), \(names[1]), plus \(names.count - 2) more" : names.joined(separator: " and ")
+    names.count > 2 ? ui("%@, %@, plus %lld more", names[0], names[1], names.count - 2) : names.joined(separator: ui(" and "))
 }

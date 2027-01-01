@@ -254,15 +254,15 @@ struct Playthrough {
     /// Why a trophy is earned without a manual tick, or nil. Derived, never stored, so
     /// unticking the mission un-earns the trophy again.
     func autoReason(_ trophy: Trophy) -> String? {
-        if trophy.comesWith100 == true && isFinished { return "100% completion" }
+        if trophy.comesWith100 == true && isFinished { return ui("100% completion") }
         guard let rule = trophy.autoEarn else { return nil }
         if let ids = rule.missions, !ids.isEmpty, ids.allSatisfy(isDone) {
-            return ids.compactMap { data.mission($0)?.name }.map { "“\($0)” done" }.joined(separator: ", ")
+            return ids.compactMap { data.mission($0)?.name }.map { ui("“%@” done", $0) }.joined(separator: ", ")
         }
-        if let goal = counterGoal(of: trophy), goal.value >= goal.target { return "\(goal.category.name): \(goal.category.amountText(goal.target)) of \(goal.category.amountText(goal.target))" }
-        if rule.rule == "100%" && isFinished { return "100% completion" }
+        if let goal = counterGoal(of: trophy), goal.value >= goal.target { return ui("%@: %@ of %@", goal.category.name, goal.category.amountText(goal.target), goal.category.amountText(goal.target)) }
+        if rule.rule == "100%" && isFinished { return ui("100% completion") }
         if rule.rule == "platinum", data.trophies.trophies.allSatisfy({ $0.autoEarn?.rule == "platinum" || isEarned($0) }) {
-            return "All other trophies earned"
+            return ui("All other trophies earned")
         }
         return nil
     }

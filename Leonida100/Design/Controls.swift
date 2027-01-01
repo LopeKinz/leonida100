@@ -18,7 +18,7 @@ struct TickButton: View {
         Button(action: action) { TickFace(isOn: isOn, isMissed: isMissed, ring: ring, size: size, onRoad: onRoad) }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
-            .accessibilityValue(isOn ? "Done" : isMissed ? "Missed" : "Not done")
+            .accessibilityValue(isOn ? ui("Done") : isMissed ? ui("Missed") : ui("Not done"))
             .accessibilityAddTraits(.isToggle)
     }
 }
@@ -78,14 +78,14 @@ struct OutcomeButton<Face: View>: View {
 
 extension Playthrough.Outcome {
     /// For VoiceOver.
-    var spoken: String { self == .done ? "Done" : self == .missed ? "Missed" : "Not done" }
+    var spoken: String { self == .done ? ui("Done") : self == .missed ? ui("Missed") : ui("Not done") }
 
     /// What a press leads to. What the game has closed can only be done or missed; the player's own "missed" can be taken back.
-    func next(isClosed: Bool, word: String = "done") -> String {
+    func next(isClosed: Bool, word: String = ui("done")) -> String {
         switch self {
-        case .open: return "Mark as \(word)"
-        case .done: return isClosed ? "Mark as missed" : "Mark as open"
-        case .missed: return isClosed ? "Mark as \(word)" : "Mark as open"
+        case .open: return ui("Mark as %@", word)
+        case .done: return isClosed ? ui("Mark as missed") : ui("Mark as open")
+        case .missed: return isClosed ? ui("Mark as %@", word) : ui("Mark as open")
         }
     }
 }

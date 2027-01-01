@@ -34,7 +34,7 @@ struct FlowchartScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.page.ignoresSafeArea())
-        .navigationTitle(chapter?.name ?? "Flowchart")
+        .navigationTitle(chapter?.name ?? ui("Flowchart"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -219,11 +219,11 @@ private struct FlowRoads: View {
 
     /// The ways on from each node in words, for VoiceOver.
     private var spokenWays: [String: String] {
-        let names = Dictionary(layout.rows.joined().compactMap { slot in slot.node.map { ($0.id, hidden.contains($0.id) ? "something still ahead" : $0.label) } }, uniquingKeysWith: { a, _ in a })
+        let names = Dictionary(layout.rows.joined().compactMap { slot in slot.node.map { ($0.id, hidden.contains($0.id) ? ui("something still ahead") : $0.label) } }, uniquingKeysWith: { a, _ in a })
         return Dictionary(grouping: layout.hops.joined().filter { $0.from == $0.road.from && !hidden.contains($0.from) }, by: \.from).mapValues { hops in
             hops.map { hop in
                 let name = names[hop.road.to] ?? ""
-                return hop.label.map { "\($0): \(name)" } ?? "Leads to \(name)"
+                return hop.label.map { "\($0): \(name)" } ?? ui("Leads to %@", name)
             }.joined(separator: ". ")
         }
     }
@@ -271,10 +271,10 @@ private struct FlowSign: View {
     let open: (Mission) -> Void
 
     private var isDecision: Bool { node.kind == "decision" }
-    private var isGate: Bool { node.label.hasPrefix("Point of no return") }
+    private var isGate: Bool { node.label.hasPrefix(ui("Point of no return")) }
     private var textColor: Color { isGate ? .caution : isHidden ? .inkTertiary : mission == nil && !isDecision ? .inkSecondary : .ink }
     private var text: Text { !isHidden ? Text(node.label) : isDecision ? Text("Decision") : Text(Image(systemName: "eye.slash.fill")) }
-    private var spoken: String { isHidden ? (isDecision ? "Decision, still ahead" : "Still ahead") : isDecision ? "Decision, \(node.label)" : node.label }
+    private var spoken: String { isHidden ? (isDecision ? ui("Decision, still ahead") : ui("Still ahead")) : isDecision ? ui("Decision, %@", node.label) : node.label }
     private var fill: Color { isGate || isDecision ? .well : mission == nil ? .page : .surface }
     private var badge: String? { isPassed ? "checkmark" : isDecision ? "arrow.triangle.branch" : nil }
 
@@ -282,8 +282,8 @@ private struct FlowSign: View {
         if let mission {
             Button { open(mission) } label: { sign }
                 .buttonStyle(.row)
-                .accessibilityLabel(isDecision || isHidden ? spoken : "Mission \(mission.number), \(node.label)")
-                .accessibilityValue([isPassed ? "Done" : "Not done", ways].filter { !$0.isEmpty }.joined(separator: ". "))
+                .accessibilityLabel(isDecision || isHidden ? spoken : ui("Mission %lld, %@", mission.number, node.label))
+                .accessibilityValue([isPassed ? ui("Done") : ui("Not done"), ways].filter { !$0.isEmpty }.joined(separator: ". "))
                 .accessibilityHint("Opens the mission")
         } else {
             sign

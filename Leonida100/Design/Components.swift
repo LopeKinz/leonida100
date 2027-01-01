@@ -199,7 +199,7 @@ struct CellGrid: View {
     let value: Int
     let needed: Int
     let total: Int
-    var doneWord = "Done"
+    var doneWord = ui("Done")
 
     private let columns = 25
     private let gap: CGFloat = 0.38  // of a cell
@@ -228,8 +228,8 @@ struct CellGrid: View {
             .aspectRatio(aspect, contentMode: .fit)
             HStack(spacing: 18) {
                 legend(doneWord) { RoundedRectangle(cornerRadius: 3).fill(.go) }
-                legend("Needed") { RoundedRectangle(cornerRadius: 3).fill(.track) }
-                if total > needed { legend("Spare") { RoundedRectangle(cornerRadius: 3).strokeBorder(.track, lineWidth: 1.5) } }
+                legend(ui("Needed")) { RoundedRectangle(cornerRadius: 3).fill(.track) }
+                if total > needed { legend(ui("Spare")) { RoundedRectangle(cornerRadius: 3).strokeBorder(.track, lineWidth: 1.5) } }
             }
         }
         .accessibilityHidden(true)
@@ -407,7 +407,7 @@ struct RemotePhoto: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(failed ? "Photo not available" : "Photo of the place")
+        .accessibilityLabel(failed ? ui("Photo not available") : ui("Photo of the place"))
         .accessibilityAddTraits(.isImage)
     }
 }
@@ -441,7 +441,7 @@ struct SourceFooter: View {
                         }
                     }
                 } label: {
-                    Label(links.count == 1 ? "1 source" : "\(links.count) sources", systemImage: "text.book.closed.fill").frame(minHeight: 44)
+                    Label(links.count == 1 ? ui("1 source") : ui("%lld sources", links.count), systemImage: "text.book.closed.fill").frame(minHeight: 44)
                 }
             }
         }

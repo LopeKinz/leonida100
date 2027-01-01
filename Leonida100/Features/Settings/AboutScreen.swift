@@ -14,13 +14,13 @@ struct AboutScreen: View {
                 }
                 .padding(.horizontal, Space.margin)
                 .padding(.top, 12)
-                PageSection("Unofficial fan project") {
+                PageSection(ui("Unofficial fan project")) {
                     Text("Fans make this app. It is not affiliated with, endorsed or sponsored by Rockstar Games or Take-Two Interactive. Grand Theft Auto and GTA are trademarks of Take-Two Interactive Software, Inc. Names, pictures and the map belong to their owners.")
                         .padding(.horizontal, Space.margin)
                 }
-                PageSection("Thanks and sources") { sources.padding(.horizontal, Space.margin) }
-                PageSection("Privacy") { PrivacyText().padding(.horizontal, Space.margin) }
-                PageSection("Version") { VersionInfo(data: data).padding(.horizontal, Space.margin) }
+                PageSection(ui("Thanks and sources")) { sources.padding(.horizontal, Space.margin) }
+                PageSection(ui("Privacy")) { PrivacyText().padding(.horizontal, Space.margin) }
+                PageSection(ui("Version")) { VersionInfo(data: data).padding(.horizontal, Space.margin) }
             }
             .font(.body)
             .foregroundStyle(.ink)
@@ -37,11 +37,11 @@ struct AboutScreen: View {
             if let map = data.map {
                 Text("The map, its symbols and photos come from GTAVIMap, the markers from \(map.source). Thank you.")
                 Text(map.license).font(.subheadline).foregroundStyle(.inkSecondary)
-                if let url = webURL(map.sourceUrl) { AboutLink(title: "Open GTAVIMap", symbol: "map", url: url) }
-                AboutLink(title: "Visit Open GTA 6 Map", symbol: "map", url: URL(string: "https://github.com/fbritoferreira/gta6")!)
+                if let url = webURL(map.sourceUrl) { AboutLink(title: ui("Open GTAVIMap"), symbol: "map", url: url) }
+                AboutLink(title: ui("Visit Open GTA 6 Map"), symbol: "map", url: URL(string: "https://github.com/fbritoferreira/gta6")!)
             }
             Text("Missions, side quests, trophies and tips are put together from public guides. Every entry lists its sources. Guides can be wrong: report a mistake from the menu at the top of an entry.")
-            AboutLink(title: "Game data on GitHub", symbol: "doc.text", url: URL(string: Feedback.dataRepo)!)
+            AboutLink(title: ui("Game data on GitHub"), symbol: "doc.text", url: URL(string: Feedback.dataRepo)!)
         }
     }
 }
@@ -59,7 +59,7 @@ private struct AboutLink: View {
 
 private struct PrivacyText: View {
     /// The same servers as `Net.hosts`.
-    private let hosts = [("raw.githubusercontent.com", "Game data"), ("jeanropke.github.io", "Map symbols"), ("map-tiles.b-cdn.net", "The map and photos")]
+    private let hosts = [("raw.githubusercontent.com", ui("Game data")), ("jeanropke.github.io", ui("Map symbols")), ("map-tiles.b-cdn.net", ui("The map and photos"))]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -77,7 +77,7 @@ private struct PrivacyText: View {
                 }
             }
             Text("Questions in Ask are answered by Apple's model on this iPhone and are not sent anywhere. Links to sources and videos open outside the app.")
-            AboutLink(title: "Full privacy policy", symbol: "hand.raised", url: Feedback.privacy)
+            AboutLink(title: ui("Full privacy policy"), symbol: "hand.raised", url: Feedback.privacy)
         }
     }
 }
@@ -102,15 +102,15 @@ private struct VersionInfo: View {
     private var diagnostics: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "unknown", build = info?["CFBundleVersion"] as? String ?? "unknown"
-        var lines = ["App: \(version) (\(build))",
-                     "Game data: \(data.manifest.updated), format \(data.manifest.schemaVersion)",
-                     "Device: \(UIDevice.current.model), iOS \(UIDevice.current.systemVersion)",
-                     "Text size: \(textSize)",
-                     "Playthroughs: \(progress.profiles.count)",
-                     "Current one: chapter \(progress.currentChapter), \(tickCount(progress.active.checked.count))"]
-        if let problem = store.problem { lines.append("Data problem: \(problem)") }
-        if let error = progress.saveError { lines.append("Save problem: \(error)") }
-        if progress.rescuedFile != nil { lines.append("Old progress file could not be read") }
+        var lines = [ui("App: %@ (%@)", version, build),
+                     ui("Game data: %@, format %lld", data.manifest.updated, data.manifest.schemaVersion),
+                     ui("Device: %@, iOS %@", UIDevice.current.model, UIDevice.current.systemVersion),
+                     ui("Text size: %@", String(describing: textSize)),
+                     ui("Playthroughs: %lld", progress.profiles.count),
+                     ui("Current one: chapter %lld, %@", progress.currentChapter, tickCount(progress.active.checked.count))]
+        if let problem = store.problem { lines.append(ui("Data problem: %@", problem)) }
+        if let error = progress.saveError { lines.append(ui("Save problem: %@", error)) }
+        if progress.rescuedFile != nil { lines.append(ui("Old progress file could not be read")) }
         return lines.joined(separator: "\n")
     }
 }

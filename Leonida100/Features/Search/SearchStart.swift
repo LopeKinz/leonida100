@@ -10,7 +10,7 @@ struct SearchStart: View {
     var body: some View {
         if !recent.isEmpty {
             HStack(alignment: .firstTextBaseline) {
-                SectionHeader("Recent")
+                SectionHeader(ui("Recent"))
                 Button(action: clear) {
                     Text("Clear").font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary).frame(minWidth: 44, minHeight: 44)
                 }
@@ -32,15 +32,15 @@ struct SearchStart: View {
         }
         if data.points[MapLayerInfo.safes]?.contains(where: { $0.code != nil }) == true {
             HStack(spacing: 10) {
-                Button { search("safe codes") } label: { Label("Safe codes", systemImage: "lock.fill") }
-                Button { search("easter eggs") } label: { Label("Easter eggs", systemImage: "sparkles") }
+                Button { search(ui("Safe codes")) } label: { Label("Safe codes", systemImage: "lock.fill") }
+                Button { search(ui("Easter eggs")) } label: { Label("Easter eggs", systemImage: "sparkles") }
             }
             .buttonStyle(.secondary)
             .padding(.horizontal, Space.margin)
             .padding(.top, 14)
         }
         OpenNow(data: data)
-        PageSection("Browse") { CategoryGrid(data: data) }
+        PageSection(ui("Browse")) { CategoryGrid(data: data) }
     }
 }
 
@@ -63,7 +63,7 @@ private struct OpenNow: View {
     var body: some View {
         let hits = hits
         if !hits.isEmpty {
-            PageSection("Open now") {
+            PageSection(ui("Open now")) {
                 VStack(spacing: 0) {
                     ForEach(hits) { hit in HitRow(data: data, hit: hit) { if let route = hit.route { router.open(route) } } }
                 }

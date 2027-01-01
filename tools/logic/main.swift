@@ -294,6 +294,27 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.startMission(lab, data: data)
     let guide = MissionGuide(play)!
     check(!play.isDone(lab.id) && guide.linked.map(\.point.code).contains("0420"), "the active guide keeps the leading zero without completing the mission")
+    print("language change during a mission")
+    let de = try GameData(directory: dir, language: .de) { try Data(contentsOf: dir.appendingPathComponent($0)) }
+    let german = Playthrough(data: de, profile: store.active)
+    check(de.category("story")?.name == "Storyfortschritt", "German categories loaded")
+    check(de.missions.map(\.id) == data.missions.map(\.id) && de.missions.map(\.name) == data.missions.map(\.name), "mission IDs and game names stay the same")
+    check(zip(de.missions, data.missions).allSatisfy { $0.missables == $1.missables }, "stable save keys for mission hints")
+    check(de.missions.allSatisfy { de.mission($0.id)?.trigger != data.mission($0.id)?.trigger }, "all story triggers available in German")
+    check(german.activeMission?.id == lab.id && german.overall == play.overall && german.canRoam == play.canRoam, "same progress and active guide")
+    check(german.nextMissions.map(\.id) == play.nextMissions.map(\.id), "language does not change story eligibility")
+    check(MissionGuide(german)?.facts != guide.facts && MissionGuide(german)?.linked.map(\.point.code) == guide.linked.map(\.point.code), "translated hints with the same codes")
+    check(de.points.allSatisfy { key, points in
+        let source = data.points[key] ?? []
+        return points.count == source.count && zip(points, source).allSatisfy { a, b in
+            a.id == b.id && a.x == b.x && a.y == b.y && a.code == b.code && a.codeStatus == b.codeStatus
+        }
+    }, "all pin IDs, coordinates, code statuses and leading zeroes survive translation")
+    check(de.checklist.categories.map(\.id) == data.checklist.categories.map(\.id), "stable category IDs across languages")
+    check(de.checklist.categories.allSatisfy { de.items(in: $0.id).map(\.id) == data.items(in: $0.id).map(\.id) }, "all checklist item IDs are preserved")
+    check(de.trophies.trophies.map(\.id) == data.trophies.trophies.map(\.id) && german.earnedTrophies == play.earnedTrophies, "same earned trophies")
+    check(de.choices.decisions.flatMap(\.options).map(\.effects) == data.choices.decisions.flatMap(\.options).map(\.effects), "translated choices retain effect tags")
+    check(de.text("new source text") == "new source text", "unknown future text falls back to English")
     let explicit = Set(guide.linked.compactMap(\.point.id))
     check(!guide.nearby.isEmpty && guide.nearby.flatMap(\.markers).allSatisfy {
         !explicit.contains($0.point.id!) && StoryRoute.distance($0.position, lab.location!.point) * MapDistance.metres <= 300

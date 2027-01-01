@@ -20,7 +20,7 @@ struct TrophyState: Identifiable {
     var grade: Grade { Grade(trophy.grade) }
     /// Nothing the app can follow leads to it, so the player ticks it.
     var needsTick: Bool { trophy.autoEarn == nil && reason == nil && !isSpoiler }
-    var earnedText: String? { isEarned ? reason ?? "Marked by you" : nil }
+    var earnedText: String? { isEarned ? reason ?? ui("Marked by you") : nil }
 }
 
 /// The number that has to be reached for a trophy.
@@ -64,15 +64,15 @@ extension Playthrough {
         if let goal = counterGoal(of: trophy) {
             let value = min(goal.value, goal.target)  // the checklist may need more than the trophy
             return TrophyGoal(category: goal.category, name: goal.category.name, value: value, target: goal.target,
-                              line: "\(goal.category.amountText(value)) of \(goal.category.amountText(goal.target)) \(goal.category.countedNoun)")
+                              line: ui("%@ of %@ %@", goal.category.amountText(value), goal.category.amountText(goal.target), goal.category.countedNoun))
         }
         switch trophy.autoEarn?.rule {
         case "platinum":
             let others = data.trophies.trophies.filter { $0.autoEarn?.rule != "platinum" }, earned = others.filter(isEarned).count
-            return TrophyGoal(category: nil, name: "Other trophies", value: earned, target: others.count, line: "\(earned) of \(others.count) other trophies")
+            return TrophyGoal(category: nil, name: ui("Other trophies"), value: earned, target: others.count, line: ui("%lld of %lld other trophies", earned, others.count))
         case "100%":
             let percent = isFinished ? 100 : min(99, Int(overall * 100 + 1e-9))
-            return TrophyGoal(category: nil, name: "100% completion", value: percent, target: 100, line: "\(percent)% of the checklist done", unit: "%")
+            return TrophyGoal(category: nil, name: ui("100% completion"), value: percent, target: 100, line: ui("%lld%% of the checklist done", percent), unit: "%")
         default:
             return nil
         }
@@ -82,19 +82,19 @@ extension Playthrough {
 private extension ChecklistCategory {
     var countedNoun: String {
         switch id {
-        case "shooting": return "gold medals"
-        case "waink-loc": return "locations scanned"
+        case "shooting": return ui("gold medals")
+        case "waink-loc": return ui("locations scanned")
         case "challenges": return "challenges"
-        case "drones": return "drone trials"
-        case "races": return "races won"
-        case "meditation": return "meditation spots"
-        case "cards": return "card sets"
-        case "vaults": return "bank vaults"
-        case "gangops": return "gang operations"
+        case "drones": return ui("drone trials")
+        case "races": return ui("races won")
+        case "meditation": return ui("meditation spots")
+        case "cards": return ui("card sets")
+        case "vaults": return ui("bank vaults")
+        case "gangops": return ui("gang operations")
         case "stunts": return "stunts"
-        case "vehicles": return "vehicles scanned"
-        case "fence-bills": return "from marked bills"
-        default: return "in \(name)"
+        case "vehicles": return ui("vehicles scanned")
+        case "fence-bills": return ui("from marked bills")
+        default: return ui("in %@", name)
         }
     }
 }

@@ -54,7 +54,7 @@ struct PlaceSheet: View {
             .padding(.bottom, 32)
         }
         .pageBackground()
-        .overlay(alignment: .topTrailing) { GlassButton(title: "Close", symbol: "xmark", size: 44) { dismiss() }.padding(14) }
+        .overlay(alignment: .topTrailing) { GlassButton(title: ui("Close"), symbol: "xmark", size: 44) { dismiss() }.padding(14) }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task { groups = await Task.detached(priority: .userInitiated) { [index, name] in index.contents(ofPlace: name) }.value }

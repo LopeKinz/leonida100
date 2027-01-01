@@ -6,6 +6,7 @@ struct Leonida100App: App {
     @State private var store = DataStore()
     @State private var progress = Self.openProgress()
     @State private var router = Router()
+    @AppStorage("appLanguage") private var language = AppLanguage.preferred
     @AppStorage("keepAwake") private var keepAwake = false
     @Environment(\.scenePhase) private var phase
 
@@ -17,11 +18,13 @@ struct Leonida100App: App {
                 .environment(router)
                 .preferredColorScheme(.dark)
                 .tint(.go)
-                .task {
-                    router.restore()
-                    await store.load()
+                .environment(\.locale, language.locale)
+                .task { router.restore() }
+                .task(id: language) {
+                    await store.load(language: language)
                     // The first screen comes first; updates and housekeeping can wait.
                     try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
                     await store.refreshIfStale()
                     let tiles = TileStore.root
                     Task.detached(priority: .utility) { DiskCache.trim(tiles, to: DiskCache.tileBudget) }

@@ -9,7 +9,7 @@ struct TrophyScreen: View {
     var body: some View {
         let play = progress.play(data), state = play.state(of: trophy)
         if state.isSpoiler && !isRevealed {
-            DetailPage(title: "Hidden trophy") {
+            DetailPage(title: ui("Hidden trophy")) {
                 ConcealedHeader(state: state, chapter: data.chapter(trophy.chapter)?.shortLabel)
             } content: {
             } actions: {
@@ -65,7 +65,7 @@ private struct ConcealedHeader: View {
         VStack(alignment: .leading, spacing: 10) {
             TrophyMedal(state: state, isConcealed: true, size: 96).padding(.bottom, 8)
             Text("Hidden trophy").signFont(48).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-            Text(["\(state.grade.rawValue) trophy", chapter].compactMap { $0 }.joined(separator: ", ")).font(.headline).foregroundStyle(.inkSecondary)
+            Text([ui("%@ trophy", ui(state.grade.rawValue)), chapter].compactMap { $0 }.joined(separator: ", ")).font(.headline).foregroundStyle(.inkSecondary)
             Text("Its name and description could spoil the story.").font(.body).foregroundStyle(.ink)
         }
         .padding(.horizontal, Space.margin)
@@ -83,7 +83,7 @@ private struct TrophyHeader: View {
                 .shadow(color: .black.opacity(state.isEarned ? 0.35 : 0), radius: 9, y: 7)
                 .padding(.bottom, 8)
             Text(trophy.name).signFont(48).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Text("\(state.grade.rawValue) trophy" + (trophy.gamerscore > 0 ? ", \(trophy.gamerscore) Gamerscore on Xbox" : ""))
+            Text(ui("%@ trophy", ui(state.grade.rawValue)) + (trophy.gamerscore > 0 ? ui(", %lld Gamerscore on Xbox", trophy.gamerscore) : ""))
                 .font(.headline).foregroundStyle(.inkSecondary)
             Text(trophy.description).font(.title3).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
             if let earned = state.earnedText {
@@ -115,7 +115,7 @@ private struct TrophyDetails: View {
         // Ticked by hand: the game counted differently, so "31 to go" would contradict it.
         if let goal = state.goal, !state.isEarned || state.reason != nil { GoalRow(data: data, goal: goal).padding(.top, 26) }
 
-        PageSection("How to get it") {
+        PageSection(ui("How to get it")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(trophy.howToGet).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
                 if let note = trophy.chapterNote {
@@ -130,7 +130,7 @@ private struct TrophyDetails: View {
         }
 
         if !missions.isEmpty {
-            PageSection(missions.count == 1 ? "Mission that earns it" : "Missions that earn it") {
+            PageSection(missions.count == 1 ? ui("Mission that earns it") : ui("Missions that earn it")) {
                 VStack(spacing: 0) {
                     ForEach(missions) { MissionLink(mission: $0, chapter: data.chapter($0.chapter)?.shortLabel, isDone: play.isDone($0.id)) }
                 }
@@ -138,7 +138,7 @@ private struct TrophyDetails: View {
         }
 
         if trophy.missableReason != nil || !missables.isEmpty {
-            PageSection("Why it can be missed") {
+            PageSection(ui("Why it can be missed")) {
                 VStack(alignment: .leading, spacing: 8) {
                     if let reason = trophy.missableReason {
                         Text(reason).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Space.margin)
@@ -161,7 +161,7 @@ private struct GoalRow: View {
 
     var body: some View {
         let isDone = goal.value >= goal.target
-        let status = isDone ? "Complete" : "\(goal.text(goal.target - goal.value)) to go"
+        let status = isDone ? ui("Complete") : ui("%@ to go", goal.text(goal.target - goal.value))
         // Dollar amounts leave no room for the name on the same line.
         let layout = typeSize.isAccessibilitySize || goal.category?.isMoney == true ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                                   : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
@@ -184,7 +184,7 @@ private struct GoalRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(goal.name)
         .accessibilityValue("\(goal.text(goal.value)) of \(goal.text(goal.target)), \(status)")
-        .accessibilityHint(goal.category == nil ? "Opens the way to platinum" : "Opens the category")
+        .accessibilityHint(goal.category == nil ? ui("Opens the way to platinum") : ui("Opens the category"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
     }
@@ -239,7 +239,7 @@ private struct MissableLink: View {
                     if outcome == .done {
                         Text("Done").font(.subheadline).foregroundStyle(.go)
                     } else {
-                        Text(outcome == .missed ? "Missed" : missable.deadline).font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
+                        Text(outcome == .missed ? ui("Missed") : missable.deadline).font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
                         Text(missable.consequence).font(.subheadline).foregroundStyle(.inkSecondary)
                     }
                 }

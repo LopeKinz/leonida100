@@ -5,20 +5,20 @@ extension ProgressStore {
     func play(_ data: GameData) -> Playthrough { Playthrough(data: data, profile: active) }
 
     func tick(_ mission: Mission, data: GameData) {
-        ticking(mission.name, isDone: active.checked.contains(mission.id), word: "done" + missed(by: [mission], data: data)) { toggle(mission, data: data) }
+        ticking(mission.name, isDone: active.checked.contains(mission.id), word: ui("done") + missed(by: [mission], data: data)) { toggle(mission, data: data) }
     }
 
     /// What these missions close counts as missed from now on, so the notice says so.
     func missed(by missions: [Mission], data: GameData) -> String {
         let play = play(data), lost = missions.filter { !play.isDone($0.id) }.flatMap { play.lost(byStarting: $0) }
-        return lost.isEmpty ? "" : lost.count == 1 ? ", “\(lost[0].title)” missed" : ", \(lost.count) side tasks missed"
+        return lost.isEmpty ? "" : lost.count == 1 ? ui(", “%@” missed", lost[0].title) : ui(", %lld side tasks missed", lost.count)
     }
 
     /// `spot`: the marker it was ticked at, for an entry with several.
     func tick(_ item: Item, at spot: CGPoint? = nil, data: GameData) {
         leaveTrail(item, at: spot, data: data)
         ticking(item.title, isDone: active.checked.contains(item.id), isClosed: play(data).isClosed(item),
-                word: data.category(ofItem: item.id)?.isCollected == true ? "found" : "done") { toggle(item, data: data) }
+                word: data.category(ofItem: item.id)?.isCollected == true ? ui("found") : ui("done")) { toggle(item, data: data) }
     }
 
     func tick(_ missable: Missable, data: GameData) {
@@ -54,9 +54,9 @@ extension ProgressStore {
     }
 
     /// A step from the text of a mission, known only by its id.
-    func miss(hint id: String) { mark("Step", [id], isMissed: true) }
+    func miss(hint id: String) { mark(ui("Step"), [id], isMissed: true) }
     func press(hint id: String) {
-        if active.missed.contains(id) { mark("Step", [id], isMissed: false) } else { ticking("Step", isDone: active.checked.contains(id)) { toggle(id) } }
+        if active.missed.contains(id) { mark(ui("Step"), [id], isMissed: false) } else { ticking(ui("Step"), isDone: active.checked.contains(id)) { toggle(id) } }
     }
 
     private func ids(_ missable: Missable, _ data: GameData) -> [String] {
@@ -66,7 +66,7 @@ extension ProgressStore {
 
     private func mark(_ name: String, _ ids: [String], isMissed: Bool) {
         withAnimation(.snappy(duration: 0.35)) {
-            undoable(isMissed ? "\(name) marked as missed" : "\(name) is open again") { setMissed(ids, isMissed) }
+            undoable(isMissed ? ui("%@ marked as missed", name) : ui("%@ is open again", name)) { setMissed(ids, isMissed) }
         }
     }
 
@@ -76,7 +76,7 @@ extension ProgressStore {
 
     func tick(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
         if let item = data.item(of: point) { return tick(item, at: CGPoint(x: point.x, y: point.y), data: data) }
-        ticking(point.title ?? layer.name, isDone: play(data).isFound(point), word: "found") { toggle(point, layer: layer, data: data) }
+        ticking(point.title ?? layer.name, isDone: play(data).isFound(point), word: ui("found")) { toggle(point, layer: layer, data: data) }
     }
 
     /// Wherever it is ticked, on the map or in a list, the next one is looked for from here.
@@ -85,9 +85,9 @@ extension ProgressStore {
     }
 
     /// `isClosed`: the game offers it no more, so without its tick it is missed.
-    private func ticking(_ name: String, isDone: Bool, isClosed: Bool = false, word: String = "done", _ action: () -> Void) {
+    private func ticking(_ name: String, isDone: Bool, isClosed: Bool = false, word: String = ui("done"), _ action: () -> Void) {
         withAnimation(.snappy(duration: 0.35)) {
-            undoable(!isDone ? "\(name) \(word)" : isClosed ? "\(name) counts as missed" : "\(name) is open again", action)
+            undoable(!isDone ? "\(name) \(word)" : isClosed ? ui("%@ counts as missed", name) : ui("%@ is open again", name), action)
         }
     }
 }
@@ -141,7 +141,7 @@ enum Feedback {
     /// Form for a mistake in one entry, already filled in with what it is about.
     static func wrongData(_ name: String, id: String) -> URL {
         var parts = URLComponents(string: dataRepo + "/issues/new")!
-        parts.queryItems = [URLQueryItem(name: "template", value: "wrong_data.yml"), URLQueryItem(name: "title", value: "Wrong data: \(name)"),
+        parts.queryItems = [URLQueryItem(name: "template", value: "wrong_data.yml"), URLQueryItem(name: "title", value: ui("Wrong data: %@", name)),
                             URLQueryItem(name: "entry", value: "\(name) (\(id))")]
         return parts.url ?? URL(string: dataRepo)!
     }

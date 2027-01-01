@@ -9,10 +9,10 @@ struct GameDataSection: View {
     var body: some View {
         Section {
             LabeledContent("Version", value: (try? Date(data.manifest.updated, strategy: .iso8601))?.formatted(.appDate) ?? data.manifest.updated)
-            LabeledContent("Last check", value: store.lastCheck?.formatted(.appDate) ?? "Not since you opened the app")
+            LabeledContent("Last check", value: store.lastCheck?.formatted(.appDate) ?? ui("Not since you opened the app"))
             Button { Task { await store.refresh() } } label: {
                 HStack {
-                    Label(store.refreshing ? "Checking" : "Check now", systemImage: "arrow.clockwise")
+                    Label(store.refreshing ? ui("Checking") : ui("Check now"), systemImage: "arrow.clockwise")
                     Spacer()
                     if store.refreshing { ProgressView().tint(.inkSecondary) }
                 }
@@ -21,18 +21,18 @@ struct GameDataSection: View {
             .disabled(store.refreshing)
             .onChange(of: store.refreshing) { _, refreshing in
                 guard !refreshing else { return }
-                AccessibilityNotification.Announcement(store.problem ?? (store.needsNewerApp ? "New data needs a newer app" : "Game data is up to date")).post()
+                AccessibilityNotification.Announcement(store.problem ?? (store.needsNewerApp ? ui("New data needs a newer app") : ui("Game data is up to date"))).post()
             }
             if store.needsNewerApp {
-                note("New game data is out, but this version of the app cannot read it.")
+                note(ui("New game data is out, but this version of the app cannot read it."))
                 Link(destination: URL(string: Feedback.appRepo + "/releases")!) { Label("Get the new app version", systemImage: "arrow.down.circle") }
             } else if let problem = store.problem {
                 note(problem)
             }
         } header: {
-            SettingsHeader("Game data")
+            SettingsHeader(ui("Game data"))
         } footer: {
-            SettingsNote("The app looks for corrections when you open it. Your ticks are never touched.")
+            SettingsNote(ui("The app looks for corrections when you open it. Your ticks are never touched."))
         }
     }
 
@@ -58,15 +58,15 @@ struct StorageSection: View {
             .foregroundStyle(isEmpty ? Color.inkTertiary : .go)
             .disabled(isEmpty)
         } header: {
-            SettingsHeader("Storage")
+            SettingsHeader(ui("Storage"))
         } footer: {
-            SettingsNote("Areas you have looked at work offline. After clearing, they load again the next time you see them. The app keeps about \(DiskCache.tileBudget / 1_000_000) MB of them. Photos and symbols are saved separately and are not counted here.")
+            SettingsNote(ui("Areas you have looked at work offline. After clearing, they load again the next time you see them. The app keeps about %lld MB of them. Photos and symbols are saved separately and are not counted here.", DiskCache.tileBudget / 1_000_000))
         }
     }
 
     private var text: String {
-        guard let size else { return "Measuring" }
-        return size == 0 ? "None" : Int64(size).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_GB")))
+        guard let size else { return ui("Measuring") }
+        return size == 0 ? ui("None") : Int64(size).formatted(.byteCount(style: .file).locale(AppLanguage.current.locale))
     }
 
     private func measure() async {

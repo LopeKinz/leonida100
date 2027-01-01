@@ -53,8 +53,8 @@ struct ChapterRecapSheet: View {
                      insets: EdgeInsets(top: 60, leading: 50, bottom: typeSize.isAccessibilitySize ? 150 : 110, trailing: 50))
             HeroScrim()
             VStack(alignment: .leading, spacing: 2) {
-                Text(next == nil ? "Story done" : "\(data.chapter(chapter)?.shortLabel ?? "Chapter \(chapter)") done").signFont(50).foregroundStyle(.ink)
-                Text(missions == 1 ? "1 mission finished" : "\(missions) missions finished").font(.callout.weight(.medium)).foregroundStyle(.go)
+                Text(next == nil ? ui("Story done") : ui("%@ done", data.chapter(chapter)?.shortLabel ?? "Chapter \(chapter)")).signFont(50).foregroundStyle(.ink)
+                Text(missions == 1 ? ui("1 mission finished") : ui("%lld missions finished", missions)).font(.callout.weight(.medium)).foregroundStyle(.go)
             }
             .padding(.horizontal, Space.margin)
             .padding(.bottom, 10)
@@ -89,8 +89,8 @@ struct ChapterRecapSheet: View {
 
     private var afterStory: some View {
         let play = progress.play(data)
-        return Text(play.isFinished ? "Everything on the list is done too. That is 100%."
-                        : "You are at \(Int(play.overall * 100))% of the full list. Now shows what is left.")
+        return Text(play.isFinished ? ui("Everything on the list is done too. That is 100%.")
+                        : ui("You are at %lld%% of the full list. Now shows what is left.", Int(play.overall * 100)))
             .foregroundStyle(.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Space.margin)
@@ -104,7 +104,7 @@ struct LeftBehindSection: View {
     let deadlines: [Playthrough.Deadline]
 
     var body: some View {
-        PageSection("Left behind") {
+        PageSection(ui("Left behind")) {
             Text("These are closed now. Tick the ones you did, the rest counts as missed.")
                 .foregroundStyle(.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -124,7 +124,7 @@ private struct LeftBehindRow: View {
     private var detail: String {
         switch deadline {
         case .missable(let missable): return missable.consequence
-        case .quest(let quest): return data.mission(quest.availableUntil).map { "Side quest. Closed when “\($0.name)” started." } ?? "Side quest."
+        case .quest(let quest): return data.mission(quest.availableUntil).map { ui("Side quest. Closed when “%@” started.", $0.name) } ?? ui("Side quest.")
         }
     }
 
@@ -148,7 +148,7 @@ private struct LeftBehindRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(deadline.title), \(detail)")
-        .accessibilityValue(isDone ? "Done" : isMissed ? "Missed" : "Not done")
+        .accessibilityValue(isDone ? ui("Done") : isMissed ? ui("Missed") : ui("Not done"))
         .accessibilityAddTraits(.isToggle)
         .accessibilityAction { toggle() }
     }

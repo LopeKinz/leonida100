@@ -27,11 +27,11 @@ struct EndingsPage: View {
     @ViewBuilder private var allEndings: some View {
         let choices = data.choices
         // The data keeps its remark on how many endings there are in the same list.
-        let remarks = choices.endings.filter { $0.name.hasPrefix("How many") }
-        let endings = choices.endings.filter { !$0.name.hasPrefix("How many") }
-        SectionHeader("All endings", detail: "\(endings.count)").padding(.top, Space.section)
+        let remarks = choices.endings.filter { $0.name.hasPrefix(ui("How many")) }
+        let endings = choices.endings.filter { !$0.name.hasPrefix(ui("How many")) }
+        SectionHeader(ui("All endings"), detail: "\(endings.count)").padding(.top, Space.section)
         ForEach(endings) { EndingRow(ending: $0) }
-        PageSection("Good to know") {
+        PageSection(ui("Good to know")) {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(distinct([choices.endingsNote] + remarks.map(\.requirements) + endings.prefix(1).map(\.trophies)), id: \.self) {
                     Text($0).font(.callout).foregroundStyle(.inkSecondary)
@@ -55,13 +55,13 @@ private struct BestEndingPlan: View {
 
     var body: some View {
         let best = data.choices.bestEnding
-        let savings = best.savings.formatted(.number.locale(Locale(identifier: "en_US")))
+        let savings = best.savings.formatted(.number.locale(AppLanguage.current.locale))
         let before = [Step(id: "best-ending-jason", text: best.jason), Step(id: "best-ending-lucia", text: best.lucia),
                       Step(id: "best-ending-relationship", text: best.relationship),
-                      Step(id: "best-ending-savings", text: "Pay $\(savings) into Family Savings.")]
+                      Step(id: "best-ending-savings", text: ui("Pay $%@ into Family Savings.", savings))]
         let after = [Step(id: "best-ending-mendez", text: best.mendez), Step(id: "best-ending-bridge", text: best.bridge)]
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("The best ending", detail: "\((before + after).filter(isDone).count) of \(before.count + after.count)").padding(.bottom, 10)
+            SectionHeader(ui("The best ending"), detail: ui("%lld of %lld", (before + after).filter(isDone).count, before.count + after.count)).padding(.bottom, 10)
             ForEach(before) { stop($0, above: road(to: $0, in: before) ?? .none) }
             RoadStop(above: before.last.map(isDone) == true ? .lit : .open, below: .open) {
                 HazardGate()
@@ -106,7 +106,7 @@ private struct BestEndingPlan: View {
 
     private func toggle(_ step: Step) {
         withAnimation(.snappy(duration: 0.35)) {
-            progress.undoable(isDone(step) ? "Step is open again" : "Step done") { progress.toggle(step.id) }
+            progress.undoable(isDone(step) ? ui("Step is open again") : ui("Step done")) { progress.toggle(step.id) }
         }
     }
 }

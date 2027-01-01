@@ -83,18 +83,18 @@ struct CategoryScreen: View {
     @ViewBuilder private var empty: some View {
         let word = category.doneWord.lowercased()
         if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-            EmptyHint(title: "No match for “\(query)”", text: "Try another name or place.", symbol: "magnifyingglass")
+            EmptyHint(title: ui("No match for “%@”", query), text: ui("Try another name or place."), symbol: "magnifyingglass")
         } else if isFastest && !isStory && progress.play(data).isComplete(category) {
-            EmptyHint(title: "No more needed", text: "The checklist has what it counts. Everything left is spare.", symbol: "checkmark.circle.fill")
+            EmptyHint(title: ui("No more needed"), text: ui("The checklist has what it counts. Everything left is spare."), symbol: "checkmark.circle.fill")
         } else if isFastest && !isStory {
-            EmptyHint(title: "Nothing left to do here", text: "The category needs more than this list has open.", symbol: "checkmark.circle.fill")
+            EmptyHint(title: ui("Nothing left to do here"), text: ui("The category needs more than this list has open."), symbol: "checkmark.circle.fill")
         } else if filter == .done {
-            EmptyHint(title: "Nothing \(word) yet", text: "What you tick shows up here.", symbol: "circle.dashed")
+            EmptyHint(title: ui("Nothing %@ yet", word), text: ui("What you tick shows up here."), symbol: "circle.dashed")
         } else if filter == .missed {
-            EmptyHint(title: "Nothing missed", text: "What you mark as missed shows up here.", symbol: "circle.dashed")
+            EmptyHint(title: ui("Nothing missed"), text: ui("What you mark as missed shows up here."), symbol: "circle.dashed")
         } else {
             let hasMissed = items.contains { progress.play(data).outcome($0) == .missed }
-            EmptyHint(title: "Nothing open", text: "Everything in this list is \(word)\(hasMissed ? " or missed" : "").", symbol: "checkmark.circle.fill")
+            EmptyHint(title: ui("Nothing open"), text: ui("Everything in this list is %@%@.", word, hasMissed ? ui(" or missed") : ""), symbol: "checkmark.circle.fill")
         }
     }
 

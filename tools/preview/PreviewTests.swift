@@ -14,14 +14,14 @@ final class PreviewTests: XCTestCase {
     }
 
     /// Starts the app with a prepared playthrough on a certain screen (the format of Router.save()).
-    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil) throws {
+    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String = "en") throws {
         app = XCUIApplication()
         let progress = FileManager.default.temporaryDirectory.appendingPathComponent("progress-\(UUID().uuidString).json")
         if let state { try FileManager.default.copyItem(at: states.appendingPathComponent(state + ".json"), to: progress) }
         app.launchEnvironment["PREVIEW_PROGRESS"] = progress.path
         let place: [String: Any] = ["tab": tab, "paths": [tab, path], "date": Date().timeIntervalSinceReferenceDate]
         let hex = try JSONSerialization.data(withJSONObject: place).map { String(format: "%02x", $0) }.joined()
-        app.launchArguments = ["-lastPlace", "<\(hex)>"]
+        app.launchArguments = ["-appLanguage", language, "-lastPlace", "<\(hex)>"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         XCTAssert(app.wait(for: .runningForeground, timeout: 20))
@@ -78,6 +78,16 @@ final class PreviewTests: XCTestCase {
         try open("storydone", tab: "now"); try pictures("now-story-done", pages: 3)
         try open("complete", tab: "now"); try pictures("now-complete", pages: 2)
         try open("chapter1", tab: "now", textSize: "UICTContentSizeCategoryAccessibilityL"); try pictures("now-large-text", pages: 4)
+    }
+
+    func testGermanGuide() throws {
+        try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]], language: "de")
+        XCTAssertTrue(app.staticTexts["Kapitelplan"].firstMatch.waitForExistence(timeout: 10))
+        try picture("kapitelplan")
+        try open("chapter1", tab: "search", language: "de")
+        XCTAssertTrue(app.buttons["Safe-Codes"].firstMatch.waitForExistence(timeout: 10))
+        tap("Safe-Codes")
+        try picture("safe-codes-de")
     }
 
     func testChapterGuide() throws {

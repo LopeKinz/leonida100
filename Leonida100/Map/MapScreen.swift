@@ -28,7 +28,7 @@ struct MapScreen: View {
 
     var body: some View {
         if data.map == nil {
-            EmptyHint(title: "No map data", text: "Check for new data in Settings.", symbol: "map.fill").pageBackground()
+            EmptyHint(title: ui("No map data"), text: ui("Check for new data in Settings."), symbol: "map.fill").pageBackground()
         } else {
             map
         }
@@ -108,13 +108,13 @@ private struct MapControls: View {
 
     private var title: String {
         switch model.focus {
-        case nil: return model.ownLayers == nil ? "Default layers" : "My layers"
-        case .category(let id): return data.category(id)?.name ?? "Category"
-        case .item(let id): return data.item(id)?.title ?? "Entry"
-        case .mission(let id): return data.mission(id)?.name ?? "Mission"
-        case .missable(let id): return data.missable(id)?.title ?? "Entry"
+        case nil: return model.ownLayers == nil ? ui("Default layers") : ui("My layers")
+        case .category(let id): return data.category(id)?.name ?? ui("Category")
+        case .item(let id): return data.item(id)?.title ?? ui("Entry")
+        case .mission(let id): return data.mission(id)?.name ?? ui("Mission")
+        case .missable(let id): return data.missable(id)?.title ?? ui("Entry")
         case .place(let name): return name
-        case .stops(let ids, _): return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? "Place" : "Chapter plan"
+        case .stops(let ids, _): return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? ui("Place") : ui("Chapter plan")
         }
     }
 
@@ -146,8 +146,8 @@ private struct MapControls: View {
             .floatingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             Spacer(minLength: 0)
             VStack(spacing: 0) {
-                toggle("Hide found", symbol: model.hideFound ? "eye.slash.fill" : "eye.fill", isOn: model.hideFound) { model.hideFound.toggle() }
-                toggle("Day map", symbol: model.isDay ? "sun.max.fill" : "moon.fill", isOn: model.isDay) { model.isDay.toggle() }
+                toggle(ui("Hide found"), symbol: model.hideFound ? "eye.slash.fill" : "eye.fill", isOn: model.hideFound) { model.hideFound.toggle() }
+                toggle(ui("Day map"), symbol: model.isDay ? "sun.max.fill" : "moon.fill", isOn: model.isDay) { model.isDay.toggle() }
             }
             .buttonStyle(.plain)
             .floatingGlass(in: Capsule())
@@ -174,7 +174,7 @@ private struct MapControls: View {
         }
         .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
         .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(isOn ? ui("On") : ui("Off"))
         .accessibilityAddTraits(.isToggle)
     }
 }
@@ -194,8 +194,8 @@ private struct MapNotes: View {
     private var hasNoLayers: Bool { model.focus == nil && model.layers(data).isEmpty }
 
     private var emptyText: String {
-        if model.hideFound && !hasNoLayers { return "Nothing open is left here." }
-        return model.focus == nil ? "No layers are shown." : "No places are known for this yet."
+        if model.hideFound && !hasNoLayers { return ui("Nothing open is left here.") }
+        return model.focus == nil ? ui("No layers are shown.") : ui("No places are known for this yet.")
     }
 
     var body: some View {
@@ -203,14 +203,14 @@ private struct MapNotes: View {
             if isEmpty {
                 note(emptyText, symbol: "mappin.slash") {
                     if model.hideFound && !hasNoLayers {
-                        Button { model.hideFound = false } label: { noteAction("Show found") }
+                        Button { model.hideFound = false } label: { noteAction(ui("Show found")) }
                     } else if model.focus == nil {
-                        Button(action: choose) { noteAction("Choose layers") }
+                        Button(action: choose) { noteAction(ui("Choose layers")) }
                     }
                 }
             }
             if isOffline {
-                note("Offline. Parts of the map you have not seen before stay empty.", symbol: "wifi.slash") { EmptyView() }
+                note(ui("Offline. Parts of the map you have not seen before stay empty."), symbol: "wifi.slash") { EmptyView() }
             }
             if let map = data.map, let url = webURL(map.sourceUrl) {
                 Link(destination: url) {

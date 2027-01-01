@@ -22,7 +22,7 @@ struct PhotoHero: View {
                     .buttonStyle(.plain)
                     .containerRelativeFrame(.horizontal)
                     .frame(height: 300)
-                    .accessibilityLabel(photos.count == 1 ? "Photo of \(name)" : "Photo \(index + 1) of \(photos.count), \(name)")
+                    .accessibilityLabel(photos.count == 1 ? ui("Photo of %@", name) : ui("Photo %lld of %lld, %@", index + 1, photos.count, name))
                     .accessibilityHint("Opens full screen")
                 }
             }
@@ -77,7 +77,7 @@ struct PhotoViewer: View {
             HStack {
                 if photos.count > 1 { PageCount(page: page, count: photos.count) }
                 Spacer()
-                GlassButton(title: "Close", symbol: "xmark", size: 54) { dismiss() }
+                GlassButton(title: ui("Close"), symbol: "xmark", size: 54) { dismiss() }
             }
             .padding(.horizontal, Space.margin)
             .padding(.bottom, 6)
@@ -102,7 +102,7 @@ private struct ZoomablePhoto: View {
                     .accessibilityLabel("Photo of \(name)")
                     .accessibilityAddTraits(.isImage)
             } else if let problem {
-                EmptyHint(title: "No photo", text: problem, symbol: "photo")
+                EmptyHint(title: ui("No photo"), text: problem, symbol: "photo")
             } else {
                 ProgressView().tint(.inkSecondary).accessibilityLabel("Loading")
             }

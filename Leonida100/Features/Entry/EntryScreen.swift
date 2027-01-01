@@ -10,7 +10,7 @@ struct EntryScreen: View {
     var body: some View {
         let play = progress.play(data), outcome = play.outcome(item), isDone = outcome == .done
         let category = data.category(ofItem: item.id), places = EntryPlaces(item, data: data)
-        let word = category?.isCollected == true ? "Found" : "Done"
+        let word = category?.isCollected == true ? ui("Found") : ui("Done")
         DetailPage(title: item.title, hasHero: places.hasHero) {
             EntryHeader(data: data, item: item, category: category, places: places, outcome: outcome, doneWord: word)
         } content: {
@@ -52,14 +52,14 @@ struct EntryScreen: View {
         .buttonStyle(.row)
         .padding(.horizontal, Space.margin)
         .padding(.top, 20)
-        .accessibilityLabel(places.spots.count == 1 ? "Show on the map" : "Show \(places.spots.count) places on the map")
+        .accessibilityLabel(places.spots.count == 1 ? ui("Show on the map") : ui("Show %lld places on the map", places.spots.count))
     }
 
     /// A decision outside the story missions names its side quest only by title.
     @ViewBuilder private var choices: some View {
         let decisions = data.choices.decisions.filter { $0.missionId == nil && $0.mission == item.title }
         if !decisions.isEmpty {
-            PageSection("Your choice") {
+            PageSection(ui("Your choice")) {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(decisions) { decision in ForEach(decision.options) { OptionRow(option: $0) } }
                 }
@@ -130,7 +130,7 @@ private struct EntryHeader: View {
                 EntryTitle(name: item.title)
                 if let region = item.region { Text(region).placeFont(.title3).foregroundStyle(.inkSecondary) }
                 if outcome == .done { DoneLabel(word: doneWord).padding(.top, 2) }
-                if outcome == .missed { MissedLabel(note: isSpare ? "You can still reach 100% without it." : nil).padding(.top, 2) }
+                if outcome == .missed { MissedLabel(note: isSpare ? ui("You can still reach 100% without it.") : nil).padding(.top, 2) }
             }
             .padding(.horizontal, Space.margin)
             .padding(.top, places.hasHero ? -22 : 14)
@@ -170,7 +170,7 @@ private struct EntryDeadline: View {
 
     var body: some View {
         let missable = data.missable(quest: item.id), mission = data.mission(item.availableUntil ?? missable?.before)
-        if let deadline = missable?.deadline ?? mission.map({ "Gone once “\($0.name)” starts" }) {
+        if let deadline = missable?.deadline ?? mission.map({ ui("Gone once “%@” starts", $0.name) }) {
             DeadlineCard(data: data, deadline: deadline, consequence: missable?.consequence, mission: mission, trophyName: missable?.trophyRisk, isPast: isPast)
                 .padding(.top, 20)
         }
@@ -183,26 +183,26 @@ private struct EntryFacts: View {
     let places: EntryPlaces
     let showMap: () -> Void
 
-    private var kindLabel: String { categoryID == "animals" ? "Rarity" : categoryID == "shooting" && item.kind?.hasSuffix("course") != true ? "Weapon" : "Type" }
-    private var groupLabel: String { categoryID == "drones" ? "Location" : categoryID == "gangops" ? "Gang" : "Group" }
+    private var kindLabel: String { categoryID == "animals" ? ui("Rarity") : categoryID == "shooting" && item.kind?.hasSuffix("course") != true && item.kind?.hasSuffix("kurs") != true ? ui("Weapon") : ui("Type") }
+    private var groupLabel: String { categoryID == "drones" ? ui("Location") : categoryID == "gangops" ? ui("Gang") : ui("Group") }
 
     /// Some groups only repeat the name, the place or when the entry opens.
     private var group: String? {
-        item.group.flatMap { $0.hasPrefix("Opens ") || item.title.contains($0) || item.location?.contains($0) == true ? nil : $0 }
+        item.group.flatMap { $0.hasPrefix(ui("Opens ")) || item.title.contains($0) || item.location?.contains($0) == true ? nil : $0 }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let goal = item.goal { Fact(label: "Goal", symbol: "target", text: goal) }
-            if let reward = item.reward { Fact(label: "Reward", symbol: "gift.fill", text: reward) }
-            if let price = item.price { Fact(label: "Price", symbol: "tag.fill", text: price) }
+            if let goal = item.goal { Fact(label: ui("Goal"), symbol: "target", text: goal) }
+            if let reward = item.reward { Fact(label: ui("Reward"), symbol: "gift.fill", text: reward) }
+            if let price = item.price { Fact(label: ui("Price"), symbol: "tag.fill", text: price) }
             if let character = item.character { PersonFact(character: character) }
             if let kind = item.kind { Fact(label: kindLabel, symbol: "info.circle.fill", text: kind) }
             if let group { Fact(label: groupLabel, symbol: "square.stack.fill", text: group) }
-            if let amount = item.amount, amount > 1 { Fact(label: "Counts as", symbol: "number", text: "\(amount)") }
+            if let amount = item.amount, amount > 1 { Fact(label: ui("Counts as"), symbol: "number", text: "\(amount)") }
             if places.spots.isEmpty, places.count > 0 {
-                FactLink(label: "Show on map", symbol: "mappin.and.ellipse",
-                         text: places.count == 1 ? "1 place" : "\(places.count.formatted(.number.locale(Locale(identifier: "en_US")))) places", action: showMap)
+                FactLink(label: ui("Show on map"), symbol: "mappin.and.ellipse",
+                         text: places.count == 1 ? ui("1 place") : ui("%@ places", places.count.formatted(.number.locale(AppLanguage.current.locale))), action: showMap)
             }
         }
         .padding(.horizontal, Space.margin)
@@ -221,24 +221,24 @@ private struct EntryOpening: View {
     var body: some View {
         let mission = data.mission(item.unlockedBy), previous = item.after.flatMap { data.item($0) }
         let next = categoryID == "optional" ? data.items(in: "optional").filter { $0.after == item.id } : []
-        let opens = item.chapterNote.map { repeats($0, mission) ? nil : $0 } ?? (mission == nil ? data.chapter(item.chapter).map { "Opens in \($0.label)." } : nil)
+        let opens = item.chapterNote.map { repeats($0, mission) ? nil : $0 } ?? (mission == nil ? data.chapter(item.chapter).map { ui("Opens in %@.", $0.label) } : nil)
         let trigger = item.trigger.flatMap { repeats($0, mission) ? nil : $0 }
         if opens != nil || trigger != nil || mission != nil || previous != nil || !next.isEmpty {
-            PageSection("How it opens") {
+            PageSection(ui("How it opens")) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if let opens { Fact(label: "When", symbol: "calendar", text: opens) }
-                    if let trigger { Fact(label: "How to start", symbol: "play.fill", text: trigger) }
+                    if let opens { Fact(label: ui("When"), symbol: "calendar", text: opens) }
+                    if let trigger { Fact(label: ui("How to start"), symbol: "play.fill", text: trigger) }
                     if let mission {
-                        FactLink(label: "Opens after mission \(mission.number)", symbol: "book.fill", text: mission.name, isDone: play.isDone(mission.id)) {
+                        FactLink(label: ui("Opens after mission %lld", mission.number), symbol: "book.fill", text: mission.name, isDone: play.isDone(mission.id)) {
                             router.open(.mission(mission.id))
                         }
                     }
                     if play.outcome(item) == .missed, let lost = play.missedPart(before: item) {
-                        part("Was missed, so this one does not open", "xmark", lost)
+                        part(ui("Was missed, so this one does not open"), "xmark", lost)
                     } else if let previous {
-                        part("Do this first", "arrow.up", previous)
+                        part(ui("Do this first"), "arrow.up", previous)
                     }
-                    ForEach(next) { part("Comes next", "arrow.down", $0) }
+                    ForEach(next) { part(ui("Comes next"), "arrow.down", $0) }
                 }
                 .padding(.horizontal, Space.margin)
             }
@@ -248,8 +248,8 @@ private struct EntryOpening: View {
     /// The link to the mission already says this.
     private func repeats(_ text: String, _ mission: Mission?) -> Bool {
         guard let mission else { return false }
-        let name = "“\(mission.name)”", chapter = "Chapter \(mission.chapter)"
-        return ["Opens in \(chapter) after \(name).", "\(chapter), after \(name).", "Opens after \(name) in \(chapter)."].contains(text)
+        let name = "“\(mission.name)”", chapter = ui("Chapter %lld", mission.chapter)
+        return [ui("Opens in %@ after %@.", chapter, name), ui("%@, after %@.", chapter, name), ui("Opens after %@ in %@.", name, chapter)].contains(text)
     }
 
     private func part(_ label: String, _ symbol: String, _ other: Item) -> some View {

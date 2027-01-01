@@ -6,7 +6,7 @@ struct ChoiceTags: View {
 
     var body: some View {
         ForEach((option.effects ?? []).compactMap(ChoiceEffect.init), id: \.self) { tag($0.name, $0.symbol, $0.color) }
-        if option.best == true { tag("Best ending", "checkmark.seal.fill", .go) }
+        if option.best == true { tag(ui("Best ending"), "checkmark.seal.fill", .go) }
     }
 
     private func tag(_ text: String, _ symbol: String, _ color: Color) -> some View {
@@ -24,14 +24,14 @@ private enum ChoiceEffect: String {
 
     var name: String {
         switch self {
-        case .relationshipUp: return "Relationship up"
-        case .relationshipDown: return "Relationship down"
-        case .profileRestrained: return "Restrained profile"
-        case .profileRuthless: return "Ruthless profile"
-        case .money: return "Money"
-        case .item: return "Item"
-        case .cosmetic: return "Looks only"
-        case .story: return "Changes the story"
+        case .relationshipUp: return ui("Relationship up")
+        case .relationshipDown: return ui("Relationship down")
+        case .profileRestrained: return ui("Restrained profile")
+        case .profileRuthless: return ui("Ruthless profile")
+        case .money: return ui("Money")
+        case .item: return ui("Item")
+        case .cosmetic: return ui("Looks only")
+        case .story: return ui("Changes the story")
         }
     }
 
@@ -71,16 +71,16 @@ struct SpoilerGate: View {
 
     private var text: String {
         switch rest {
-        case nil: return "You are not there yet. These decisions give away parts of the story."
-        case 1: return "1 more decision is still ahead of you. It gives away a part of the story."
-        case .some(let count): return "\(count) more decisions are still ahead of you. They give away parts of the story."
+        case nil: return ui("You are not there yet. These decisions give away parts of the story.")
+        case 1: return ui("1 more decision is still ahead of you. It gives away a part of the story.")
+        case .some(let count): return ui("%lld more decisions are still ahead of you. They give away parts of the story.", count)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(text).font(.callout).foregroundStyle(.inkSecondary)
-            Button(rest == 1 ? "Show the decision" : "Show the decisions", systemImage: "eye.fill") {
+            Button(rest == 1 ? ui("Show the decision") : ui("Show the decisions"), systemImage: "eye.fill") {
                 withAnimation(.snappy(duration: 0.3)) { revealed |= 1 << chapter.number }
             }
             .buttonStyle(.secondary)

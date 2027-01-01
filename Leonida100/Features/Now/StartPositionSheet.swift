@@ -71,10 +71,10 @@ struct StartPositionSheet: View {
 
     private func confirm(_ play: Playthrough) -> some View {
         let path = last.map { play.path(to: $0) } ?? [], count = path.filter { !play.isDone($0.id) }.count
-        let missions = count == 1 ? "1 mission" : "\(count) missions"
-        return Button(last == nil ? "Pick a mission" : count == 0 ? "Already ticked" : "Tick \(missions)") {
+        let missions = count == 1 ? ui("1 mission") : ui("%lld missions", count)
+        return Button(last == nil ? ui("Pick a mission") : count == 0 ? ui("Already ticked") : ui("Tick %@", missions)) {
             let known = Set(play.leftBehind(in: 0...play.chapter).map(\.id))
-            progress.undoable("\(missions) done") {
+            progress.undoable(ui("%@ done", missions)) {
                 progress.catchUp(path, data: data)
             }
             leftBehind = progress.play(data).leftBehind(in: 0...progress.currentChapter).filter { !known.contains($0.id) }
@@ -109,7 +109,7 @@ private struct PositionRow: View {
         .padding(.horizontal, Space.margin)
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 44) }
         .accessibilityLabel("Mission \(mission.number), \(mission.name)")
-        .accessibilityValue(isDone ? "Done" : "")
+        .accessibilityValue(isDone ? ui("Done") : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

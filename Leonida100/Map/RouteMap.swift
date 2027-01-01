@@ -83,7 +83,7 @@ struct MapPreview: View {
             MapArt.names(context, size: size, camera: camera, places: data.mapPlaces, discs: spots.map { MapDisc(center: $0, radius: 16) })
             for spot in spots { MapArt.pin(context, at: camera.screen(spot, in: size), isSmall: spots.count > 8) }
         }
-        .accessibilityLabel(spots.count == 1 ? "Map of the place" : "Map of the places")
+        .accessibilityLabel(spots.count == 1 ? ui("Map of the place") : ui("Map of the places"))
     }
 }
 

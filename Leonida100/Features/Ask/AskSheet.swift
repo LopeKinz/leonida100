@@ -13,7 +13,7 @@ struct AskSheet: View {
                 if #available(iOS 26.0, *) {
                     AskScreen(data: data)
                 } else {
-                    AskUnavailable(reason: "Ask needs iOS 26 and an iPhone with Apple Intelligence.")
+                    AskUnavailable(reason: ui("Ask needs iOS 26 and an iPhone with Apple Intelligence."))
                 }
             }
             .background(Color.page.ignoresSafeArea())
@@ -103,7 +103,7 @@ private struct AskScreen: View {
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(assistant.phase == .idle ? "Ask about your playthrough" : "Ask something else")
+            Text(assistant.phase == .idle ? ui("Ask about your playthrough") : ui("Ask something else"))
                 .headingFont(24)
                 .foregroundStyle(.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -147,7 +147,7 @@ private struct AskScreen: View {
             }
             .buttonStyle(.plain)
             .disabled(!canSend)
-            .accessibilityLabel(assistant.isBusy ? "Stop" : "Send")
+            .accessibilityLabel(assistant.isBusy ? ui("Stop") : ui("Send"))
         }
         .padding(.horizontal, Space.margin)
         .padding(.vertical, 10)
@@ -164,10 +164,10 @@ private struct AskScreen: View {
 
     private func explain(_ reason: SystemLanguageModel.Availability.UnavailableReason) -> String {
         switch reason {
-        case .appleIntelligenceNotEnabled: return "Ask needs Apple Intelligence. Turn it on in the Settings app under Apple Intelligence & Siri."
-        case .modelNotReady: return "Apple Intelligence is still downloading its model. Ask works as soon as that is finished."
-        case .deviceNotEligible: return "Ask needs an iPhone with Apple Intelligence, and this one does not have it."
-        @unknown default: return "Ask needs Apple Intelligence, and it is not available right now."
+        case .appleIntelligenceNotEnabled: return ui("Ask needs Apple Intelligence. Turn it on in the Settings app under Apple Intelligence & Siri.")
+        case .modelNotReady: return ui("Apple Intelligence is still downloading its model. Ask works as soon as that is finished.")
+        case .deviceNotEligible: return ui("Ask needs an iPhone with Apple Intelligence, and this one does not have it.")
+        @unknown default: return ui("Ask needs Apple Intelligence, and it is not available right now.")
         }
     }
 }
@@ -229,7 +229,7 @@ private struct AnswerView: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(hasFailed ? "What the app knows" : "Check it here")
+            Text(hasFailed ? ui("What the app knows") : ui("Check it here"))
                 .font(.headline)
                 .foregroundStyle(.ink)
                 .accessibilityAddTraits(.isHeader)

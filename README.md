@@ -10,7 +10,7 @@ A free, unofficial iPhone app for GTA 6 on PS5 and Xbox, from first mission to l
 
 <a href="https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa"><img src="docs/download.png" height="54" alt="Download for iPhone"></a>
 
-Not in the App Store: [how to install it](#install).<br>iOS 17+, in English. No ads, no tracking.
+Not in the App Store: [how to install it](#install).<br>iOS 17+, English and German. No ads, no tracking.
 
 [What it does](#what-it-does) &emsp; [Is it safe?](#is-it-safe) &emsp; [Report a mistake](#found-a-mistake)
 
@@ -30,6 +30,12 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, in English. No 
 </p>
 
 <p align="center"><sub>Tap a picture to enlarge it.<br>Map imagery: Rockstar Games, via <a href="https://jeanropke.github.io/GTAVIMap/">GTAVIMap</a> by Jean Ropke.</sub></p>
+
+## Deutsch und English
+
+**Einstellungen → Sprache → Deutsch** wechselt die Oberfläche und die Spieldaten. Öffne eine verfügbare Mission und tippe auf **Missionsguide starten**. Unter **Jetzt → Kapitelplan** kannst du offene Ziele bündeln. Unter **Suche → Safe-Codes** findest du alle Safes mit eingetragenen Kombinationen. Die App nutzt deinen aktiven Leonida-Spielstand und importierte Leonida-Backups. Namen aus dem Spiel bleiben oft im Original. Ein Teil der Texte ist maschinell übersetzt.
+
+Select **Settings → Language → English** to switch back. Switching keeps your active guide and progress. New content without a translation falls back to English. The app reads its own playthroughs and backups. It has no connection to your console.
 
 ## What it does
 

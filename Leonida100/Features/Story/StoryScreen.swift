@@ -18,7 +18,7 @@ struct StoryScreen: View {
             RootPage(tab: .story) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Story").signFont(46).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                    SegmentedSwitch(title: "Part of the story", options: [(.missions, "Missions"), (.choices, "Choices"), (.endings, "Endings")], selection: $page)
+                    SegmentedSwitch(title: ui("Part of the story"), options: [(.missions, ui("Missions")), (.choices, ui("Choices")), (.endings, ui("Endings"))], selection: $page)
                 }
                 .padding(.horizontal, Space.margin)
                 .padding(.top, 12)
@@ -140,7 +140,7 @@ private struct ChapterHeader: View {
         }
     }
 
-    private func missions(_ count: Int) -> String { count == 1 ? "1 mission" : "\(count) missions" }
+    private func missions(_ count: Int) -> String { count == 1 ? ui("1 mission") : ui("%lld missions", count) }
     private var spokenName: String { [chapter.label, chapter.place?.label].compactMap { $0 }.joined(separator: ", ") }
 
     private var name: some View {
@@ -206,7 +206,7 @@ extension ProgressStore {
         guard let last = open.last else { return }
         let missed = missed(by: open, data: data)
         withAnimation(.snappy(duration: 0.35)) {
-            undoable((open.count == 1 ? "\(last.name) done" : "\(open.count) missions done") + missed) {
+            undoable((open.count == 1 ? ui("%@ done", last.name) : ui("%lld missions done", open.count)) + missed) {
                 catchUp(missions, data: data)
             }
         }
@@ -232,11 +232,11 @@ private struct MissionStop: View {
         .contextMenu { if !isDone { catchUpButton } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Mission \(mission.number), \(mission.name), \(mission.character)")
-        .accessibilityValue(isDone ? "Done" : isNext ? "Can start now" : "Not done")
+        .accessibilityValue(isDone ? ui("Done") : isNext ? ui("Can start now") : ui("Not done"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.mission(mission.id)) }
         .accessibilityActions {
-            Button(isDone ? "Mark as open" : "Mark as done", action: tick)
+            Button(isDone ? ui("Mark as open") : ui("Mark as done"), action: tick)
             if !isDone { catchUpButton }
         }
     }

@@ -43,9 +43,9 @@ struct LayersSheet: View {
                 if search.isEmpty {
                     let checklist = all.filter { $0.category != nil && !$0.isWildlife }
                     Section {
-                        allToggle(checklist, of: "Counts for 100%", shown: shown)
+                        allToggle(checklist, of: ui("Counts for 100%"), shown: shown)
                         ForEach(checklist) { row($0, shown: shown) }
-                    } header: { header("Counts for 100%") }
+                    } header: { header(ui("Counts for 100%")) }
                     Section {
                         ForEach(groups) { group in
                             DisclosureGroup {
@@ -54,12 +54,12 @@ struct LayersSheet: View {
                             } label: { groupLabel(group, shown: shown) }
                             .listRowBackground(Color.page)
                         }
-                    } header: { header("More layers") }
+                    } header: { header(ui("More layers")) }
                 } else {
                     let hits = all.filter { name($0).localizedCaseInsensitiveContains(search) || $0.groupName.localizedCaseInsensitiveContains(search) }
                     ForEach(hits) { row($0, shown: shown) }
                     if hits.isEmpty {
-                        EmptyHint(title: "No layer found", text: "Try a shorter word, or the name of a group such as Boats.", symbol: "magnifyingglass")
+                        EmptyHint(title: ui("No layer found"), text: ui("Try a shorter word, or the name of a group such as Boats."), symbol: "magnifyingglass")
                             .listRowBackground(Color.page)
                             .listRowSeparator(.hidden)
                     }
@@ -102,7 +102,7 @@ struct LayersSheet: View {
         let on = group.layers.filter { shown.contains($0.key) }.count
         return VStack(alignment: .leading, spacing: 2) {
             Text(group.name).font(.body.weight(.semibold)).foregroundStyle(.ink)
-            Text(on == 0 ? "\(group.layers.count) hidden" : "\(on) of \(group.layers.count) shown").font(.subheadline).foregroundStyle(on == 0 ? .inkTertiary : .inkSecondary)
+            Text(on == 0 ? ui("%lld hidden", group.layers.count) : ui("%lld of %lld shown", on, group.layers.count)).font(.subheadline).foregroundStyle(on == 0 ? .inkTertiary : .inkSecondary)
         }
         .frame(minHeight: 48)
     }
@@ -136,8 +136,8 @@ struct LayersSheet: View {
     }
 
     private func count(_ layer: MapLayerInfo) -> String {
-        if let found = found[layer.key] { return "\(found) of \(layer.count) found" }
-        let count = layer.count.formatted(.number.locale(Locale(identifier: "en_US")))
-        return layer.isWildlife ? "\(count) \(layer.count == 1 ? "spot" : "spots")" : count
+        if let found = found[layer.key] { return ui("%lld of %lld found", found, layer.count) }
+        let count = layer.count.formatted(.number.locale(AppLanguage.current.locale))
+        return layer.isWildlife ? ui("%lld %@", count, layer.count == 1 ? ui("spot") : ui("spots")) : count
     }
 }

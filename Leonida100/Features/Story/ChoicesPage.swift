@@ -8,7 +8,7 @@ struct ChoicesPage: View {
 
     var body: some View {
         let choices = data.choices, play = progress.play(data)
-        PageSection("How choices count") {
+        PageSection(ui("How choices count")) {
             VStack(spacing: 0) {
                 ForEach(choices.systems) { SystemRow(system: $0) }
             }
@@ -35,7 +35,7 @@ struct ChoicesPage: View {
     private func heading(_ chapter: Chapter, count: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(chapter.name).signFont(36).foregroundStyle(.ink)
-            Text(count == 1 ? "1 decision" : "\(count) decisions").font(.subheadline).foregroundStyle(.inkTertiary)
+            Text(count == 1 ? ui("1 decision") : ui("%lld decisions", count)).font(.subheadline).foregroundStyle(.inkTertiary)
         }
         .padding(.horizontal, Space.margin)
         .padding(.top, Space.section)
@@ -59,10 +59,10 @@ private struct SystemRow: View {
     var body: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 18) {
-                list("Raises it", system.raises, symbol: "arrow.up", color: .go)
-                list("Lowers it", system.lowers, symbol: "arrow.down", color: .caution)
-                paragraph("How it changes", system.howItChanges)
-                paragraph("What it does", system.effects)
+                list(ui("Raises it"), system.raises, symbol: "arrow.up", color: .go)
+                list(ui("Lowers it"), system.lowers, symbol: "arrow.down", color: .caution)
+                paragraph(ui("How it changes"), system.howItChanges)
+                paragraph(ui("What it does"), system.effects)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)
@@ -112,7 +112,7 @@ private struct LevelSection: View {
     var body: some View {
         let top = max(0, levels.map(\.level).max() ?? 0)
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 14))
-        PageSection("Relationship levels") {
+        PageSection(ui("Relationship levels")) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(levels) { level in
                     layout {
@@ -148,7 +148,7 @@ private struct ProfileSection: View {
     let note: String
 
     var body: some View {
-        PageSection("Criminal profiles", detail: "Best to worst") {
+        PageSection(ui("Criminal profiles"), detail: ui("Best to worst")) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(names.enumerated()), id: \.offset) { index, name in
                     FactRow {

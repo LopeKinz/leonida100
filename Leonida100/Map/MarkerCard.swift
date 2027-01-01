@@ -96,7 +96,7 @@ struct MarkerCard: View {
             }
         }
         .buttonStyle(FoundButtonStyle(isOpen: outcome == .open))
-        .accessibilityValue(isFound ? "Yes" : "No")
+        .accessibilityValue(isFound ? ui("Yes") : ui("No"))
         .accessibilityAddTraits(.isToggle)
     }
 
@@ -104,7 +104,7 @@ struct MarkerCard: View {
         HStack(spacing: 10) {
             Image(systemName: "location.fill").foregroundStyle(.go).accessibilityHidden(true)
             // The largest text sizes leave no room for a long name between symbol and distance; the card there has it.
-            Text(typeSize.isAccessibilitySize ? "Next" : "Next: \(next.name(data))").foregroundStyle(.ink).multilineTextAlignment(.leading)
+            Text(typeSize.isAccessibilitySize ? ui("Next") : ui("Next: %@", next.name(data))).foregroundStyle(.ink).multilineTextAlignment(.leading)
             Spacer(minLength: 8)
             Text(MapDistance.text(from: marker.position, to: next.position)).foregroundStyle(.inkSecondary).monospacedDigit()
         }
@@ -231,7 +231,7 @@ private struct MarkerFacts: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Photo of the place")
-                .accessibilityHint(isPhotoLarge ? "Makes it smaller" : "Makes it larger")
+                .accessibilityHint(isPhotoLarge ? ui("Makes it smaller") : ui("Makes it larger"))
             } else if let layer = marker.layer {
                 SymbolDisc(url: data.iconURL(layer), fallback: layer.isWildlife ? "pawprint.fill" : "mappin", size: 52)
             }
@@ -251,12 +251,12 @@ private struct MarkerFacts: View {
                 }
             if let place { Text(place).placeFont(.body).foregroundStyle(.inkSecondary) }
             if let layer = marker.layer {
-                let kind = layer.isWildlife ? "Lives around here" : layer.name
+                let kind = layer.isWildlife ? ui("Lives around here") : layer.name
                 if kind != name { Text(kind).font(.footnote).foregroundStyle(.inkTertiary) }
             }
             let safe = marker.layer?.key == MapLayerInfo.safes
             if safe || marker.point.code != nil {
-                Text(safe ? marker.point.safeCodeLabel : "Door code")
+                Text(safe ? marker.point.safeCodeLabel : ui("Door code"))
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary).padding(.top, 4)
                 if let code = marker.point.code {
                     Text(code).font(.title2.bold().monospacedDigit()).foregroundStyle(.go)

@@ -11,7 +11,7 @@ struct RootView: View {
                 MainTabs(data: data)
             } else if let problem = store.problem {
                 VStack(spacing: 20) {
-                    EmptyHint(title: "No game data", text: problem, symbol: "exclamationmark.triangle.fill").fixedSize(horizontal: false, vertical: true)
+                    EmptyHint(title: ui("No game data"), text: problem, symbol: "exclamationmark.triangle.fill").fixedSize(horizontal: false, vertical: true)
                     Button("Try again") { Task { await store.refresh() } }
                         .buttonStyle(.primary)
                         .disabled(store.refreshing)
@@ -110,7 +110,7 @@ private struct RouteScreen: View {
     }
 
     private var gone: some View {
-        EmptyHint(title: "Not in the data any more", text: "This entry was removed or renamed in an update.", symbol: "questionmark.folder.fill")
+        EmptyHint(title: ui("Not in the data any more"), text: ui("This entry was removed or renamed in an update."), symbol: "questionmark.folder.fill")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.page.ignoresSafeArea())
     }

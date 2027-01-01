@@ -4,6 +4,7 @@ import SwiftUI
 struct PlaythroughsSheet: View {
     let data: GameData
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("appLanguage") private var language = AppLanguage.preferred
     @AppStorage("keepAwake") private var keepAwake = false
     /// The name being typed.
     @State private var draft = ""
@@ -18,9 +19,12 @@ struct PlaythroughsSheet: View {
                     PlaythroughsSection(data: data, draft: $draft, renaming: $renaming, deleting: $deleting)
                     StorySection(data: data)
                     Section {
+                        Picker("Language", selection: $language) {
+                            ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) }
+                        }
                         Toggle("Keep screen on", isOn: $keepAwake)
                     } footer: {
-                        SettingsNote("The phone stays awake next to your TV while the app is open.")
+                        SettingsNote(ui("The phone stays awake next to your TV while the app is open."))
                     }
                     BackupSection(data: data)
                     GameDataSection(data: data)
@@ -29,9 +33,9 @@ struct PlaythroughsSheet: View {
                         Link(destination: Feedback.feature) { Label("Suggest a feature", systemImage: "lightbulb") }
                         Link(destination: Feedback.missingData) { Label("Report missing data", systemImage: "exclamationmark.bubble") }
                     } header: {
-                        SettingsHeader("Feedback")
+                        SettingsHeader(ui("Feedback"))
                     } footer: {
-                        SettingsNote("Opens a form on GitHub. You need a free GitHub account to send it.")
+                        SettingsNote(ui("Opens a form on GitHub. You need a free GitHub account to send it."))
                     }
                     Section {
                         NavigationLink { AboutScreen(data: data) } label: { Label("About, sources and privacy", systemImage: "info.circle") }
@@ -74,11 +78,11 @@ private struct SaveProblems: View {
 
     var body: some View {
         if let error = progress.saveError {
-            warning("Your progress is not being saved", text: "\(error) Free some space on the iPhone, then tick something to save again.")
+            warning(ui("Your progress is not being saved"), text: ui("%@ Free some space on the iPhone, then tick something to save again.", error))
         }
         if let file = progress.rescuedFile {
-            warning("Your old progress could not be read",
-                    text: "The app started a new playthrough. The old file is kept in this app's folder in the Files app as “\(file)”. If there is an automatic backup below, restore it.")
+            warning(ui("Your old progress could not be read"),
+                    text: ui("The app started a new playthrough. The old file is kept in this app's folder in the Files app as “%@”. If there is an automatic backup below, restore it.", file))
         }
     }
 
@@ -133,9 +137,9 @@ private struct PlaythroughsSection: View {
                 Text("It starts at the Prologue with nothing ticked.")
             }
         } header: {
-            SettingsHeader("Playthroughs")
+            SettingsHeader(ui("Playthroughs"))
         } footer: {
-            SettingsNote("Each playthrough has its own ticks, counters and chapter.")
+            SettingsNote(ui("Each playthrough has its own ticks, counters and chapter."))
         }
     }
 }
@@ -165,7 +169,7 @@ private struct PlaythroughDialogs: View {
 }
 
 /// "1 tick" or "19 ticks".
-func tickCount(_ count: Int) -> String { count == 1 ? "1 tick" : "\(count) ticks" }
+func tickCount(_ count: Int) -> String { count == 1 ? ui("1 tick") : ui("%lld ticks", count) }
 
 private struct PlaythroughRow: View {
     let data: GameData
@@ -179,7 +183,7 @@ private struct PlaythroughRow: View {
 
     var body: some View {
         let percent = Playthrough(data: data, profile: profile).percentDone
-        let chapter = data.chapter(profile.currentChapter)?.label ?? "Chapter \(profile.currentChapter)"
+        let chapter = data.chapter(profile.currentChapter)?.label ?? ui("Chapter %lld", profile.currentChapter)
         let number = Text("\(percent)%").signFont(24).foregroundStyle(isActive ? Color.go : .ink).lineLimit(1).fixedSize()
         HStack(spacing: 8) {
             Button(action: select) {
@@ -233,9 +237,9 @@ private struct StorySection: View {
             }
             .tint(.inkSecondary)
         } header: {
-            SettingsHeader("Story")
+            SettingsHeader(ui("Story"))
         } footer: {
-            SettingsNote("Setting your position ticks the missions before it. Changing only the chapter ticks nothing. The app moves on by itself when you finish a chapter.")
+            SettingsNote(ui("Setting your position ticks the missions before it. Changing only the chapter ticks nothing. The app moves on by itself when you finish a chapter."))
         }
     }
 }
@@ -258,7 +262,7 @@ private struct ResetSection: View {
                     Text("This clears \(tickCount(profile.checked.count)) and all counters and goes back to the Prologue. A copy is kept under Automatic backups.")
                 }
         } footer: {
-            SettingsNote("Only “\(profile.name)” is cleared. Other playthroughs stay as they are.")
+            SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", profile.name))
         }
     }
 }

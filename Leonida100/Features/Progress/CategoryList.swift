@@ -17,13 +17,13 @@ struct CategoryListHeader: View {
         let count = isStory ? data.missions.count : items.count, done = isStory ? play.storyDone : items.filter { play.isDone($0.id) }.count
         let missed = items.filter { lister.filter(of: $0) == .missed }.count
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(isStory ? "All missions" : isFastest ? "Fastest order" : "All entries", detail: isFastest && !isStory ? nil : "\(count)")
-            if !isStory { FastestToggle(text: "Only as many as you still need, in the quickest order.") }
+            SectionHeader(isStory ? ui("All missions") : isFastest ? ui("Fastest order") : ui("All entries"), detail: isFastest && !isStory ? nil : "\(count)")
+            if !isStory { FastestToggle(text: ui("Only as many as you still need, in the quickest order.")) }
             if count > 30 { searchField }
             if query.isEmpty && (isStory || !isFastest) {
-                FilterBar(options: [(value: .open, name: "Open", count: count - done - missed), (value: .done, name: category.doneWord, count: done)]
-                              + (missed > 0 || filter == .missed ? [(value: .missed, name: "Missed", count: missed)] : [])
-                              + [(value: .all, name: "All", count: nil)], selection: $filter)
+                FilterBar(options: [(value: .open, name: ui("Open"), count: count - done - missed), (value: .done, name: category.doneWord, count: done)]
+                              + (missed > 0 || filter == .missed ? [(value: .missed, name: ui("Missed"), count: missed)] : [])
+                              + [(value: .all, name: ui("All"), count: nil)], selection: $filter)
             }
         }
         .padding(.top, Space.section)
@@ -99,10 +99,10 @@ struct CategoryMissionRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(mission.name), \(mission.region), \(mission.character)")
-        .accessibilityValue(isDone ? "Done" : "Not done")
+        .accessibilityValue(isDone ? ui("Done") : ui("Not done"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.mission(mission.id)) }
-        .accessibilityAction(named: isDone ? "Mark as open" : "Mark as done") { progress.tick(mission, data: data) }
+        .accessibilityAction(named: isDone ? ui("Mark as open") : ui("Mark as done")) { progress.tick(mission, data: data) }
     }
 }
 

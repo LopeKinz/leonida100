@@ -112,7 +112,7 @@ final class ProgressStore {
             // First start of a version that makes backups: keep what the older one wrote.
             if !FileManager.default.fileExists(atPath: backupFolder.path) { backUp("before-update") }
         } else {
-            let first = Profile(name: "Playthrough 1")
+            let first = Profile(name: ui("Playthrough 1"))
             profiles = [first]
             activeID = first.id
             // A file that exists but cannot be read is kept aside instead of being overwritten.
@@ -340,7 +340,7 @@ final class ProgressStore {
 
     func addProfile(named name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let profile = Profile(name: name.isEmpty ? "Playthrough \(profiles.count + 1)" : String(name.prefix(40)))
+        let profile = Profile(name: name.isEmpty ? ui("Playthrough %lld", profiles.count + 1) : String(name.prefix(40)))
         undo = nil
         profiles.append(profile)
         activeID = profile.id
@@ -374,7 +374,7 @@ final class ProgressStore {
         let file = file, url = fileURL
         disk.async { [weak self] in
             var message: String?
-            do { try file.encoded(readable: false).write(to: url, options: .atomic) } catch { message = "Could not save your progress: \(error.localizedDescription)" }
+            do { try file.encoded(readable: false).write(to: url, options: .atomic) } catch { message = ui("Could not save your progress: %@", error.localizedDescription) }
             Task { @MainActor [weak self, message] in self?.didWrite(error: message) }
         }
     }

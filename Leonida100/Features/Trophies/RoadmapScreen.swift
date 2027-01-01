@@ -10,7 +10,7 @@ struct RoadmapScreen: View {
     var body: some View {
         let steps = data.trophies.steps ?? [], play = progress.play(data), markerY = 16 + firstLine / 2
         let platinum = data.trophies.trophies.first { $0.grade == Grade.platinum.rawValue }.map(play.state)
-        DetailPage(title: "The way to platinum") {
+        DetailPage(title: ui("The way to platinum")) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("The way to platinum").signFont(48).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if let goal = platinum?.goal {
@@ -28,11 +28,11 @@ struct RoadmapScreen: View {
                 if let platinum { PlatinumStop(state: platinum, above: steps.isEmpty ? .none : .open, markerY: markerY) }
             }
             .padding(.top, 20)
-            PageSection("Good to know") {
+            PageSection(ui("Good to know")) {
                 Text(data.trophies.notes).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Space.margin)
             }
         } tools: {
-            ReportMenu(name: "The way to platinum", id: "roadmap")
+            ReportMenu(name: ui("The way to platinum"), id: "roadmap")
         }
     }
 }
@@ -80,7 +80,7 @@ private struct PlatinumStop: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(state.trophy.name).signFont(28).foregroundStyle(.ink)
-                        Text(state.isEarned ? "Earned" : state.trophy.howToGet).font(.body).foregroundStyle(state.isEarned ? Color.go : .inkSecondary)
+                        Text(state.isEarned ? ui("Earned") : state.trophy.howToGet).font(.body).foregroundStyle(state.isEarned ? Color.go : .inkSecondary)
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)

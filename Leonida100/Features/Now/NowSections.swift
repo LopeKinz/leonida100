@@ -52,7 +52,7 @@ private struct ShowAllButton: View {
 
     var body: some View {
         if count > 4 {
-            Button(isOn ? "Show fewer" : "Show all \(count)") { withAnimation(.snappy(duration: 0.35)) { isOn.toggle() } }
+            Button(isOn ? ui("Show fewer") : ui("Show all %lld", count)) { withAnimation(.snappy(duration: 0.35)) { isOn.toggle() } }
                 .buttonStyle(SecondaryButtonStyle(fill: .surface))
                 .padding(.horizontal, Space.margin)
         }
@@ -68,7 +68,7 @@ struct AlsoPossible: View {
     var body: some View {
         if !missions.isEmpty {
             let play = progress.play(data)
-            PageSection("Also possible now") {
+            PageSection(ui("Also possible now")) {
                 VStack(spacing: 0) {
                     ForEach(missions) { mission in
                         OpenRow(id: mission.id, title: mission.name, detail: "\(mission.character), \(mission.region)",
@@ -80,9 +80,9 @@ struct AlsoPossible: View {
     }
 
     private func warning(_ mission: Mission, _ play: Playthrough) -> String? {
-        if play.endsChapter(mission) { return "Point of no return" }
+        if play.endsChapter(mission) { return ui("Point of no return") }
         let lost = play.lost(byStarting: mission)
-        return lost.isEmpty ? nil : lost.count == 1 ? "Closes “\(lost[0].title)”" : "Closes \(lost.count) side tasks"
+        return lost.isEmpty ? nil : lost.count == 1 ? ui("Closes “%@”", lost[0].title) : ui("Closes %lld side tasks", lost.count)
     }
 }
 
@@ -108,7 +108,7 @@ struct BeforeYouGo: View {
         let play = progress.play(data), deadlines = play.deadlines
         if !deadlines.isEmpty {
             let rows = rows(deadlines, play), start: RoadPiece = hasStarted(play) ? .lit : .none
-            PageSection("Before you go", detail: "\(deadlines.count) left") {
+            PageSection(ui("Before you go"), detail: ui("%lld left", deadlines.count)) {
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
                         stop(row, above: row.id == rows.first?.id ? start : .open, below: row.id == rows.last?.id ? .none : .open)
@@ -129,7 +129,7 @@ struct BeforeYouGo: View {
             } content: {
                 Button { router.open(.mission(mission.id)) } label: { gateText(mission, isFinal: isFinal) }
                     .buttonStyle(.row)
-                    .accessibilityHint(isFinal ? "Point of no return. Everything above is gone after this." : "Everything above is gone after this.")
+                    .accessibilityHint(isFinal ? ui("Point of no return. Everything above is gone after this.") : ui("Everything above is gone after this."))
             }
         }
     }
@@ -187,7 +187,7 @@ struct OpenSideQuests: View {
     var body: some View {
         let quests = progress.play(data).openSideQuests
         if !quests.isEmpty {
-            PageSection("Side quests open now", detail: "\(quests.count)") {
+            PageSection(ui("Side quests open now"), detail: "\(quests.count)") {
                 VStack(spacing: 0) {
                     ForEach(showsAll ? quests : Array(quests.prefix(4))) { quest in
                         OpenRow(id: quest.id, title: quest.title, contact: quest.contact ?? quest.region, route: .item(quest.id)) { progress.tick(quest, data: data) }
@@ -218,7 +218,7 @@ struct OpenActivities: View {
     var body: some View {
         let play = progress.play(data), open = sorted(play)
         if !open.isEmpty {
-            PageSection("Also open", detail: open.count == 1 ? "1 activity" : "\(open.count) activities") {
+            PageSection(ui("Also open"), detail: open.count == 1 ? ui("1 activity") : ui("%lld activities", open.count)) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize >= .xxLarge ? 1 : 2), spacing: 12) {
                     ForEach(showsAll ? open : Array(open.prefix(4))) { CounterCard(data: data, category: $0, value: play.count($0)) }
                 }
@@ -278,7 +278,7 @@ struct LeftForHundred: View {
         let play = progress.play(data)
         let open = data.checklist.categories.filter { !play.isComplete($0) }.sorted { play.fraction($0) > play.fraction($1) }
         if !open.isEmpty {
-            SectionHeader("Left for 100%", detail: "\(play.completeCategories) of \(data.checklist.categories.count) complete")
+            SectionHeader(ui("Left for 100%"), detail: ui("%lld of %lld complete", play.completeCategories, data.checklist.categories.count))
                 .padding(.top, Space.section)
             ForEach(open) { CategoryRow(data: data, category: $0) }
         }
@@ -292,7 +292,7 @@ struct ChoicesAhead: View {
     var body: some View {
         let ahead = missions.filter { !data.decisions(in: $0).isEmpty }
         if !ahead.isEmpty {
-            PageSection("Choices ahead") {
+            PageSection(ui("Choices ahead")) {
                 ForEach(ahead) { mission in
                     ForEach(data.decisions(in: mission)) { ChoiceAhead(decision: $0, mission: mission) }
                 }
@@ -355,7 +355,7 @@ struct TrophiesInReach: View {
         let play = progress.play(data)
         let open = data.trophies.trophies.map(play.state).filter { !$0.isEarned && (isStoryDone || $0.chapter == play.chapter) }
         if !open.isEmpty {
-            PageSection(isStoryDone ? "Trophies left" : "Trophies in this chapter", detail: "\(open.count)") {
+            PageSection(isStoryDone ? ui("Trophies left") : ui("Trophies in this chapter"), detail: "\(open.count)") {
                 VStack(spacing: 0) {
                     ForEach(showsAll ? open : Array(open.prefix(4))) { TrophyRow(data: data, state: $0).transition(.opacity) }
                 }

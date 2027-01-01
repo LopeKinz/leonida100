@@ -34,7 +34,7 @@ struct MissedLabel: View {
     var note: String?
 
     var body: some View {
-        Label { Text(note.map { "Missed. \($0)" } ?? "Missed") } icon: { Image(systemName: "xmark.circle.fill") }
+        Label { Text(note.map { ui("Missed. %@", $0) } ?? ui("Missed")) } icon: { Image(systemName: "xmark.circle.fill") }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -98,8 +98,8 @@ struct StatusNote: View {
 
     private var text: String? {
         switch status {
-        case "disputed": return "Guides disagree about this one."
-        case "unverified": return "Not confirmed yet."
+        case "disputed": return ui("Guides disagree about this one.")
+        case "unverified": return ui("Not confirmed yet.")
         default: return nil
         }
     }
@@ -121,7 +121,7 @@ struct DeadlineCard: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
 
-    private var wayBack: String { mission.map { "A save from before “\($0.name)” can bring it back" } ?? "An older save can bring it back" }
+    private var wayBack: String { mission.map { ui("A save from before “%@” can bring it back", $0.name) } ?? ui("An older save can bring it back") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -130,14 +130,14 @@ struct DeadlineCard: View {
                 .foregroundStyle(.caution)
             if let consequence { Text(consequence).foregroundStyle(.ink) }
             if let mission {
-                FactLink(label: isPast ? "Ended with mission \(mission.number)" : "Ends with mission \(mission.number)", symbol: "flag.fill",
+                FactLink(label: isPast ? ui("Ended with mission %lld", mission.number) : ui("Ends with mission %lld", mission.number), symbol: "flag.fill",
                          text: mission.name, isDone: progress.active.checked.contains(mission.id)) { router.open(.mission(mission.id)) }
             }
             if let trophyName {
                 if let trophy = data.trophies.trophies.first(where: { $0.name == trophyName }) {
-                    FactLink(label: "Trophy at risk", symbol: "trophy.fill", text: trophyName) { router.open(.trophy(trophy.id)) }
+                    FactLink(label: ui("Trophy at risk"), symbol: "trophy.fill", text: trophyName) { router.open(.trophy(trophy.id)) }
                 } else {
-                    Fact(label: "Trophy at risk", symbol: "trophy.fill", text: trophyName)
+                    Fact(label: ui("Trophy at risk"), symbol: "trophy.fill", text: trophyName)
                 }
             }
         }
@@ -198,7 +198,7 @@ struct EntryActions: View {
                 Button(action: miss) { Label("Missed", systemImage: "xmark") }.buttonStyle(.secondary).accessibilityLabel("Mark as missed")
             }
         }
-        if let showMap { GlassButton(title: "Show on map", symbol: "map.fill", size: 54, action: showMap) }
+        if let showMap { GlassButton(title: ui("Show on map"), symbol: "map.fill", size: 54, action: showMap) }
     }
 }
 

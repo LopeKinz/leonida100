@@ -139,7 +139,7 @@ struct CategoryNearestCard: View {
             : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
         return Button { router.open(.item(item.id)) } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(metres == nil ? "Next one" : "Nearest one").font(.subheadline).foregroundStyle(.inkSecondary)
+                Text(metres == nil ? ui("Next one") : ui("Nearest one")).font(.subheadline).foregroundStyle(.inkSecondary)
                 line {
                     Text(item.title).signFont(36, weight: .black).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
                     if let metres { Text(distance(metres)).font(.headline).foregroundStyle(.caution).monospacedDigit().fixedSize() }
@@ -156,10 +156,10 @@ struct CategoryNearestCard: View {
     }
 
     private func distance(_ metres: Double) -> String {
-        metres < 5 ? "Same place" : metres < 995 ? "\(Int((metres / 10).rounded()) * 10) m" : String(format: "%.1f km", metres / 1000)
+        metres < 5 ? ui("Same place") : metres < 995 ? ui("%lld m", Int((metres / 10).rounded()) * 10) : String(format: "%.1f km", metres / 1000)
     }
 }
 
 extension ChecklistCategory {
-    var doneWord: String { isCollected ? "Found" : "Done" }
+    var doneWord: String { isCollected ? ui("Found") : ui("Done") }
 }

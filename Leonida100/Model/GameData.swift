@@ -6,6 +6,8 @@ final class GameData: Sendable {
     /// Newest data format this build understands.
     static let supportedSchema = 1
 
+    let language: AppLanguage
+    let text: GameText
     let manifest: Manifest
     let checklist: ChecklistFile
     let chapters: [Chapter]
@@ -64,12 +66,18 @@ final class GameData: Sendable {
 
     /// Decodes a complete data set. `readFile` returns the raw file (from the bundle, the
     /// cache or a fresh download); it throws when anything required is missing or broken.
-    init(directory: URL, readFile: @Sendable (String) throws -> Data) throws {
+    init(directory: URL, language: AppLanguage = .en, readFile: @Sendable (String) throws -> Data) throws {
+        self.language = language
+        var strings = GameText(translations: [:])
         func load<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
-            do { return try JSONDecoder().decode(type, from: try readFile(name)) } catch { throw LoadError.broken(file: name, underlying: error) }
+            do { return try JSONDecoder().decode(type, from: try strings.localized(readFile(name), file: name)) } catch { throw LoadError.broken(file: name, underlying: error) }
         }
         let manifest = try load(Manifest.self, "manifest.json")
         guard manifest.schemaVersion <= Self.supportedSchema else { throw LoadError.newerSchema }
+        if language == .de, manifest.files.contains("i18n/de.json") {
+            strings = GameText(translations: try load([String: String].self, "i18n/de.json"))
+        }
+        self.text = strings
         self.manifest = manifest
         self.directory = directory
         checklist = try load(ChecklistFile.self, "checklist.json")
@@ -101,7 +109,14 @@ final class GameData: Sendable {
         lazyFiles = lazy
         var points: [String: [MapPoint]] = [:]
         for name in mapFiles.subtracting(lazy).sorted() {
-            for layer in try load(MapFile<MapPoint>.self, name).layers { points[layer.key, default: []] += layer.points }
+            for layer in try load(MapFile<MapPoint>.self, name).layers {
+                // Preserve coordinates and code strings directly from the source decoder.
+                let localized = strings.translations.isEmpty ? layer.points : layer.points.map { pin in
+                    MapPoint(id: pin.id, title: pin.title.map { strings($0) }, x: pin.x, y: pin.y,
+                             desc: pin.desc.map { strings($0) }, code: pin.code, codeStatus: pin.codeStatus, images: pin.images)
+                }
+                points[layer.key, default: []] += localized
+            }
         }
         self.points = points
 
@@ -220,7 +235,7 @@ final class GameData: Sendable {
         let named = mapPlaces.filter { ["town", "district", "place"].contains($0.kind) }
             .map { (name: $0.name, metres: hypot($0.x - point.x, $0.y - point.y) * MapDistance.metres) }
             .min { $0.metres < $1.metres }
-        return named.flatMap { $0.metres < 2500 ? "Near \($0.name)" : nil }
+        return named.flatMap { $0.metres < 2500 ? ui("Near %@", $0.name) : nil }
     }
 
     /// The entry a whole layer stands for (a card album), unless several share it (races on one track).

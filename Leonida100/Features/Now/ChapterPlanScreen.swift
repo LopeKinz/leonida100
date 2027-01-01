@@ -11,14 +11,14 @@ struct ChapterPlanScreen: View {
     var body: some View {
         let play = progress.play(data)
         let plan = ChapterPlan(play: play, from: area, focus: focus, radius: Double(radius))
-        DetailPage(title: "Chapter plan") {
+        DetailPage(title: ui("Chapter plan")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Chapter plan").signFont(42).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                Text("\(play.profile.name) · \(data.chapter(play.chapter)?.shortLabel ?? "Free roam") · \(play.percentDone)%")
+                Text("\(play.profile.name) · \(data.chapter(play.chapter)?.shortLabel ?? ui("Free roam")) · \(play.percentDone)%")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary)
                 if play.canRoam {
                     if let first = play.deadlines.first {
-                        FactLink(label: play.lastChance(first).map { "Before “\($0.name)”" } ?? "Time limited",
+                        FactLink(label: play.lastChance(first).map { ui("Before “%@”", $0.name) } ?? ui("Time limited"),
                                  symbol: "hourglass", text: first.title) { router.open(first.route) }
                     }
                     controls(plan)
@@ -31,7 +31,7 @@ struct ChapterPlanScreen: View {
         } content: {
             if let start = plan.start {
                 if plan.stops.isEmpty {
-                    EmptyHint(title: "No stops in range", text: "Choose another starting point, a wider radius or a different filter.", symbol: "map")
+                    EmptyHint(title: ui("No stops in range"), text: ui("Choose another starting point, a wider radius or a different filter."), symbol: "map")
                         .padding(Space.margin)
                 } else {
                     trip(plan.stops, from: start)
@@ -39,11 +39,11 @@ struct ChapterPlanScreen: View {
             }
             let options = play.missionOptions
             if !options.isEmpty {
-                PageSection("Next story missions") {
+                PageSection(ui("Next story missions")) {
                     Text("Fewest losses first, then the most new checklist entries. Some still need a call, equipment or a visit.")
                         .font(.subheadline).foregroundStyle(.inkSecondary).padding(.horizontal, Space.margin)
                     ForEach(options) { option in
-                        FactLink(label: "Closes \(option.lost) · Opens \(option.opens)", symbol: option.lost > 0 ? "exclamationmark.triangle.fill" : "flag.fill",
+                        FactLink(label: ui("Closes %lld · Opens %lld", option.lost, option.opens), symbol: option.lost > 0 ? "exclamationmark.triangle.fill" : "flag.fill",
                                  text: option.mission.name) { router.open(.mission(option.id)) }
                             .padding(.horizontal, Space.margin)
                     }
@@ -62,11 +62,11 @@ struct ChapterPlanScreen: View {
                 Button("Automatic") { area = nil }
                 ForEach(plan.starts, id: \.self) { spot in Button(spot.label) { area = spot } }
             } label: {
-                Label((area == nil ? "Auto · " : "") + (plan.start?.label ?? "Choose a start"), systemImage: "chevron.up.chevron.down")
+                Label((area == nil ? ui("Auto · ") : "") + (plan.start?.label ?? ui("Choose a start")), systemImage: "chevron.up.chevron.down")
                     .font(.headline).foregroundStyle(.go).multilineTextAlignment(.leading).frame(minHeight: 44)
             }
             Picker("Stops", selection: $focus) {
-                ForEach(ChapterPlan.Focus.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(ChapterPlan.Focus.allCases, id: \.self) { Text(ui($0.rawValue)).tag($0) }
             }
             .pickerStyle(.segmented)
             Picker("Search radius", selection: $radius) {

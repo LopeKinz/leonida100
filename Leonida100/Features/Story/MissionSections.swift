@@ -8,7 +8,7 @@ struct PrerequisiteSection: View {
 
     var body: some View {
         let toGo = play.path(to: mission).filter { !play.isDone($0.id) }.count - 1
-        PageSection("Not open yet", detail: toGo == 1 ? "1 mission to go" : "\(toGo) missions to go") {
+        PageSection(ui("Not open yet"), detail: toGo == 1 ? ui("1 mission to go") : ui("%lld missions to go", toGo)) {
             VStack(spacing: 0) {
                 ForEach(play.prerequisites(of: mission)) { needed in
                     if play.isDone(needed.id) { row(needed, isDone: true).accessibilityElement(children: .combine).accessibilityValue("Done") } else {
@@ -48,8 +48,8 @@ struct NoReturnBand: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var text: String {
-        let name = chapter?.shortLabel ?? "the chapter"
-        return isDone ? "This mission ended \(name)." : "This mission ends \(name). Save in a new slot first."
+        let name = chapter?.shortLabel ?? ui("the chapter")
+        return isDone ? ui("This mission ended %@.", name) : ui("This mission ends %@. Save in a new slot first.", name)
     }
 
     var body: some View {
@@ -60,8 +60,8 @@ struct NoReturnBand: View {
                 Text("Point of no return").headingFont(26).foregroundStyle(.caution).accessibilityAddTraits(.isHeader)
                 Text(text).font(.callout).foregroundStyle(.ink)
                 columns {
-                    list("You lose", mission.loses, symbol: "xmark", color: .caution)
-                    list("You keep", mission.keeps, symbol: "checkmark", color: .go)
+                    list(ui("You lose"), mission.loses, symbol: "xmark", color: .caution)
+                    list(ui("You keep"), mission.keeps, symbol: "checkmark", color: .go)
                 }
                 .padding(.top, 12)
             }
@@ -108,7 +108,7 @@ struct PreparationSection: View {
 
     /// The text is part of the id: after an update that adds or moves a hint, a tick must not end up on another one.
     private var hints: [Stop] {
-        distinct(mission.missables ?? []).map { .hint(id: "todo-\(mission.id)-\($0)", text: $0) }
+        distinct(mission.missables ?? []).map { .hint(id: "todo-\(mission.id)-\($0)", text: data.text($0)) }
     }
 
     var body: some View {
@@ -117,7 +117,7 @@ struct PreparationSection: View {
         let before = play.endings(with: mission).map(Stop.deadline) + (endsChapter ? hints : [])
         if !before.isEmpty {
             let outcomes = before.map { outcome($0, play) }, isBehind = outcomes.map { $0 != .open }
-            PageSection("Do this first", detail: count(outcomes)) {
+            PageSection(ui("Do this first"), detail: count(outcomes)) {
                 VStack(spacing: 0) {
                     ForEach(Array(before.enumerated()), id: \.element.id) { i, stop in
                         let above: RoadPiece = i == 0 ? .none : isBehind[i - 1] ? .lit : .open, below: RoadPiece = isBehind[i] ? .lit : .open
@@ -137,7 +137,7 @@ struct PreparationSection: View {
             }
         }
         if !endsChapter, !hints.isEmpty {
-            PageSection("Do not miss", detail: count(hints.map { outcome($0, play) })) {
+            PageSection(ui("Do not miss"), detail: count(hints.map { outcome($0, play) })) {
                 VStack(spacing: 0) {
                     ForEach(hints) { stop in
                         if case .hint(let id, let text) = stop { HintStop(id: id, text: text, outcome: outcome(stop, play), above: .none, below: .none) }
@@ -156,7 +156,7 @@ struct PreparationSection: View {
 
     private func count(_ outcomes: [Playthrough.Outcome]) -> String {
         let missed = outcomes.filter { $0 == .missed }.count
-        return "\(outcomes.filter { $0 == .done }.count) of \(outcomes.count)" + (missed == 0 ? "" : ", \(missed) missed")
+        return ui("%lld of %lld", outcomes.filter { $0 == .done }.count, outcomes.count) + (missed == 0 ? "" : ui(", %lld missed", missed))
     }
 }
 
@@ -211,12 +211,12 @@ struct MissionStorySection: View {
         if mission.description != nil || !decisions.isEmpty {
             if isOpen || isRevealed {
                 if let description = mission.description {
-                    PageSection("What you do") {
+                    PageSection(ui("What you do")) {
                         Text(description).font(.body).lineSpacing(3).foregroundStyle(.ink).padding(.horizontal, Space.margin)
                     }
                 }
                 if !decisions.isEmpty {
-                    PageSection(decisions.count == 1 ? "Your choice" : "Your choices") {
+                    PageSection(decisions.count == 1 ? ui("Your choice") : ui("Your choices")) {
                         VStack(alignment: .leading, spacing: 24) {
                             ForEach(decisions) { DecisionCards(decision: $0) }
                         }
@@ -224,9 +224,9 @@ struct MissionStorySection: View {
                     }
                 }
             } else {
-                PageSection("What you do") {
+                PageSection(ui("What you do")) {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(decisions.isEmpty ? "Hidden because it tells you what happens." : "Hidden because it tells you what happens and what your choice leads to.")
+                        Text(decisions.isEmpty ? ui("Hidden because it tells you what happens.") : ui("Hidden because it tells you what happens and what your choice leads to."))
                             .font(.body).foregroundStyle(.inkSecondary)
                         Button { withAnimation(.easeOut(duration: 0.25)) { isRevealed = true } } label: { Label("Show spoilers", systemImage: "eye.fill") }
                             .buttonStyle(.secondary)
@@ -282,10 +282,10 @@ struct AfterwardsSection: View {
         let opened = opened, trophies = data.trophies(earnedBy: mission)
         let rewards = mission.rewards ?? [], unlocks = mission.unlocks ?? []
         if !(opened.isEmpty && trophies.isEmpty && rewards.isEmpty && unlocks.isEmpty) {
-            PageSection("Afterwards") {
+            PageSection(ui("Afterwards")) {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !rewards.isEmpty { facts("You get", rewards, symbol: "gift.fill") }
-                    if !unlocks.isEmpty { facts("Opens up", unlocks, symbol: "lock.open.fill") }
+                    if !rewards.isEmpty { facts(ui("You get"), rewards, symbol: "gift.fill") }
+                    if !unlocks.isEmpty { facts(ui("Opens up"), unlocks, symbol: "lock.open.fill") }
                     ForEach(opened, id: \.category.id) { group in
                         // A long list has its own screen.
                         if group.category.id == "optional" || group.items.count <= 3 {
@@ -321,7 +321,7 @@ private struct OpenedCategoryRow: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        LinkRow(title: category.name, detail: "\(count) open up") { router.open(.category(category.id)) } icon: {
+        LinkRow(title: category.name, detail: ui("%lld open up", count)) { router.open(.category(category.id)) } icon: {
             SymbolDisc(category, data: data, size: 36)
         }
     }
@@ -335,7 +335,7 @@ private struct TrophyEarnedRow: View {
 
     var body: some View {
         let state = progress.play(data).state(of: trophy), isEarned = state.isEarned
-        LinkRow(title: state.isSpoiler ? "Hidden trophy" : trophy.name, detail: isEarned ? "\(trophy.grade) trophy, earned" : "\(trophy.grade) trophy") { router.open(.trophy(trophy.id)) } icon: {
+        LinkRow(title: state.isSpoiler ? ui("Hidden trophy") : trophy.name, detail: isEarned ? ui("%@ trophy, earned", ui(trophy.grade)) : ui("%@ trophy", ui(trophy.grade))) { router.open(.trophy(trophy.id)) } icon: {
             Medal(grade: Grade(trophy.grade), isEarned: isEarned, size: 36) { Image(systemName: "trophy.fill").font(.system(size: 15)) }
         }
     }

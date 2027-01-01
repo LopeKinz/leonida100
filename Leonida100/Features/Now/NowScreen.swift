@@ -17,7 +17,7 @@ struct NowScreen: View {
             if progress.saveError != nil { SaveWarning() }
             if isFresh { PositionOffer().transition(.opacity) }
             if let quest = play.activeQuest {
-                Button { router.open(.missionGuide) } label: { Label("In progress · " + quest.title, systemImage: "play.fill") }
+                Button { router.open(.missionGuide) } label: { Label(ui("In progress · ") + quest.title, systemImage: "play.fill") }
                     .buttonStyle(.primary)
                     .padding(.horizontal, Space.margin)
                     .padding(.vertical, 10)
@@ -142,7 +142,7 @@ private struct NowHero: View {
             .accessibilityValue(progress.active.name)
             .accessibilityHint("Opens playthroughs and settings")
             Spacer(minLength: 16)
-            GlassButton(title: "Ask", symbol: "sparkles", size: 44) { router.sheet = .ask }
+            GlassButton(title: ui("Ask"), symbol: "sparkles", size: 44) { router.sheet = .ask }
         }
         .padding(.horizontal, Space.margin)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -154,12 +154,12 @@ private struct NowHero: View {
             : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
         return layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(isStoryDone ? "Story done" : data.chapter(play.chapter)?.name ?? "Chapter \(play.chapter)")
+                Text(isStoryDone ? ui("Story done") : data.chapter(play.chapter)?.name ?? ui("Chapter %lld", play.chapter))
                     .signFont(31)
                     .foregroundStyle(.ink)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
-                Text(isStoryDone ? "The whole road is behind you" : distance(count.total - count.done, chapter: play.chapter))
+                Text(isStoryDone ? ui("The whole road is behind you") : distance(count.total - count.done, chapter: play.chapter))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.inkSecondary)
             }
@@ -173,10 +173,10 @@ private struct NowHero: View {
     }
 
     private func distance(_ left: Int, chapter: Int) -> String {
-        guard left > 0 else { return "Every mission here is done" }
-        let missions = left == 1 ? "1 mission" : "\(left) missions"
-        guard let next = data.chapter(chapter + 1) else { return missions + " to the end" }
-        return "\(missions) to \(next.place?.label ?? next.shortLabel)"
+        guard left > 0 else { return ui("Every mission here is done") }
+        let missions = left == 1 ? ui("1 mission") : ui("%lld missions", left)
+        guard let next = data.chapter(chapter + 1) else { return missions + ui(" to the end") }
+        return ui("%@ to %@", missions, next.place?.label ?? next.shortLabel)
     }
 }
 
@@ -222,7 +222,7 @@ private struct AfterStoryCard: View {
             if play.isFinished {
                 Text("100%").signFont(72).foregroundStyle(.go)
                 Text("Everything on the list is done.").font(.title3.weight(.semibold)).foregroundStyle(.ink)
-                Text(earned == trophies ? "All \(trophies) trophies are yours too." : "\(earned) of \(trophies) trophies earned.")
+                Text(earned == trophies ? ui("All %lld trophies are yours too.", trophies) : ui("%lld of %lld trophies earned.", earned, trophies))
                     .foregroundStyle(.inkSecondary)
                 if earned < trophies {
                     Button("Show the way to platinum") { router.open(.roadmap) }.buttonStyle(.secondary).padding(.top, 10)
@@ -230,7 +230,7 @@ private struct AfterStoryCard: View {
             } else {
                 let hours = max(1, play.hoursToGo), open = data.checklist.categories.count - play.completeCategories
                 Text("\(100 - play.percentDone)% to go").signFont(50).foregroundStyle(.ink)
-                Text("About \(hours) \(hours == 1 ? "hour" : "hours") in \(open) \(open == 1 ? "category" : "categories").")
+                Text("About \(hours) \(hours == 1 ? ui("hour") : ui("hours")) in \(open) \(open == 1 ? ui("category") : ui("categories")).")
                     .foregroundStyle(.inkSecondary)
                 Button("Show the fastest way") {
                     isFastest = true

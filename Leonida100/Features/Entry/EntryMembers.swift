@@ -31,12 +31,12 @@ struct EntryMembers: View {
         let members = members, notes = notes
         if !members.isEmpty {
             let play = progress.play(data)
-            SectionHeader("What to find", detail: "\(members.filter { play.isFound($0.point) }.count) of \(members.count)")
+            SectionHeader(ui("What to find"), detail: ui("%lld of %lld", members.filter { play.isFound($0.point) }.count, members.count))
                 .padding(.top, Space.section)
                 .padding(.bottom, 6)
             ForEach(members.indices, id: \.self) { MemberRow(data: data, marker: members[$0]) }
         } else if !notes.isEmpty {
-            PageSection("What is there") {
+            PageSection(ui("What is there")) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(notes, id: \.self) { note in
                         Text(note)
@@ -96,7 +96,7 @@ private struct MemberRow: View {
         .fullScreenCover(isPresented: $showsPhotos) { PhotoViewer(photos: photos, name: name, page: 0) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([name, marker.point.desc].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(isFound ? "Found" : "Not found")
+        .accessibilityValue(isFound ? ui("Found") : ui("Not found"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { tick() }
         .accessibilityActions { if !photos.isEmpty { Button("Show photo") { showsPhotos = true } } }

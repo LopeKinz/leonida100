@@ -28,20 +28,22 @@ final class AskAssistant {
     @ObservationIgnored private var warm: LanguageModelSession?
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    private static let noData = "The app has no data on that."
+    private static var noData: String { ui("The app has no data on that.") }
     /// The model found nothing in the facts, so none of them belongs next to its answer.
     var foundNothing: Bool { headline.hasPrefix(Self.noData.dropLast()) }
 
     // Fixed text only: instructions outrank the prompt, so neither downloaded data nor the question belongs here.
-    private static let instructions = """
+    private static var instructions: String {
+        """
         You are the assistant inside a companion app for the video game GTA 6. You help one player with their own playthrough. \
         Use ONLY the text under FACTS in the message. It is the app's data about this player right now. \
         If FACTS do not contain the answer, set the headline to "\(noData)" and leave steps empty. \
         NEVER invent missions, places, rewards or numbers. NEVER use other knowledge about the game. \
         Write the names of missions, entries and places exactly as in FACTS. \
-        No Markdown. Reply in English. \
+        No Markdown. Reply in \(AppLanguage.current == .de ? "German, using informal du" : "English"). \
         If the question is not about the playthrough, say that you can only help with the playthrough.
         """
+    }
 
     /// Loads the model while the player is still choosing a question.
     func prepare() {
@@ -87,7 +89,7 @@ final class AskAssistant {
                 if phase != .answering, !headline.isEmpty { phase = .answering }
             }
             guard !Task.isCancelled else { return }
-            phase = headline.isEmpty ? .failed("No answer came back.") : .done
+            phase = headline.isEmpty ? .failed(ui("No answer came back.")) : .done
         } catch {
             guard !Task.isCancelled else { return }
             if case .exceededContextWindowSize? = error as? LanguageModelSession.GenerationError, !source.isCompact {
@@ -102,12 +104,12 @@ final class AskAssistant {
 
     private static func message(_ error: Error) -> String {
         switch error as? LanguageModelSession.GenerationError {
-        case .guardrailViolation?, .refusal?: return "The model on this iPhone will not answer that."
-        case .assetsUnavailable?: return "Apple Intelligence is still getting ready. Try again in a few minutes."
-        case .unsupportedLanguageOrLocale?: return "The model on this iPhone does not know that language. Ask in English."
-        case .exceededContextWindowSize?: return "That was too much for the model on this iPhone. Ask something shorter."
-        case .rateLimited?, .concurrentRequests?: return "The model on this iPhone is busy. Try again in a minute."
-        default: return "The model on this iPhone could not answer that."
+        case .guardrailViolation?, .refusal?: return ui("The model on this iPhone will not answer that.")
+        case .assetsUnavailable?: return ui("Apple Intelligence is still getting ready. Try again in a few minutes.")
+        case .unsupportedLanguageOrLocale?: return ui("The model on this iPhone does not know that language. Ask in English.")
+        case .exceededContextWindowSize?: return ui("That was too much for the model on this iPhone. Ask something shorter.")
+        case .rateLimited?, .concurrentRequests?: return ui("The model on this iPhone is busy. Try again in a minute.")
+        default: return ui("The model on this iPhone could not answer that.")
         }
     }
 }

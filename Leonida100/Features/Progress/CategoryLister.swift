@@ -45,8 +45,8 @@ struct CategoryLister {
     /// A search looks through everything, whatever the filter says.
     func groups(filter: CategoryFilter, query: String) -> [CategoryEntryGroup] {
         let all = category.id == "story"
-            ? data.missions.map { CategoryEntry(kind: .mission($0), group: data.chapter($0.chapter)?.label ?? "Elsewhere") }
-            : data.items(in: category.id).map { CategoryEntry(kind: .item($0), group: $0.group ?? area($0) ?? "Elsewhere") }
+            ? data.missions.map { CategoryEntry(kind: .mission($0), group: data.chapter($0.chapter)?.label ?? ui("Elsewhere")) }
+            : data.items(in: category.id).map { CategoryEntry(kind: .item($0), group: $0.group ?? area($0) ?? ui("Elsewhere")) }
         let shown = all.filter { query.isEmpty ? filter == .all || self.filter(of: $0) == filter : $0.matches(query) }
         var names: [String] = []
         for entry in shown where !names.contains(entry.group) { names.append(entry.group) }
@@ -148,11 +148,11 @@ struct CategoryLister {
     /// Second line of a row when the place alone does not say enough.
     func detail(_ item: Item) -> String? {
         if !play.isDone(item.id) {
-            if play.isPast(item), let mission = play.lastChance(item) { return "Gone after “\(mission.name)”" }
-            if let part = play.missedPart(before: item) { return "“\(part.title)” was missed" }
-            if play.isGone(item) { return "Missed" }
+            if play.isPast(item), let mission = play.lastChance(item) { return ui("Gone after “%@”", mission.name) }
+            if let part = play.missedPart(before: item) { return ui("“%@” was missed", part.title) }
+            if play.isGone(item) { return ui("Missed") }
             if let number = item.chapter, number > play.chapter, let chapter = data.chapter(number) {
-                return [item.region, "Opens in \(chapter.shortLabel)"].compactMap { $0 }.joined(separator: ". ")
+                return [item.region, ui("Opens in %@", chapter.shortLabel)].compactMap { $0 }.joined(separator: ". ")
             }
         }
         return item.region == nil ? item.kind ?? item.goal ?? item.location : nil

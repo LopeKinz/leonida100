@@ -133,18 +133,18 @@ struct SpokenMap: View {
             let marker = model.field.marker(of: node), isFound = node.found == 1, name = marker.name(data), kind = model.field.layer(of: node).name
             area
                 .accessibilityLabel(name == kind ? name : "\(name), \(kind)")
-                .accessibilityValue(isFound ? "Found" : node.missed == 1 ? "Missed" : "Open")
+                .accessibilityValue(isFound ? ui("Found") : node.missed == 1 ? ui("Missed") : ui("Open"))
                 .accessibilityAction { model.open(node) }
                 .accessibilityActions {
                     // One that stands for several entries has a tick for each of them on its card.
                     if let layer = marker.layer, data.items(at: marker.point).isEmpty {
-                        Button(isFound ? "Mark as open" : "Mark as found") { progress.tick(marker.point, layer: layer, data: data) }
+                        Button(isFound ? ui("Mark as open") : ui("Mark as found")) { progress.tick(marker.point, layer: layer, data: data) }
                     }
                 }
         } else {
             area
                 .accessibilityLabel("\(node.count) places")
-                .accessibilityValue("\(node.found) found" + (node.missed == 0 ? "" : ", \(node.missed) missed"))
+                .accessibilityValue(ui("%lld found", node.found) + (node.missed == 0 ? "" : ui(", %lld missed", node.missed)))
                 .accessibilityHint("Zooms in")
                 .accessibilityAction { model.open(node) }
         }

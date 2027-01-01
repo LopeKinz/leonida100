@@ -19,7 +19,7 @@ struct ProgressScreen: View {
                     .padding(.top, 12)
                     .accessibilityAddTraits(.isHeader)
             }
-            SegmentedSwitch(title: "Show", options: [(.checklist, "Checklist"), (.trophies, "Trophies")], selection: $page)
+            SegmentedSwitch(title: ui("Show"), options: [(.checklist, ui("Checklist")), (.trophies, ui("Trophies"))], selection: $page)
                 .padding(.horizontal, Space.margin)
                 .padding(.vertical, 14)
             if page == .checklist { ChecklistPage(data: data) } else { TrophiesPage(data: data) }
@@ -60,8 +60,8 @@ private struct ProgressHero: View {
 
     private func stats(_ play: Playthrough, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 8) {
-            stat("\(play.hoursToGo) h", "to go", alignment)
-            stat("\(play.earnedTrophies) of \(data.trophies.trophies.count)", "trophies", alignment)
+            stat(ui("%lld h", play.hoursToGo), ui("to go"), alignment)
+            stat(ui("%lld of %lld", play.earnedTrophies, data.trophies.trophies.count), "trophies", alignment)
         }
     }
 
@@ -114,7 +114,7 @@ private struct ChecklistPage: View {
 
     /// The fastest way has no finished categories, so those filters fall away.
     private var filters: [(value: Filter, name: String)] {
-        isFastest ? [(.open, "Open"), (.noSpares, "No spares")] : [(.all, "All"), (.open, "Open"), (.noSpares, "No spares"), (.done, "Done")]
+        isFastest ? [(.open, ui("Open")), (.noSpares, ui("No spares"))] : [(.all, ui("All")), (.open, ui("Open")), (.noSpares, ui("No spares")), (.done, ui("Done"))]
     }
 
     private var activeFilter: Filter { isFastest && filter != .noSpares ? .open : filter }
@@ -142,12 +142,12 @@ private struct ChecklistPage: View {
         let play = progress.play(data), shown = categories(activeFilter, play)
         FilterBar(options: filters.map { (value: $0.value, name: $0.name, count: categories($0.value, play).count) },
                   selection: Binding(get: { activeFilter }, set: { filter = $0 }))
-        FastestToggle(text: "Quickest gains first. Finished categories and entries you do not need are hidden.")
+        FastestToggle(text: ui("Quickest gains first. Finished categories and entries you do not need are hidden."))
             .padding(.top, 14)
         if shown.isEmpty {
             empty.padding(.top, Space.section)
         } else if isFastest {
-            ChecklistHeading(title: "Quickest first", detail: "\(play.hoursToGo) h to go")
+            ChecklistHeading(title: ui("Quickest first"), detail: ui("%lld h to go", play.hoursToGo))
             ForEach(quickestFirst(shown, play)) { CategoryRow(data: data, category: $0) }
         } else {
             ForEach(data.checklist.groups) { group in
@@ -162,14 +162,14 @@ private struct ChecklistPage: View {
 
     private func share(of group: CategoryGroup, _ play: Playthrough) -> String {
         let weight = data.checklist.categories.reduce(0) { $0 + ($1.group == group.id ? $1.weight : 0) }
-        return "\(Int(play.fraction(ofGroup: group.id) * 100 + 1e-6))% done, \(weight)% of the total"
+        return ui("%lld%% done, %lld%% of the total", Int(play.fraction(ofGroup: group.id) * 100 + 1e-6), weight)
     }
 
     @ViewBuilder private var empty: some View {
         if activeFilter == .done {
-            EmptyHint(title: "Nothing complete yet", text: "A category moves here once you have as many as it needs.", symbol: "flag.checkered")
+            EmptyHint(title: ui("Nothing complete yet"), text: ui("A category moves here once you have as many as it needs."), symbol: "flag.checkered")
         } else {
-            EmptyHint(title: "Nothing open", text: "Every category here is complete.", symbol: "checkmark.circle.fill")
+            EmptyHint(title: ui("Nothing open"), text: ui("Every category here is complete."), symbol: "checkmark.circle.fill")
         }
     }
 }

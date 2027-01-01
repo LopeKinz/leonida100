@@ -76,7 +76,7 @@ struct CategoryCounter: View {
     }
 
     private var note: String {
-        if !isComplete, let spare = category.spare, let total = category.total, spare > 0 { return "\(spare) of \(total) are spare" }
+        if !isComplete, let spare = category.spare, let total = category.total, spare > 0 { return ui("%lld of %lld are spare", spare, total) }
         return category.status(value)
     }
 
@@ -92,12 +92,12 @@ struct CategoryCounter: View {
     @ViewBuilder private var stepper: some View {
         if category.id == "story" {
             // A number without ticks would leave Now and Story behind.
-            Button { router.sheet = .position } label: { pill("Set position") }.buttonStyle(StepButtonStyle())
+            Button { router.sheet = .position } label: { pill(ui("Set position")) }.buttonStyle(StepButtonStyle())
         } else {
             HStack(spacing: 0) {
-                stepButton("One less", "minus", -1).disabled(value == 0)
+                stepButton(ui("One less"), "minus", -1).disabled(value == 0)
                 Rectangle().fill(Color.inkSecondary.opacity(0.25)).frame(width: 1, height: 44)
-                stepButton("One more", "plus", 1).disabled(value >= category.total ?? .max)
+                stepButton(ui("One more"), "plus", 1).disabled(value >= category.total ?? .max)
             }
             .background(.surface, in: Capsule())
         }
@@ -128,7 +128,7 @@ struct CategoryCounter: View {
         .buttonStyle(StepButtonStyle())
         .buttonRepeatBehavior(.enabled)
         .disabled(step < 0 && value == 0)
-        .accessibilityLabel((step < 0 ? "Take off " : "Add ") + category.amountText(abs(step)))
+        .accessibilityLabel((step < 0 ? ui("Take off ") : ui("Add ")) + category.amountText(abs(step)))
         .accessibilityValue(category.amountText(value))
     }
 
@@ -137,7 +137,7 @@ struct CategoryCounter: View {
             typed = value == 0 ? "" : "\(value)"
             isTyping = true
         } label: {
-            pill("Set amount")
+            pill(ui("Set amount"))
         }
         .buttonStyle(StepButtonStyle())
     }
@@ -145,7 +145,7 @@ struct CategoryCounter: View {
     private func saveTyped() {
         guard let amount = Int(typed.filter(\.isNumber).prefix(9)), amount != value else { return }
         withAnimation(.snappy(duration: 0.35)) {
-            progress.undoable("Set to \(category.amountText(amount))") { progress.setCount(amount, for: category) }
+            progress.undoable(ui("Set to %@", category.amountText(amount))) { progress.setCount(amount, for: category) }
         }
     }
 }
