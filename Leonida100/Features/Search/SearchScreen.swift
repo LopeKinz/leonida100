@@ -50,7 +50,7 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.page, for: .navigationBar)
-        .searchable(text: $query, placement: placement, prompt: "Missions, items, places")
+        .searchable(text: $query, placement: placement, prompt: "Missions, items, places, safe codes")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember() }
         .onChange(of: router.paths[.search]?.isEmpty) { _, isEmpty in if isEmpty == false { remember() } }
@@ -104,7 +104,10 @@ struct SearchScreen: View {
     }
 
     private func open(_ hit: SearchHit) {
-        if let route = hit.route {
+        if let id = hit.markerID {
+            remember()
+            router.showOnMap(.stops([id], selected: id))
+        } else if let route = hit.route {
             router.open(route)
         } else {
             remember()
@@ -122,6 +125,7 @@ struct HitRow: View {
 
     private var isDone: Bool {
         let play = progress.play(data)
+        if let id = hit.markerID, let marker = data.marker(id) { return play.isFound(marker.point) }
         switch hit.route {
         case .mission(let id): return hit.kind == .missions && play.isDone(id)
         case .item(let id): return play.isDone(id)
@@ -195,8 +199,8 @@ struct HitRow: View {
             if let category = data.category(ofItem: id) { SymbolDisc(category, data: data, size: 40) }
         case .trophy: disc("trophy.fill")
         case .missable: disc("hourglass")
-        case .flowchart, .roadmap: disc("arrow.triangle.branch")
-        case nil: disc("mappin")
+        case .flowchart, .roadmap, .chapterPlan, .missionGuide: disc("arrow.triangle.branch")
+        case nil: disc(hit.kind == .eggs ? "sparkles" : hit.markerID == nil ? "mappin" : "lock.fill")
         }
     }
 

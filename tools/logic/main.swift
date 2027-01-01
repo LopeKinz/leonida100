@@ -54,6 +54,17 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     store.flush()
     let again = ProgressStore(fileURL: file); check(again.profiles == store.profiles.map { var p = $0; p.created = again.profiles.first { $0.id == p.id }!.created; return p } && again.activeID == store.activeID, "reload from disk is identical")
     let export = try store.exportFile(); store.delete(store.activeID); check(store.profiles.count == 1, "profile deleted")
+    do {
+        let local = store.active
+        var incoming = local
+        incoming.checked = ["new-tick"]
+        let added = Profile(name: local.name)
+        let url = file.deletingLastPathComponent().appendingPathComponent("review-\(UUID()).json")
+        try ProgressFile(activeID: added.id, profiles: [incoming, added]).encoded(readable: true).write(to: url)
+        let preview = try store.previewImport(url)
+        check(store.active == local && store.profiles.count == 1 && preview.active.id == added.id, "reviewing a backup does not change the active playthrough")
+        check(preview.changes[0].removed == local.checked.count && preview.changes[0].added == 1 && preview.changes[1].previousName == nil, "backup compares ticks by profile id, even with identical names")
+    }
     let n = try store.importFile(export); check(n == 2 && store.profiles.count == 2, "import restores both profiles")
     store.flush(); try Data("broken".utf8).write(to: file); let rescued = ProgressStore(fileURL: file); rescued.flush()
     check(rescued.profiles.count == 1 && (try! FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)).contains { $0.contains("unreadable") && $0.hasPrefix(file.deletingPathExtension().lastPathComponent) }, "unreadable file is kept aside")
@@ -273,6 +284,55 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent("leonid
     let quest = data.items(in: "optional").first { $0.points?.first?.hasPrefix("map-quest-") == true }!
     store.toggle(data.markers(of: quest)[0].point, layer: data.layer("side_quests")!, data: data)
     check(play.isDone(quest.id) && store.active.counts["optional"] == quest.amount ?? 1, "a side quest can be ticked on the map: \(quest.title)")
+
+    print("live mission guide and chapter plan")
+    store.reset()
+    let lab = data.mission("m05-lab-fees")!
+    store.startMission(lab, data: data)
+    check(play.activeMission == nil && ChapterPlan(play: play).stops.isEmpty, "no locked guide or free roam in the prologue")
+    arrive(at: lab.id)
+    store.startMission(lab, data: data)
+    let guide = MissionGuide(play)!
+    check(!play.isDone(lab.id) && guide.linked.map(\.point.code).contains("0420"), "the active guide keeps the leading zero without completing the mission")
+    let explicit = Set(guide.linked.compactMap(\.point.id))
+    check(!guide.nearby.isEmpty && guide.nearby.flatMap(\.markers).allSatisfy {
+        !explicit.contains($0.point.id!) && StoryRoute.distance($0.position, lab.location!.point) * MapDistance.metres <= 300
+    }, "nearby finds are within 300 m and separate from mission pins")
+    let backup = try store.exportFile()
+    store.stopMission()
+    check(play.activeMission == nil && !play.isDone(lab.id), "stopping a guide does not finish it")
+    try store.importFile(backup)
+    check(play.activeMission?.id == lab.id, "backup restores the guide")
+    store.undoable("finished") { store.toggle(lab, data: data) }
+    check(play.activeMission == nil, "finishing clears the active guide")
+    store.undoLast()
+    check(play.activeMission?.id == lab.id, "undo restores the active guide")
+    arrive(at: "m32-afternoon-delight")
+    let bowling = data.item("optional-hit-kingpin-bowling")!
+    store.startMission(bowling, data: data)
+    check(play.activeQuest?.id == bowling.id && MissionGuide(play)?.linked.contains { $0.point.code == "0300" } == true, "side jobs have their own guides and codes")
+    let coded = ChapterPlan(play: play, from: MissionGuide(play)?.start, focus: .codes)
+    check(!coded.stops.isEmpty && coded.stops.allSatisfy { $0.marker.point.code != nil }, "safe trip only offers known combinations")
+    if let stop = coded.stops.first {
+        store.toggle(stop.marker.point, layer: stop.marker.layer, data: data)
+        check(!ChapterPlan(play: play, from: coded.start, focus: .codes).stops.contains { $0.id == stop.id }, "found safe drops out of the plan")
+    }
+    store.setMissed([bowling.id], true)
+    check(play.activeQuest == nil, "missed quest stops the guide")
+    arrive(at: swamped.id)
+    let urgent = ChapterPlan(play: play)
+    check(urgent.stops.first?.item?.id == bell.id, "Ring the Bell comes first before Swamped")
+    check(urgent.stops.count <= 12 && Set(urgent.stops.map(\.id)).count == urgent.stops.count, "each pin is one stop")
+    store.setMissed([bell.id], true)
+    check(!ChapterPlan(play: play).stops.contains { $0.item?.id == bell.id }, "missed errands are skipped")
+    for c in data.checklist.categories where c.id != "flamingos" { store.setCount(c.required, for: c) }
+    store.setCount(99, for: data.category("flamingos")!)
+    let remainingPlan = ChapterPlan(play: play, focus: .checklist, radius: 30000)
+    check(remainingPlan.stops.count == 1 && remainingPlan.stops.first?.item?.id.hasPrefix("flamingos-") == true, "manual 99/100 leaves one flamingo in the plan")
+    arrive(at: "m85-bird-in-the-hand")
+    check(!play.canRoam && ChapterPlan(play: play).stops.isEmpty, "no free roam in the forced sequence after Sunset")
+    arrive(at: "m90-protective-custody")
+    check(play.canRoam, "free roam returns before Protective Custody")
 
     print("100 percent")
     store.select(store.profiles[0].id); store.reset(); store.currentChapter = 5

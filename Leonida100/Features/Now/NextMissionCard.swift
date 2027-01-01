@@ -12,6 +12,9 @@ struct NextMissionCard: View {
         let play = progress.play(data), endsChapter = play.endsChapter(mission)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
+                if play.activeMission?.id == mission.id {
+                    Label("In progress", systemImage: "play.fill").font(.subheadline.weight(.bold)).foregroundStyle(.go)
+                }
                 name
                 facts(endsChapter: endsChapter).padding(.top, 8)
                 if !endsChapter { closing(play.lost(byStarting: mission).map { "“\($0.title)”" }) }
@@ -21,6 +24,9 @@ struct NextMissionCard: View {
             buttons
                 .padding(.horizontal, Space.margin)
                 .padding(.top, 12)
+            MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
+                .padding(.horizontal, Space.margin)
+                .padding(.top, 10)
                 .padding(.bottom, 16)
         }
         .padding(.top, 12)

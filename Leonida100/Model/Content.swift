@@ -107,6 +107,9 @@ struct Item: Decodable, Identifiable, Sendable {
     /// Map points showing this entry, and whole map layers for sets, species and models.
     let points: [String]?
     let layers: [String]?
+    let guidePoints: [String]?
+    let guideCodes: [String]?
+    let trivia: [String]?
 }
 
 // MARK: - Story
@@ -122,6 +125,7 @@ struct Chapter: Decodable, Identifiable, Sendable {
     let name: String
     /// Name of the mission that ends the chapter's free roam.
     let pointOfNoReturn: String?
+    let freeRoamReturnsAfter: String?
     let note: String?
     /// Where the chapter is based, and the road from there to the next chapter ([x, y] pairs).
     let place: MapSpot?
@@ -157,6 +161,9 @@ struct Mission: Decodable, Identifiable, Sendable {
     let unlocks: [String]?
     /// Things to grab or do around this mission that cannot be done later.
     let missables: [String]?
+    let guidePoints: [String]?
+    let guideCodes: [String]?
+    let trivia: [String]?
     /// Only for missions that end a chapter's free roam.
     let loses: [String]?
     let keeps: [String]?
@@ -335,6 +342,7 @@ struct FlowEdge: Decodable, Sendable {
 
 /// A place copied from an existing map point (the data check rejects invented coordinates).
 struct MapSpot: Decodable, Hashable, Sendable {
+    var point: CGPoint { CGPoint(x: x, y: y) }
     let x: Double
     let y: Double
     let label: String
@@ -382,6 +390,7 @@ struct MapLayerInfo: Decodable, Identifiable, Sendable {
     let count: Int
     var id: String { key }
 
+    static let safes = "native_keypad_safes"
     var isWildlife: Bool { group == "wildlife" }
     var isVehicleSpawn: Bool { group.hasPrefix("native_vehicle_") }
 }
@@ -408,5 +417,24 @@ struct MapPoint: Decodable, Sendable {
     let y: Double
     let desc: String?
     let code: String?
+    var codeStatus: String?
     let images: [String]?
+}
+
+extension MapPoint {
+    /// A reported combination can differ between playthroughs. Keep leading zeros and alternatives intact.
+    var safeCodeLabel: String {
+        switch codeStatus {
+        case "fixed": return "Safe code"
+        case "reported": return "Reported code · may vary"
+        case "possible": return "Possible codes"
+        case "dynamic": return "Code set in game"
+        case "none": return "No code configured"
+        default: return code == nil ? "Code unknown" : "Safe code"
+        }
+    }
+
+    var safeCodeSummary: String {
+        code.map { safeCodeLabel + " · " + $0 } ?? safeCodeLabel
+    }
 }

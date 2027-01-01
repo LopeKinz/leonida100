@@ -36,6 +36,10 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, in English. No 
 Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story missions and the 55 trophies (achievements on Xbox).
 
 - **Your next step.** The next mission, where it starts, what to finish first and which side quests are open. Already playing? Pick your last mission and the app catches up.
+- **In a mission.** Tap **Start mission guide** on Now, a ready mission or an open side quest. It stays pinned to your playthrough until you finish it or tap **Stop guide**. Mission codes, finds and tips are separate from optional places within 300 m of the starting pin.
+- **Chapter plan.** In free roam, Now suggests up to 12 stops around a mission or errand. Pick a starting point, radius and filter, then open the route on the map. The plan considers your ticks, counters, missed tasks and prerequisites. Distances are straight lines. Calls, equipment and in-game conditions still matter.
+- **Safe codes.** Search by name, area or combination, including leading zeros. The map distinguishes configured codes, possible combinations and player reports. A code set in game may require a local clue. A safe with no configured code may have other access requirements.
+- **Review a backup.** Before import or restore, compare changes for each playthrough and check the resulting active chapter, mission, safes and open deadlines. This reads Leonida backups only.
 - **A warning in time.** Every point of no return lists what you lose and what you keep, and tells you when a separate save is worth it. Missed something anyway? Mark it: it leaves your plan but stays on record.
 - **The whole map.** More than 19,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
 - **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.

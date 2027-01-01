@@ -116,7 +116,3 @@ private extension MapCamera {
     /// The same picture in a frame that is taller at the top.
     func raised(by points: CGFloat) -> MapCamera { MapCamera(x: x, y: y - points / 2 / scale, zoom: zoom) }
 }
-
-extension MapSpot {
-    var point: CGPoint { CGPoint(x: x, y: y) }
-}

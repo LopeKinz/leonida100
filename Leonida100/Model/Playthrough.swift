@@ -100,6 +100,12 @@ struct Playthrough {
         return opens <= chapter
     }
 
+    func isReachable(_ item: Item) -> Bool {
+        guard item.chapter == nil && item.unlockedBy == nil else { return isAvailable(item) }
+        // Most collectibles do not say when they open: those are there from the start.
+        return !isDone(item.id) && !isGone(item) && (item.after.map(isDone) ?? true)
+    }
+
     /// The mission that ends this chance; without an exact one, the point of no return of its chapter.
     func lastChance(_ missable: Missable) -> Mission? {
         data.mission(missable.before) ?? missable.chapter.flatMap { data.missions(in: $0).first(where: endsChapter) }
@@ -277,7 +283,7 @@ struct Playthrough {
 
     /// Open markers around a place that still count: nothing the checklist has enough of or that opens in a later chapter.
     func openSpots(near place: MapSpot, within metres: Double = 250) -> Int {
-        guard chapter > 0 else { return 0 }  // no free roam in the Prologue
+        guard canRoam else { return 0 }
         let wanted = Set(data.checklist.categories.filter { $0.group == "exploration" && !isComplete($0) && ($0.unlockChapter ?? 0) <= chapter }.map(\.id))
         let radius = metres / MapDistance.metres
         return (data.map?.layers ?? []).reduce(0) { sum, layer in
@@ -288,9 +294,9 @@ struct Playthrough {
 
     /// A find that still moves a counter: for its entry, for one it hosts or for the set its layer is. A pool table without an opponent does not.
     private func counts(_ point: MapPoint, in layer: MapLayerInfo) -> Bool {
-        if let item = data.item(of: point) { return item.amount != 0 && !isGone(item) }
+        if let item = data.item(of: point) { return item.amount != 0 && isReachable(item) }
         let hosted = data.items(at: point)
-        return hosted.isEmpty ? layer.collectible && data.album(layer) != nil : hosted.contains { $0.amount != 0 }
+        return hosted.isEmpty ? layer.collectible && data.album(layer) != nil : hosted.contains { $0.amount != 0 && isReachable($0) }
     }
 }
 

@@ -17,33 +17,75 @@ private struct Outcome {
     let text: String
 }
 
-private extension ProgressStore {
-    func load(backup url: URL, success: String) -> Outcome {
+private struct BackupReview {
+    var preview: ProgressStore.ImportPreview?
+    var date: Date?
+    var outcome: Outcome?
+
+    @MainActor mutating func open(_ url: URL, date: Date? = nil, progress: ProgressStore) {
+        self.date = date
         do {
-            let count = try importFile(url)
-            return Outcome(title: success, text: "\(count == 1 ? "1 playthrough was" : "\(count) playthroughs were") loaded. How it was before is kept under Automatic backups.")
+            preview = try progress.previewImport(url)
         } catch {
             let code = (error as? CocoaError)?.code
             let text = error is DecodingError || code == .fileReadCorruptFile ? "This is not a backup from this app, or a newer version of the app made it."
                 : code == .fileReadTooLarge ? "The file is too large to be a backup from this app." : "The file could not be opened."
-            return Outcome(title: "Nothing was changed", text: text)
+            outcome = Outcome(title: "Nothing was changed", text: text)
         }
     }
 }
 
-private extension View {
-    func outcomeAlert(_ outcome: Binding<Outcome?>) -> some View {
-        alert(outcome.wrappedValue?.title ?? "", isPresented: Binding(get: { outcome.wrappedValue != nil }, set: { if !$0 { outcome.wrappedValue = nil } }),
-              presenting: outcome.wrappedValue) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { Text($0.text) }
+private struct BackupDialogs: View {
+    let data: GameData
+    @Binding var review: BackupReview
+    var onLoad: () -> Void = {}
+    @Environment(ProgressStore.self) private var progress
+
+    var body: some View {
+        let title = review.date.map { "Restore backup from \($0.formatted(.appDate))?" } ?? "Import this backup?"
+        ZStack {
+            Color.clear.alert(title, isPresented: Binding(get: { review.preview != nil }, set: { if !$0 { review.preview = nil } }),
+                              presenting: review.preview) { preview in
+                Button(review.date == nil ? "Import" : "Restore", role: .destructive) {
+                    let count = progress.importFile(preview)
+                    review.outcome = Outcome(title: review.date == nil ? "Backup imported" : "Backup restored",
+                                             text: "\(count == 1 ? "1 playthrough was" : "\(count) playthroughs were") loaded. Your previous progress is under Automatic backups.")
+                    onLoad()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(verbatim: summary($0)) }
+            Color.clear.alert(review.outcome?.title ?? "", isPresented: Binding(get: { review.outcome != nil }, set: { if !$0 { review.outcome = nil } }),
+                              presenting: review.outcome) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0.text) }
+        }
+    }
+
+    private func summary(_ preview: ProgressStore.ImportPreview) -> String {
+        let play = Playthrough(data: data, profile: preview.active)
+        let chapter = data.chapter(play.chapter)?.shortLabel ?? "Chapter \(play.chapter)"
+        let safes = data.points[MapLayerInfo.safes] ?? []
+        let changes = preview.changes.map { change in
+            guard let old = change.previousName else { return "New playthrough “\(change.name)” with \(tickCount(change.added))." }
+            let name = old == change.name ? old : "\(old) → \(change.name)"
+            return "“\(name)” gains \(tickCount(change.added)) and loses \(change.removed)."
+        }
+        let deadlines = play.deadlines.count
+        let guide = play.activeMission?.name ?? play.activeQuest?.title
+        return "Active afterwards\n\(play.profile.name) · \(chapter) · \(play.percentDone)%\n"
+            + "\(play.storyDone)/\(data.missions.count) missions · \(safes.filter(play.isFound).count)/\(safes.count) safes\n"
+            + (guide.map { "In progress · " + $0 + "\n" } ?? "")
+            + (deadlines == 1 ? "1 open deadline" : "\(deadlines) open deadlines")
+            + "\n\n" + changes.joined(separator: "\n")
+            + "\n\nThis replaces matching playthroughs and keeps all others. Your progress is backed up first."
     }
 }
 
 struct BackupSection: View {
+    let data: GameData
     @Environment(ProgressStore.self) private var progress
     @State private var isImporting = false
-    @State private var outcome: Outcome?
+    @State private var review = BackupReview()
 
     var body: some View {
         Section {
@@ -53,12 +95,12 @@ struct BackupSection: View {
             Button { isImporting = true } label: { Label("Import a backup", systemImage: "square.and.arrow.down") }
                 .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
                     switch result {
-                    case .success(let url): outcome = progress.load(backup: url, success: "Backup imported")
-                    case .failure: outcome = Outcome(title: "Nothing was changed", text: "The file could not be opened.")
+                    case .success(let url): review.open(url, progress: progress)
+                    case .failure: review.outcome = Outcome(title: "Nothing was changed", text: "The file could not be opened.")
                     }
                 }
-                .outcomeAlert($outcome)
-            NavigationLink { BackupsScreen() } label: { Label("Automatic backups", systemImage: "clock.arrow.circlepath") }
+                .background { BackupDialogs(data: data, review: $review) }
+            NavigationLink { BackupsScreen(data: data) } label: { Label("Automatic backups", systemImage: "clock.arrow.circlepath") }
         } header: {
             SettingsHeader("Backup")
         } footer: {
@@ -69,20 +111,20 @@ struct BackupSection: View {
 
 /// Copies the app made by itself before a big change.
 private struct BackupsScreen: View {
+    let data: GameData
     @Environment(ProgressStore.self) private var progress
     @State private var backups: [ProgressStore.Backup]?
-    @State private var restoring: ProgressStore.Backup?
-    @State private var outcome: Outcome?
+    @State private var review = BackupReview()
 
     var body: some View {
         List {
             if let backups, !backups.isEmpty {
                 Section {
                     ForEach(backups) { backup in
-                        Button { restoring = backup } label: { row(backup) }
+                        Button { review.open(backup.url, date: backup.date, progress: progress) } label: { row(backup) }
                     }
                 } footer: {
-                    SettingsNote("The app keeps the newest 8 copies. Tap one to restore it.")
+                    SettingsNote("The app keeps the newest 8 copies. Tap one to review it before restoring.")
                 }
                 .listRowBackground(Color.surface)
                 .listRowSeparatorTint(.hairline)
@@ -94,18 +136,7 @@ private struct BackupsScreen: View {
             }
         }
         .pageBackground()
-        .outcomeAlert($outcome)
-        .background {
-            Color.clear.alert("Restore this backup?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { backup in
-                Button("Restore") {
-                    outcome = progress.load(backup: backup.url, success: "Backup restored")
-                    backups = progress.backups()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { backup in
-                Text("Its playthroughs go back to \(backup.date.formatted(.appDate)). Playthroughs you made later stay. Your current state is saved as a backup first.")
-            }
-        }
+        .background { BackupDialogs(data: data, review: $review) { backups = progress.backups() } }
         .navigationTitle("Automatic backups")
         .navigationBarTitleDisplayMode(.inline)
         .task { backups = progress.backups() }

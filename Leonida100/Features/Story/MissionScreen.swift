@@ -22,6 +22,11 @@ struct MissionScreen: View {
             if play.endsChapter(mission) || mission.loses?.isEmpty == false {
                 NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 26)
             }
+            if !isDone && isReady {
+                MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
+                    .padding(.horizontal, Space.margin)
+                    .padding(.top, 16)
+            }
             PreparationSection(data: data, mission: mission)
             MissionStorySection(mission: mission, decisions: data.decisions(in: mission), isOpen: play.hasReached(mission), isRevealed: $showsSpoilers)
             AfterwardsSection(data: data, mission: mission)
@@ -38,6 +43,25 @@ struct MissionScreen: View {
 
     private var sources: [String] {
         distinct(mission.sources + data.decisions(in: mission).flatMap(\.sources))
+    }
+}
+
+struct MissionGuideButton: View {
+    let id: String
+    let start: () -> Void
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let isActive = progress.active.activeMissionID == id
+        Button {
+            start()
+            if progress.active.activeMissionID == id { router.open(.missionGuide) }
+        } label: {
+            Label(isActive ? "Mission guide" : "Start mission guide", systemImage: isActive ? "book.fill" : "play.fill")
+        }
+        .buttonStyle(.secondary)
+        .accessibilityHint(isActive ? "Opens the current guide" : "Pins this mission to Now and opens the guide")
     }
 }
 

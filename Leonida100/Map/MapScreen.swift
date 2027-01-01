@@ -66,6 +66,8 @@ struct MapScreen: View {
             model.show(focus, data: data)
         }
         // The way out to the whole state without a second finger.
+        .onChange(of: progress.activeID) { if case .stops = model.focus { model.leaveFocus() } }
+        .onChange(of: profile.currentChapter) { if case .stops = model.focus { model.leaveFocus() } }
         .onChange(of: router.scrollToTop[.map]) { model.showWholeState() }
         .task(id: FieldKey(data: ObjectIdentifier(data), layers: model.layers(data), focus: model.focus, hideFound: model.hideFound,
                            checked: profile.checked, missed: profile.missed, chapter: profile.currentChapter)) {
@@ -112,6 +114,7 @@ private struct MapControls: View {
         case .mission(let id): return data.mission(id)?.name ?? "Mission"
         case .missable(let id): return data.missable(id)?.title ?? "Entry"
         case .place(let name): return name
+        case .stops(let ids, _): return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? "Place" : "Chapter plan"
         }
     }
 

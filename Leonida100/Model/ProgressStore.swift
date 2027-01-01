@@ -11,6 +11,7 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     var missed: Set<String> = []
     var counts: [String: Int] = [:]
     var currentChapter = 0
+    var activeMissionID: String?
     var created = Date()
 
     init(name: String) { self.name = name }
@@ -25,7 +26,22 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         // Files can be edited by hand: absurd numbers would overflow in the arithmetic later.
         counts = (try c.decodeIfPresent([String: Int].self, forKey: .counts) ?? [:]).mapValues { min(max($0, 0), 1_000_000_000) }
         currentChapter = max(0, try c.decodeIfPresent(Int.self, forKey: .currentChapter) ?? 0)
+        activeMissionID = try c.decodeIfPresent(String.self, forKey: .activeMissionID)
         created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date()
+    }
+}
+
+extension Playthrough {
+    /// Old backups and updated prerequisites can leave a guide that no longer applies.
+    var activeMission: Mission? {
+        guard let mission = data.mission(profile.activeMissionID), !isDone(mission.id), isReady(mission) else { return nil }
+        return mission
+    }
+
+    var activeQuest: Item? {
+        guard let id = profile.activeMissionID, data.category(ofItem: id)?.id == "optional",
+              let quest = data.item(id), isAvailable(quest) else { return nil }
+        return quest
     }
 }
 
@@ -120,6 +136,24 @@ final class ProgressStore {
         set { if newValue != active.currentChapter { change { $0.currentChapter = newValue } } }
     }
 
+    func startMission(_ mission: Mission, data: GameData) { startMission(id: mission.id, data: data) }
+    func startMission(_ quest: Item, data: GameData) { startMission(id: quest.id, data: data) }
+
+    private func startMission(id: String, data: GameData) {
+        guard active.activeMissionID != id else { return }
+        var candidate = active
+        candidate.activeMissionID = id
+        let play = Playthrough(data: data, profile: candidate)
+        guard play.activeMission != nil || play.activeQuest != nil else { return }
+        self.data = data
+        change { $0.activeMissionID = id }
+    }
+
+    func stopMission() {
+        guard active.activeMissionID != nil else { return }
+        change { $0.activeMissionID = nil }
+    }
+
     /// The chapter follows from the last tick, so that tick can still be undone (together with this).
     func moveOn(to chapter: Int) {
         profiles[index].currentChapter = chapter
@@ -131,6 +165,14 @@ final class ProgressStore {
         let i = index
         edit(&profiles[i])
         if !profiles[i].missed.isDisjoint(with: profiles[i].checked) { profiles[i].missed.subtract(profiles[i].checked) }
+        if let id = profiles[i].activeMissionID {
+            if profiles[i].checked.contains(id) || profiles[i].missed.contains(id) {
+                profiles[i].activeMissionID = nil
+            } else if let data {
+                let play = Playthrough(data: data, profile: profiles[i])
+                if play.activeMission == nil && play.activeQuest == nil { profiles[i].activeMissionID = nil }
+            }
+        }
         if undo != nil { undo = nil }
         save()
     }
@@ -160,12 +202,21 @@ final class ProgressStore {
     /// that entry. One copy of a magazine is enough, a court with several hoops needs all of them.
     func adoptMarkerTicks(_ data: GameData) {
         self.data = data
+        guard let updated = matchingMarkerTicks(in: profiles, data: data) else { return }
+        backUp("before-new-map-data")
+        profiles = updated
+        undo = nil  // it would take the finds away again
+        save()
+    }
+
+    /// Also used on a copy so a preview of an older backup reflects the current map.
+    private func matchingMarkerTicks(in profiles: [Profile], data: GameData) -> [Profile]? {
         let finds = profiles.map { profile in
             Dictionary(profile.checked.compactMap(data.entry(ofMarker:)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }).values
                 .filter { ($0.amount ?? 1) < 2 || ($0.points ?? []).allSatisfy(profile.checked.contains) }
         }
-        guard finds.contains(where: { !$0.isEmpty }) else { return }
-        backUp("before-new-map-data")
+        guard finds.contains(where: { !$0.isEmpty }) else { return nil }
+        var profiles = profiles
         for (i, items) in finds.enumerated() {
             for item in items {
                 profiles[i].checked.subtract(item.points ?? [])
@@ -177,8 +228,7 @@ final class ProgressStore {
                 profiles[i].counts[target] = max(profiles[i].counts[target] ?? 0, ticked(for: target, by: profiles[i], data: data))
             }
         }
-        undo = nil  // it would take the finds away again
-        save()
+        return profiles
     }
 
     /// What the ticked entries add up to for a category, with those of others that count for it as well.
@@ -240,6 +290,7 @@ final class ProgressStore {
         guard let chapter = missions.map(\.chapter).max() else { return }
         backUp("before-catch-up")
         change { profile in
+            profile.activeMissionID = nil
             profile.checked.formUnion(missions.map(\.id))
             countMissions(of: &profile, data: data)
             let isFinished = data.missions(in: chapter).allSatisfy { profile.checked.contains($0.id) }
@@ -250,6 +301,7 @@ final class ProgressStore {
     func reset() {
         backUp("before-reset")
         change { profile in
+            profile.activeMissionID = nil
             profile.checked = []
             profile.missed = []
             profile.counts = [:]
@@ -383,10 +435,14 @@ final class ProgressStore {
         return url
     }
 
-    /// Imports a backup: profiles with the same id are replaced, new ones are added.
-    /// Returns the number of imported profiles.
-    @discardableResult
-    func importFile(_ url: URL) throws -> Int {
+    struct ImportPreview {
+        fileprivate let file: ProgressFile
+        let active: Profile
+        let changes: [(name: String, previousName: String?, added: Int, removed: Int)]
+    }
+
+    /// Keep the decoded file through confirmation. A provider URL might no longer be readable by then.
+    func previewImport(_ url: URL) throws -> ImportPreview {
         #if canImport(Darwin)
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -394,6 +450,25 @@ final class ProgressStore {
         let body = try Data(contentsOf: url, options: .mappedIfSafe)
         guard body.count <= 5_000_000 else { throw CocoaError(.fileReadTooLarge) }
         let incoming = try ProgressFile.read(body)
+        guard Set(incoming.profiles.map(\.id)).count == incoming.profiles.count else { throw CocoaError(.fileReadCorruptFile) }
+        let updated = data.flatMap { matchingMarkerTicks(in: incoming.profiles, data: $0) } ?? incoming.profiles
+        let selected = updated.first { $0.id == incoming.activeID } ?? profiles.first { $0.id == incoming.activeID }
+            ?? updated.first { $0.id == activeID } ?? active
+        let changes = updated.map { profile in
+            let previous = profiles.first { $0.id == profile.id }
+            let old = previous?.checked ?? []
+            return (profile.name, previous?.name, profile.checked.subtracting(old).count, old.subtracting(profile.checked).count)
+        }
+        return ImportPreview(file: incoming, active: selected, changes: changes)
+    }
+
+    @discardableResult
+    func importFile(_ url: URL) throws -> Int { importFile(try previewImport(url)) }
+
+    /// Profiles with the same id are replaced, new ones are added.
+    @discardableResult
+    func importFile(_ preview: ImportPreview) -> Int {
+        let incoming = preview.file
         backUp("before-import")
         undo = nil
         for profile in incoming.profiles {

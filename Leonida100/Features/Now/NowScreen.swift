@@ -9,12 +9,19 @@ struct NowScreen: View {
     @State private var topInset: CGFloat = 59
 
     var body: some View {
-        let profile = progress.active, next = progress.play(data).nextMissions
+        let play = progress.play(data), profile = play.profile
+        let next = play.activeMission.map { active in [active] + play.nextMissions.filter { $0.id != active.id } } ?? play.nextMissions
         let isFresh = profile.checked.isEmpty && profile.counts.values.allSatisfy { $0 == 0 }
         RootPage(tab: .now, hasHero: true) {
             NowHero(data: data, isStoryDone: next.isEmpty, topInset: topInset)
             if progress.saveError != nil { SaveWarning() }
             if isFresh { PositionOffer().transition(.opacity) }
+            if let quest = play.activeQuest {
+                Button { router.open(.missionGuide) } label: { Label("In progress · " + quest.title, systemImage: "play.fill") }
+                    .buttonStyle(.primary)
+                    .padding(.horizontal, Space.margin)
+                    .padding(.vertical, 10)
+            }
             if let mission = next.first {
                 ZStack(alignment: .top) {
                     NextMissionCard(data: data, mission: mission)
@@ -25,6 +32,12 @@ struct NowScreen: View {
                 AlsoPossible(data: data, missions: Array(next.dropFirst()))
             } else {
                 AfterStoryCard(data: data).padding(.top, 8)
+            }
+            if play.canRoam {
+                Button { router.open(.chapterPlan) } label: { Label("Chapter plan", systemImage: "map.fill") }
+                    .buttonStyle(.secondary)
+                    .padding(.horizontal, Space.margin)
+                    .padding(.top, 16)
             }
             BeforeYouGo(data: data)
             ChoicesAhead(data: data, missions: next)

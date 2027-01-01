@@ -11,6 +11,8 @@ enum Route: Hashable, Codable {
     case trophy(String)
     /// The way to the platinum trophy, step by step.
     case roadmap
+    case chapterPlan
+    case missionGuide
     case flowchart(chapter: Int)
 }
 
@@ -22,6 +24,8 @@ enum MapFocus: Hashable, Codable {
     case missable(String)
     /// A name on the map; the player's own layers stay.
     case place(String)
+    /// Exact pins for a chapter trip or a search result.
+    case stops([String], selected: String?)
 }
 
 enum AppSheet: Hashable, Identifiable {

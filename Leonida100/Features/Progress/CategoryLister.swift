@@ -74,11 +74,11 @@ struct CategoryLister {
     /// way from one to the next, then what opens later.
     func fastest(from here: CGPoint?) -> [CategoryEntryGroup] {
         let open = needed.filter { !play.isDone($0.id) && !play.isGone($0) }
-        let later = open.filter { !isReachable($0) }.enumerated()
+        let later = open.filter { !play.isReachable($0) }.enumerated()
             .sorted { ($0.element.chapter ?? 0, $0.offset) < ($1.element.chapter ?? 0, $1.offset) }.map(\.element)
         var missing = category.required - play.count(category)
         var entries: [CategoryEntry] = []
-        let ordered = route(open.filter(isReachable), from: here) + later
+        let ordered = route(open.filter(play.isReachable), from: here) + later
         for item in ordered.filter({ $0.amount == 0 }) + ordered.filter({ $0.amount != 0 }) {
             guard missing > 0 else { break }
             missing -= item.amount ?? 1
@@ -89,7 +89,7 @@ struct CategoryLister {
 
     /// Open entries with a marker that can be done now, in list order.
     var candidates: [Item] {
-        let ready = needed.filter { isReachable($0) && !spots($0).isEmpty }, steps = ready.filter { $0.amount == 0 }
+        let ready = needed.filter { play.isReachable($0) && !spots($0).isEmpty }, steps = ready.filter { $0.amount == 0 }
         return steps.isEmpty ? ready : steps
     }
 
@@ -120,12 +120,6 @@ struct CategoryLister {
     }
 
     func spots(_ item: Item) -> [CGPoint] { data.markers(of: item).map(\.position) }
-
-    private func isReachable(_ item: Item) -> Bool {
-        guard item.chapter == nil && item.unlockedBy == nil else { return play.isAvailable(item) }
-        // Most collectibles do not say when they open: those are there from the start.
-        return !play.isDone(item.id) && !play.isGone(item) && (item.after.map(play.isDone) ?? true)
-    }
 
     private func route(_ items: [Item], from start: CGPoint?) -> [Item] {
         let all = items.map { (item: $0, spots: spots($0)) }

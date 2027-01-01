@@ -2,6 +2,7 @@ import Foundation
 
 /// A question the app can prepare the right facts for.
 enum AskTopic: Hashable {
+    case guide, plan
     case next
     /// What starting this mission takes away.
     case leaving(String)
@@ -41,6 +42,10 @@ struct AskFacts: Sendable {
     var suggestions: [AskSuggestion] {
         var list: [AskSuggestion] = []
         let next = play.nextMissions
+        if play.activeMission != nil || play.activeQuest != nil {
+            list.append(.init(topic: .guide, text: "What should I look for in my current mission?", symbol: "play.fill"))
+        }
+        if play.canRoam { list.append(.init(topic: .plan, text: "What can I do in one trip?", symbol: "map.fill")) }
         if !next.isEmpty { list.append(.init(topic: .next, text: "What should I do next?", symbol: "location.north.fill")) }
         if let last = next.first(where: play.endsChapter) {
             list.append(.init(topic: .leaving(last.id), text: "What do I lose when I start “\(last.name)”?", symbol: "nosign"))
@@ -60,13 +65,16 @@ struct AskFacts: Sendable {
         if let end = chapter?.pointOfNoReturn { text += " The point of no return of this chapter is the mission “\(end)”." }
         // The lists below are cut to fit; the totals are not.
         text += " Things that can still be missed in this chapter: \(play.deadlines.count). Other side quests open now: \(play.openSideQuests.count). Activities open now: \(play.openActivities.count)."
+        if let name = play.activeMission?.name ?? play.activeQuest?.title { text += " Active mission: \(name)." }
         return text
     }
 
     func facts(topic: AskTopic?, question: String) -> [AskFact] {
         let found: [AskFact]
         switch topic {
-        case .next: found = next(3) + deadlines(3)
+        case .guide: found = guideFacts()
+        case .plan: found = deadlines(2) + tripFacts()
+        case .next: found = guideFacts() + next(3) + deadlines(3)
         case .leaving(let id): found = data.mission(id).map(leaving) ?? []
         case .missable: found = deadlines(8)
         case .sideQuests: found = sideQuests(10)
@@ -115,12 +123,38 @@ struct AskFacts: Sendable {
         return (open.filter { $0.missable == true } + open.filter { $0.missable != true }).prefix(isCompact ? 3 : count).map(fact)
     }
 
+    private func guideFacts() -> [AskFact] {
+        guard let guide = MissionGuide(play) else { return [] }
+        var lines = guide.codes
+        for pin in guide.linked {
+            let code = pin.layer.key == MapLayerInfo.safes ? pin.point.safeCodeSummary : pin.point.code
+            lines.append([pin.point.title ?? pin.layer.name, code, pin.point.desc].compactMap { $0 }.joined(separator: ". "))
+        }
+        if let mission = play.activeMission { lines += mission.missables ?? [] }
+        if let quest = play.activeQuest { lines += [quest.tip, quest.goal].compactMap { $0 } }
+        lines += guide.facts
+        return [AskFact(id: "guide", kind: "Active mission", title: guide.name,
+                        detail: clip(lines.joined(separator: " "), isCompact ? 480 : 1100), route: .missionGuide)]
+    }
+
+    private func tripFacts() -> [AskFact] {
+        let plan = ChapterPlan(play: play)
+        guard let start = plan.start, !plan.stops.isEmpty else { return [] }
+        let names = plan.stops.prefix(isCompact ? 4 : 8).map { $0.title }.joined(separator: ", ")
+        return [AskFact(id: "trip", kind: "Chapter plan", title: start.label,
+                        detail: "Suggested stops within 750 m of here, in order: " + names, route: .chapterPlan)]
+    }
+
     // MARK: - Free questions
 
     /// Entries whose name or place appears in the question, best match first.
     private func answers(to question: String) -> [AskFact] {
         let asked = Self.words(question)
+        if !asked.isDisjoint(with: ["route", "trip", "plan", "nearby"]) { return deadlines(2) + tripFacts() }
         var hits: [(score: Int, fact: AskFact)] = []
+        if !asked.isDisjoint(with: ["current", "active", "code", "safe", "loot", "egg", "fact"]) {
+            hits += guideFacts().map { (100, $0) }
+        }
 
         func look(at title: String, place: String? = nil, needed: Int = 2, _ fact: () -> AskFact) {
             let name = Self.words(title), shared = name.intersection(asked).count

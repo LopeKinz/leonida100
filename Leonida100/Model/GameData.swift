@@ -41,7 +41,7 @@ final class GameData: Sendable {
     let route: StoryRoute
     private let itemsByUnlock: [String: [Item]]
     private let itemsByDeadline: [String: [Item]]
-    private let placesByItem: [String: [Place]]
+    private let placesByID: [String: Place]
     private let itemByPoint: [String: String]
     /// Entries of the markers that stand for several.
     private let itemsByPoint: [String: [String]]
@@ -144,13 +144,14 @@ final class GameData: Sendable {
         for (key, list) in points {
             let category = layerByKey[key]?.category
             for (i, point) in list.enumerated() {
-                guard let id = point.id, let all = owners[id] else { continue }
+                guard let id = point.id else { continue }
                 position[id] = Place(layer: key, index: i)
+                guard let all = owners[id] else { continue }
                 let own = all.count == 1 ? all : all.filter { itemCategory[$0] == category }
                 if own.count == 1 { owner[id] = own[0] }
             }
         }
-        placesByItem = Dictionary(allItems.map { ($0.id, ($0.points ?? []).compactMap { position[$0] }) }, uniquingKeysWith: { a, _ in a })
+        placesByID = position
         itemByPoint = owner
         itemsByPoint = owners.filter { owner[$0.key] == nil }
         let whole = allItems.filter { $0.layers?.count == 1 && ($0.points ?? []).isEmpty }
@@ -225,17 +226,19 @@ final class GameData: Sendable {
     /// The entry a whole layer stands for (a card album), unless several share it (races on one track).
     func album(_ layer: MapLayerInfo) -> Item? { albumByLayer[layer.key] }
 
+    func marker(_ id: String) -> PlacedMarker? {
+        guard let place = placesByID[id], let layer = layerByKey[place.layer], let list = points[place.layer] else { return nil }
+        return PlacedMarker(layer: layer, point: list[place.index])
+    }
+
     /// Markers of one entry (not the whole layers of sets and species).
     func markers(of item: Item) -> [PlacedMarker] {
-        (placesByItem[item.id] ?? []).compactMap { place in
-            guard let layer = layerByKey[place.layer], let list = points[place.layer] else { return nil }
-            return PlacedMarker(layer: layer, point: list[place.index])
-        }
+        (item.points ?? []).compactMap(marker)
     }
 
     /// Layers showing the given entries, for a map that is limited to them.
     func layers(showing items: Set<String>) -> Set<String> {
-        items.reduce(into: Set<String>()) { result, id in result.formUnion((placesByItem[id] ?? []).map(\.layer)) }
+        items.reduce(into: Set<String>()) { result, id in result.formUnion((itemByID[id]?.points ?? []).compactMap { placesByID[$0]?.layer }) }
     }
 
 

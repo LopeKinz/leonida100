@@ -121,10 +121,16 @@ struct MarkerCard: View {
 
     private func close() { model.selection = nil }
 
-    /// The nearest marker of the same layer that is still open.
+    /// Follow the plan across layers. Outside a trip, stay on the same layer.
     private func findNext() {
         guard let layer = marker.layer, marker.point.id != nil else { next = nil; return }
         let play = progress.play(data)
+        if case .stops(let ids, _) = model.focus, ids.count > 1, let index = ids.firstIndex(of: marker.id) {
+            let remaining = ids.dropFirst(index + 1) + ids.prefix(index)
+            let stop = remaining.compactMap(data.marker).first { play.outcome(at: $0.point) == .open }
+            next = stop.map { MapMarker($0.point, layer: $0.layer) }
+            return
+        }
         var best: MapPoint?, shortest = Double.infinity
         for point in data.points[layer.key] ?? [] where point.id != marker.point.id {
             let distance = hypot(point.x - marker.point.x, point.y - marker.point.y)
@@ -248,15 +254,17 @@ private struct MarkerFacts: View {
                 let kind = layer.isWildlife ? "Lives around here" : layer.name
                 if kind != name { Text(kind).font(.footnote).foregroundStyle(.inkTertiary) }
             }
-            if let directions, !directions.isEmpty { Text(directions).font(.subheadline).foregroundStyle(.ink).padding(.top, 2) }
-            if let code = marker.point.code {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Door code").font(.subheadline).foregroundStyle(.inkSecondary)
-                    Text(code).signFont(28).foregroundStyle(.ink).textSelection(.enabled)
+            let safe = marker.layer?.key == MapLayerInfo.safes
+            if safe || marker.point.code != nil {
+                Text(safe ? marker.point.safeCodeLabel : "Door code")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary).padding(.top, 4)
+                if let code = marker.point.code {
+                    Text(code).font(.title2.bold().monospacedDigit()).foregroundStyle(.go)
+                        .textSelection(.enabled)
+                        .accessibilityLabel(code.map(String.init).joined(separator: " "))
                 }
-                .padding(.top, 2)
-                .accessibilityElement(children: .combine)
             }
+            if let directions, !directions.isEmpty { Text(directions).font(.subheadline).foregroundStyle(.ink).padding(.top, 2) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }

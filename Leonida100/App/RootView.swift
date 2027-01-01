@@ -102,6 +102,8 @@ private struct RouteScreen: View {
         case .item(let id): if let item = data.item(id) { EntryScreen(data: data, item: item) } else { gone }
         case .missable(let id): if let missable = data.missable(id) { MissableScreen(data: data, missable: missable) } else { gone }
         case .trophy(let id): if let trophy = data.trophy(id) { TrophyScreen(data: data, trophy: trophy) } else { gone }
+        case .missionGuide: MissionGuideScreen(data: data)
+        case .chapterPlan: ChapterPlanScreen(data: data)
         case .roadmap: RoadmapScreen(data: data)
         case .flowchart(let chapter): if let chart = data.choices.flowcharts.first(where: { $0.chapter == chapter }) { FlowchartScreen(data: data, chart: chart) } else { gone }
         }

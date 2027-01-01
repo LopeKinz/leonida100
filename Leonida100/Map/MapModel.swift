@@ -59,7 +59,10 @@ final class MapModel {
         ownLayers = layers
         if let layers { UserDefaults.standard.set(layers.sorted(), forKey: "mapLayers") } else { UserDefaults.standard.removeObject(forKey: "mapLayers") }
         // A category hides the own layers; whoever changes them wants to see them.
-        if case .category = focus { leaveFocus() }
+        switch focus {
+        case .category, .stops: leaveFocus()
+        default: break
+        }
     }
 
     func load(_ play: Playthrough) async {
@@ -128,6 +131,15 @@ final class MapModel {
             } else {
                 focusMarkers = (missable.quests ?? []).compactMap(data.item).flatMap(data.markers).map { MapMarker($0.point, layer: $0.layer) }
             }
+        case .stops(let ids, let selected):
+            let stops = ids.compactMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
+            if let selected, let target = stops.first(where: { $0.id == selected }) {
+                selection = target
+                places = [target.position]
+            } else {
+                places = stops.map(\.position)
+            }
+            if ids.count == 1 { focusMarkers = stops }
         case .place: break
         }
         if places.isEmpty { places = focusMarkers.map(\.position) }
@@ -136,6 +148,7 @@ final class MapModel {
     }
 
     func leaveFocus() {
+        if case .stops = focus { selection = nil }
         focus = nil
         focusMarkers = []
         if selection?.layer == nil { selection = nil }

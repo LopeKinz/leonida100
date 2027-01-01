@@ -16,6 +16,11 @@ struct EntryScreen: View {
         } content: {
             EntryDirections(item: item, places: places)
             if !isDone { EntryDeadline(data: data, item: item, isPast: play.isPast(item)) }
+            if category?.id == "optional" && play.isAvailable(item) {
+                MissionGuideButton(id: item.id) { progress.startMission(item, data: data) }
+                    .padding(.horizontal, Space.margin)
+                    .padding(.top, 16)
+            }
             if places.needsPreview { preview(places) }
             EntryFacts(item: item, categoryID: category?.id, places: places) { router.showOnMap(.item(item.id)) }
             EntryOpening(data: data, item: item, play: play, categoryID: category?.id)

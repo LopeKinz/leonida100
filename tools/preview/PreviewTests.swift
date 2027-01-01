@@ -80,6 +80,13 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "now", textSize: "UICTContentSizeCategoryAccessibilityL"); try pictures("now-large-text", pages: 4)
     }
 
+    func testChapterGuide() throws {
+        try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]]); try pictures("chapter-plan", pages: 2)
+        try open("chapter1", tab: "story", [["mission": ["_0": "m20-tourist-trap"]]])
+        tap("Start mission guide"); try pictures("mission-guide", pages: 2)
+        try open("chapter1", tab: "search"); tap("Safe codes"); try picture("safe-codes")
+    }
+
     func testMap() throws {
         try open("chapter1", tab: "map"); try picture("map"); audit("map")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.45)).doubleTap(); sleep(3)

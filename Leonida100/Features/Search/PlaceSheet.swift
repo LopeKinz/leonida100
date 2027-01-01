@@ -42,7 +42,8 @@ struct PlaceSheet: View {
                         ForEach(group.hits) { hit in
                             HitRow(data: data, hit: hit) {
                                 dismiss()
-                                if let route = hit.route { router.open(route) }
+                                if let id = hit.markerID { router.showOnMap(.stops([id], selected: id)) }
+                                else if let route = hit.route { router.open(route) }
                             }
                         }
                     }

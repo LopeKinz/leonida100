@@ -34,6 +34,14 @@ struct ShownMarkers: Sendable {
 
     init(own: Set<String>, focus: MapFocus?, data: GameData) {
         switch focus {
+        case .stops(let ids, _):
+            if ids.count == 1 {
+                layers = own
+            } else {
+                for id in ids {
+                    if let marker = data.marker(id) { single[marker.layer.key, default: []].insert(id) }
+                }
+            }
         case .category(let id):
             layers = Set((data.map?.layers ?? []).filter { $0.category == id }.map(\.key))
             for item in data.items(in: id) { add(item, data: data) }

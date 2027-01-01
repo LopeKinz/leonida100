@@ -1,7 +1,7 @@
 import Foundation
 
 enum SearchKind: Int, CaseIterable, Sendable {
-    case categories, missions, entries, missables, trophies, choices, places
+    case categories, missions, entries, missables, trophies, choices, places, safes, doors, eggs
 
     var name: String {
         switch self {
@@ -12,6 +12,9 @@ enum SearchKind: Int, CaseIterable, Sendable {
         case .trophies: return "Trophies"
         case .choices: return "Choices"
         case .places: return "Places"
+        case .safes: return "Safes"
+        case .doors: return "Door codes"
+        case .eggs: return "Easter eggs"
         }
     }
 }
@@ -22,16 +25,18 @@ struct SearchHit: Identifiable, Sendable {
     let kind: SearchKind
     let title: String
     let detail: String?
-    /// nil for a place, which opens its own list.
+    /// Places open a list and individual markers open directly on the map.
+    let markerID: String?
     let route: Route?
     /// The decision behind it: its name stays covered until the player gets there.
     let decision: Decision?
 
-    init(_ kind: SearchKind, id: String, title: String, detail: String?, route: Route?, decision: Decision? = nil) {
+    init(_ kind: SearchKind, id: String, title: String, detail: String?, route: Route?, decision: Decision? = nil, markerID: String? = nil) {
         self.id = "\(kind.rawValue)-\(id)"
         self.kind = kind
         self.title = title
         self.detail = detail
+        self.markerID = markerID
         self.route = route
         self.decision = decision
     }
@@ -141,6 +146,24 @@ struct SearchIndex: Sendable {
         for (index, place) in data.mapPlaces.enumerated() {
             entries.append(Entry(SearchHit(.places, id: "\(index)", title: place.name, detail: place.kind.capitalized, route: nil)))
         }
+        let safes = data.points[MapLayerInfo.safes] ?? []
+        for point in safes.filter({ $0.code != nil }) + safes.filter({ $0.code == nil }) {
+            guard let id = point.id else { continue }
+            let area = data.nearestName(to: point)
+            let detail = [area, point.safeCodeSummary].compactMap { $0 }.joined(separator: " · ")
+            let hit = SearchHit(.safes, id: id, title: point.title ?? "Safe", detail: detail, route: nil, markerID: id)
+            entries.append(Entry(hit, place: [area, "safes", point.code, point.code == nil ? nil : "codes"], text: [point.desc]))
+        }
+        for layer in data.map?.layers ?? [] where layer.key != MapLayerInfo.safes {
+            for point in data.points[layer.key] ?? [] where point.code != nil || layer.group == "easter_eggs" {
+                guard let id = point.id else { continue }
+                let kind: SearchKind = point.code == nil ? .eggs : .doors
+                let area = data.nearestName(to: point)
+                let detail = [area, point.code].compactMap { $0 }.joined(separator: " · ")
+                let hit = SearchHit(kind, id: id, title: point.title ?? layer.name, detail: detail, route: nil, markerID: id)
+                entries.append(Entry(hit, place: [area, kind.name, point.code, layer.name], text: [point.desc]))
+            }
+        }
         self.entries = entries
     }
 
@@ -161,7 +184,7 @@ struct SearchIndex: Sendable {
     /// Missions and entries whose place or name mentions this one.
     func contents(ofPlace name: String) -> [Group] {
         let name = Self.plain(name) + " "
-        return [SearchKind.missions, .entries].compactMap { kind in
+        return [SearchKind.missions, .entries, .safes, .doors, .eggs].compactMap { kind in
             let hits = entries.filter { $0.hit.kind == kind && ($0.place.contains(name) || ($0.name + " ").contains(name)) }.map(\.hit)
             return hits.isEmpty ? nil : Group(kind: kind, hits: hits)
         }

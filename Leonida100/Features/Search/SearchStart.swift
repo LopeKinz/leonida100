@@ -30,6 +30,15 @@ struct SearchStart: View {
                 .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin) }
             }
         }
+        if data.points[MapLayerInfo.safes]?.contains(where: { $0.code != nil }) == true {
+            HStack(spacing: 10) {
+                Button { search("safe codes") } label: { Label("Safe codes", systemImage: "lock.fill") }
+                Button { search("easter eggs") } label: { Label("Easter eggs", systemImage: "sparkles") }
+            }
+            .buttonStyle(.secondary)
+            .padding(.horizontal, Space.margin)
+            .padding(.top, 14)
+        }
         OpenNow(data: data)
         PageSection("Browse") { CategoryGrid(data: data) }
     }
