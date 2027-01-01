@@ -127,8 +127,12 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
         try picture("trip-map-de")
         if skip.exists {
+            let position = app.staticTexts["trip.position"].firstMatch
+            let initial = position.label
             skip.tap()
-            XCTAssertTrue(app.buttons["Rückgängig"].firstMatch.waitForExistence(timeout: 4))
+            let changed = NSPredicate(format: "exists == true AND label != %@", initial)
+            expectation(for: changed, evaluatedWith: position)
+            waitForExpectations(timeout: 10)
             try picture("trip-skip-de")
         }
     }
@@ -157,6 +161,7 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "search", language: "de")
         XCTAssertTrue(app.buttons["Safe-Codes"].firstMatch.waitForExistence(timeout: 10))
         tap("Safe-Codes")
+        XCTAssertTrue(app.buttons["codes.scope"].firstMatch.waitForExistence(timeout: 15))
         try picture("safe-codes-de")
     }
 

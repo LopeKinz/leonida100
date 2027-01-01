@@ -63,7 +63,7 @@ struct ChapterPlan {
         let marker: GameData.PlacedMarker
         let item: Item?
         let deadline: Mission?
-        var title: String { item?.title ?? marker.point.title ?? marker.layer.name }
+        var title: String { item?.title ?? marker.point.displayTitle ?? marker.layer.name }
     }
 
     let starts: [MapSpot]
@@ -83,7 +83,7 @@ struct ChapterPlan {
         if let base = data.chapter(play.chapter)?.place { origins.append(base) }
         let personal = play.personalPlaces
         for marker in personal.prefix(50) {
-            origins.append(MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.title ?? marker.layer.name))
+            origins.append(MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.displayTitle ?? marker.layer.name))
         }
         let standard = focus == .mixed || focus == .checklist
         let saved = Set(play.profile.savedPlaces)

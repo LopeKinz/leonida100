@@ -76,7 +76,7 @@ extension ProgressStore {
 
     func tick(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
         if let item = data.item(of: point) { return tick(item, at: CGPoint(x: point.x, y: point.y), data: data) }
-        ticking(point.title ?? layer.name, isDone: play(data).isFound(point), word: ui("found")) { toggle(point, layer: layer, data: data) }
+        ticking(point.displayTitle ?? layer.name, isDone: play(data).isFound(point), word: ui("found")) { toggle(point, layer: layer, data: data) }
     }
 
     /// Wherever it is ticked, on the map or in a list, the next one is looked for from here.

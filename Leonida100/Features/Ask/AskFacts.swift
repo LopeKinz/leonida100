@@ -147,7 +147,7 @@ struct AskFacts: Sendable {
         var lines = guide.codes
         for pin in guide.linked {
             let code = pin.layer.key == MapLayerInfo.safes ? pin.point.safeCodeSummary : pin.point.code
-            lines.append([pin.point.title ?? pin.layer.name, code, pin.point.desc].compactMap { $0 }.joined(separator: ". "))
+            lines.append([pin.point.displayTitle ?? pin.layer.name, code, pin.point.desc].compactMap { $0 }.joined(separator: ". "))
         }
         if let mission = play.activeMission { lines += (mission.missables ?? []).map { data.text($0) } }
         if let quest = play.activeQuest { lines += [quest.tip, quest.goal].compactMap { $0 } }
@@ -161,7 +161,7 @@ struct AskFacts: Sendable {
         guard play.canRoam else { return [] }
         let trip = ChapterTrip(play: play)
         if !trip.remaining.isEmpty {
-            let names = trip.remaining.compactMap(data.marker).map { $0.point.title ?? $0.layer.name }
+            let names = trip.remaining.compactMap(data.marker).map { $0.point.displayTitle ?? $0.layer.name }
             return [AskFact(id: "trip", kind: ui("Chapter plan"), title: trip.progressText,
                             detail: names.joined(separator: " → "), route: .chapterPlan)]
         }
@@ -191,7 +191,7 @@ struct AskFacts: Sendable {
         let code = safe ? point.safeCodeSummary : point.code
         let bits = [mine.map { ui("My code · %@", $0) }, code, point.desc, data.nearestName(to: point)].compactMap { $0 }
         return AskFact(id: id, kind: play.isFound(point) ? ui("Found") : marker.layer.name,
-                       title: point.title ?? marker.layer.name, detail: bits.joined(separator: " · "),
+                       title: point.displayTitle ?? marker.layer.name, detail: bits.joined(separator: " · "),
                        route: nil, markerID: id, privateCode: mine != nil)
     }
 
@@ -225,6 +225,15 @@ struct AskFacts: Sendable {
         }
         for m in data.missions { add(m.guideCodes, m.name, m.id, .mission(m.id)) }
         for q in data.items(in: "optional") { add(q.guideCodes, q.title, q.id, .item(q.id)) }
+        for report in data.codeReports {
+            let names = Self.words(report.name + " " + (data.text.alias(report.name) ?? ""))
+            let byName = numbers.isEmpty && !names.subtracting(["house", "haus", "vice", "city", "downtown", "ocean", "beach"]).isDisjoint(with: terms)
+            guard byName || !numbers.isDisjoint(with: report.codes) else { continue }
+            let fact = AskFact(id: report.id, kind: ui("Reported · no exact pin"), title: report.name,
+                               detail: report.codes.joined(separator: " / ") + " · " + report.note,
+                               route: .codeBook(report.name), exactText: true)
+            matches.append((2, fact))
+        }
         let best = matches.map(\.score).max()
         return matches.filter { $0.score == best }.map(\.fact)
     }

@@ -166,6 +166,16 @@ struct Chapter: Decodable, Identifiable, Sendable {
 struct MissionsFile: Decodable, Sendable {
     let missions: [Mission]
     let countNote: String
+    let codeReports: [CodeReport]?
+}
+
+/// A report with a location name but no reliable pin. Never turn it into a waypoint.
+struct CodeReport: Decodable, Sendable, Identifiable {
+    let id: String
+    let name: String
+    let codes: [String]
+    let note: String
+    let sources: [String]
 }
 
 struct Mission: Decodable, Identifiable, Sendable {
@@ -459,6 +469,14 @@ struct MapPoint: Decodable, Sendable {
 }
 
 extension MapPoint {
+    /// Some markers are only known by their number in the game files, e.g. "Catalog 94cd88a2".
+    var hasRealName: Bool {
+        guard let last = title?.split(separator: " ").last else { return false }
+        return !(last.count >= 8 && last.allSatisfy(\.isHexDigit) && last.contains(where: \.isNumber))
+    }
+
+    var displayTitle: String? { hasRealName ? title : nil }
+
     /// A reported combination can differ between playthroughs. Keep leading zeros and alternatives intact.
     var safeCodeLabel: String {
         switch codeStatus {

@@ -141,12 +141,13 @@ struct GuidePins: View {
     }
 }
 
-private struct GuidePinRow: View {
+struct GuidePinRow: View {
     let data: GameData
     let marker: GameData.PlacedMarker
     let id: String
     let ids: [String]
     let origin: MapSpot?
+    var district: String? = nil
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var showTools = false
@@ -165,6 +166,7 @@ private struct GuidePinRow: View {
                 Button { router.showOnMap(.stops(ids, selected: id)) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(name).font(.headline).foregroundStyle(.ink)
+                        if let district { Text(district).font(.footnote).foregroundStyle(.inkSecondary) }
                         if let mine {
                             Text(ui("My code · %@", mine)).font(.body.weight(.bold).monospacedDigit()).foregroundStyle(.go)
                         }

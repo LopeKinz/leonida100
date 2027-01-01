@@ -264,6 +264,7 @@
 "Door code" = "Türcode";
 "Door code · " = "Türcode · ";
 "Door codes" = "Türcodes";
+"Doors and puzzles" = "Türen und Rätsel";
 "Each playthrough has its own ticks, counters and chapter." = "Jeder Spieldurchlauf hat eigene Häkchen, Zähler und einen eigenen Kapitelstand.";
 "Earned" = "Erhalten";
 "Earned." = "Erhalten.";
@@ -293,6 +294,7 @@
 "Find videos on YouTube" = "Videos auf YouTube suchen";
 "Finds open stops around this place" = "Zeigt offene Ziele rund um diesen Ort";
 "Finish this story sequence to get back to free roam." = "Schließe diese Missionsfolge ab, um wieder frei durch die Spielwelt zu streifen.";
+"Fixed combinations" = "Feste Kombinationen";
 "Flowchart" = "Ablaufdiagramm";
 "Flowchart of this chapter" = "Ablauf dieses Kapitels";
 "Focus" = "Schwerpunkt";
@@ -347,6 +349,7 @@
 "It starts at the Prologue with nothing ticked." = "Du beginnst im Prolog. Noch ist nichts abgehakt.";
 "Item" = "Gegenstand";
 "Its name and description could spoil the story." = "Name und Beschreibung könnten Teile der Story verraten.";
+"Keep leading zeros. If a number varies, check the scene and save your own combination under place actions." = "Gib führende Nullen mit ein. Bei wechselnden Codes prüfe die Hinweise vor Ort. Über die Ortsaktionen kannst du deine eigene Kombination speichern.";
 "Keep screen on" = "Display eingeschaltet lassen";
 "Kept after" = "Bleibt nach";
 "Language" = "Sprache";
@@ -425,6 +428,7 @@
 "My layers" = "Meine Ebenen";
 "My places and codes" = "Meine Orte und Codes";
 "My safe code" = "Mein Safecode";
+"My safe codes" = "Meine Tresorcodes";
 "Name" = "Name";
 "Name or place" = "Name oder Ort";
 "Nature" = "Natur";
@@ -455,6 +459,7 @@
 "No layers are shown." = "Es sind keine Ebenen eingeblendet.";
 "No map data" = "Keine Kartendaten";
 "No match for “%@”" = "Kein Treffer für „%@“";
+"No matching codes" = "Keine passenden Codes";
 "No matching missions" = "Keine passende Mission gefunden";
 "No more needed" = "Genug gesammelt";
 "No open deadline is linked to this mission." = "Für diese Mission ist keine offene Frist bekannt.";
@@ -584,6 +589,8 @@
 "Report a mistake" = "Fehler melden";
 "Report missing data" = "Fehlende Daten melden";
 "Reported code · may vary" = "Gemeldeter Code · kann abweichen";
+"Reported codes" = "Gemeldete Codes";
+"Reported · no exact pin" = "Gemeldet · Ort unbestätigt";
 "Reset" = "Zurücksetzen";
 "Reset this playthrough" = "Diesen Spieldurchlauf zurücksetzen";
 "Reset “%@”?" = "„%@“ zurücksetzen?";
@@ -602,6 +609,7 @@
 "Safe codes" = "Safe-Codes";
 "Safes" = "Safes";
 "Safes & doors" = "Safes und Türen";
+"Safes with codes" = "Tresore mit Code";
 "Same place" = "Gleicher Ort";
 "Save" = "Speichern";
 "Save in a new slot before you start. Something is lost for good." = "Speichere vorher auf einem neuen Speicherplatz. Hier kannst du etwas dauerhaft verpassen.";
@@ -613,6 +621,7 @@
 "Saved map areas" = "Gespeicherte Kartenausschnitte";
 "Saved places" = "Gemerkte Orte";
 "Search" = "Suche";
+"Search all codes and clues" = "Alle Codes und Hinweise durchsuchen";
 "Search finds every mission, side quest, trophy and place by name." = "Die Suche findet Missionen, Nebenjobs, Trophäen und Orte über ihren Namen.";
 "Search layers" = "Ebenen durchsuchen";
 "Search radius" = "Suchradius";
@@ -754,6 +763,7 @@
 "Try a mission number, safe name or place. You can also use its English name." = "Versuche es mit der Missionsnummer, dem Namen eines Safes oder einem Ort. Auch der englische Name funktioniert.";
 "Try a shorter word, or the name of a group such as Boats." = "Versuche ein kürzeres Wort oder den Namen einer Gruppe wie „Boote“.";
 "Try again" = "Erneut versuchen";
+"Try another filter or look up a place by name." = "Versuche einen anderen Filter oder suche nach einem Ortsnamen.";
 "Try another name or place." = "Versuche einen anderen Namen oder Ort.";
 "Type" = "Typ";
 "Type the total the game shows." = "Gib den Gesamtbetrag aus dem Spiel ein.";

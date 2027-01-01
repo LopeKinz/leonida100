@@ -29,6 +29,7 @@ struct MarkerCard: View {
             if let trip = model.itinerary(progress.play(data)), let index = trip.ids.firstIndex(of: marker.id) {
                 HStack(spacing: 8) {
                     Text(ui("Stop %lld of %lld", index + 1, trip.ids.count))
+                        .accessibilityIdentifier("trip.position")
                         .font(.subheadline.weight(.bold)).foregroundStyle(.go)
                     Spacer(minLength: 0)
                     if outcome == .open {

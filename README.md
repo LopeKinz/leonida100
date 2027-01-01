@@ -33,26 +33,33 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, English and Ger
 
 ## Deutsch und English
 
-**Einstellungen → Sprache → Deutsch** wechselt die Oberfläche und die Spieldaten. Öffne eine verfügbare Mission und tippe auf **Missionsguide starten**. Unter **Jetzt → Kapitelplan** kannst du offene Ziele bündeln. Unter **Suche → Safe-Codes** findest du alle Safes mit eingetragenen Kombinationen. Die App nutzt deinen aktiven Leonida-Spielstand und importierte Leonida-Backups. Namen aus dem Spiel bleiben oft im Original. Ein Teil der Texte ist maschinell übersetzt.
+Version 2.2 enthält alle 91 Storymissionen, 93 Nebenaufträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
 
-Select **Settings → Language → English** to switch back. Switching keeps your active guide and progress. New content without a translation falls back to English. The app reads its own playthroughs and backups. It has no connection to your console.
+1. Unter **Jetzt** oben links den Spielstand öffnen. Unter **Einstellungen → Sprache** Deutsch oder Englisch wählen. Beim Wechsel bleiben Spielstand und Tour erhalten.
+2. Unter **Story-Stand festlegen** die letzte abgeschlossene oder die laufende Mission angeben. Die Vorschau zeigt, was sich ändert. Parallel verfügbare Missionen musst du nur abhaken, wenn du sie gespielt hast.
+3. **Missionsguide starten** hält die Mission unter **Jetzt** bereit. Frag zum Beispiel „Was verpasse ich vor Mission 20?“ oder „Welcher Code in meiner aktuellen Mission?“. Auch die englischen Originalnamen funktionieren in der deutschen Suche.
+4. Unter **Jetzt → Kapitelplan** Startpunkt, Umkreis und Schwerpunkt wählen. Die Tour behält ihre Reihenfolge. Überspringen setzt kein Häkchen.
+5. Unter **Suche → Safe-Codes** stehen Kombinationen mit ihrem jeweiligen Status. Eine eigene Kombination kannst du direkt beim Tresor speichern. Bei sprachabhängigen Passwörtern muss die App-Sprache zur Spielsprache passen.
+6. Unter **Automatische Backups** siehst du, in welcher Sicherung eine inzwischen verpasste Aktivität zuletzt offen war. **Als Kopie öffnen** erhält deinen jetzigen Stand. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI.
+
+Select **Settings → Language → English** to switch back. The app reads your Leonida playthroughs and backups locally. It works independently of the console. New content without a translation falls back to English.
 
 ## What it does
 
 Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story missions and the 55 trophies (achievements on Xbox).
 
-- **Your next step.** The next mission, where it starts, what to finish first and which side quests are open. Already playing? Pick your last mission and the app catches up.
+- **Your next step.** Pick the last completed mission or the one you are playing by name or number. Review prerequisite missions and deadlines before changing your progress. A parallel branch can remain open.
 - **In a mission.** Tap **Start mission guide** on Now, a ready mission or an open side quest. It stays pinned to your playthrough until you finish it or tap **Stop guide**. Mission codes, finds and tips are separate from optional places within 300 m of the starting pin.
-- **Chapter plan.** In free roam, Now suggests up to 12 stops around a mission or errand. Pick a starting point, radius and filter, then open the route on the map. The plan considers your ticks, counters, missed tasks and prerequisites. Distances are straight lines. Calls, equipment and in-game conditions still matter.
-- **Safe codes.** Search by name, area or combination, including leading zeros. The map distinguishes configured codes, possible combinations and player reports. A code set in game may require a local clue. A safe with no configured code may have other access requirements.
-- **Review a backup.** Before import or restore, compare changes for each playthrough and check the resulting active chapter, mission, safes and open deadlines. This reads Leonida backups only.
+- **Chapter plan.** In free roam, select 3, 6 or 12 stops around a mission or map pin. Focus on 100%, codes, Easter eggs or your saved places. A started trip keeps its order between launches. Mark finds, skip a stop or undo the change. The distance is a straight-line estimate.
+- **Safe codes.** Search by name, area or combination, including leading zeros. Each safe explains whether a code is fixed, variable, reported, determined in game, unnecessary or unknown. Your own 4–6 digit combinations belong to the current playthrough and are included in backups.
+- **Review a backup.** Compare chapter, ticks, counters, trophies, codes, remaining stops and lost opportunities before restoring. The newest eight copies are available under Automatic backups. Open one playthrough as a copy to keep your current saves.
 - **A warning in time.** Every point of no return lists what you lose and what you keep, and tells you when a separate save is worth it. Missed something anyway? Mark it: it leaves your plan but stays on record.
 - **The whole map.** More than 19,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
 - **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
 - **Trophies and platinum.** Many trophies tick themselves as you finish missions and reach counts. A three-step plan leads to platinum.
 - **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. What is still ahead of you stays hidden until you open it, and so do the endings.
 - **Safe and offline.** Undo, several playthroughs, automatic backups and export. The game data is part of the app, and map areas and photos you have opened are kept for offline use.
-- **Search and Ask.** Search finds missions, side quests, collectibles, trophies and places. On iPhones with Apple Intelligence and iOS 26 or later, Ask answers questions about your playthrough, on the device.
+- **Search and Ask.** Ask works locally on iOS 17 and later. Try “What can I do in one trip?”, “Lab Fees code” or “What do I lose if I start mission 20?”. Compatible devices with Apple Intelligence on iOS 26 or later can also summarize suitable non-code answers.
 
 ## Install
 
@@ -85,7 +92,7 @@ In the app, open the **…** menu of a mission, an entry or a trophy and tap **R
 
 ## Game data updates
 
-The app looks for newer game data every time it starts, so corrections arrive without a new install, and your ticks stay. Map markers are refreshed once a day. All texts, lists and markers are public in [leonida100-data](https://github.com/LopeKinz/leonida100-data).
+The app checks for newer data on launch or return to the foreground if the last check was at least six hours ago. You can also refresh manually. With a current manifest, matching files are reused and downloaded files are checked against their SHA-256 digests before replacing your local copy. Map markers are refreshed once a day. All texts, lists and markers are public in [leonida100-data](https://github.com/LopeKinz/leonida100-data).
 
 ## Build it yourself
 

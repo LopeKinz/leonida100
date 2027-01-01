@@ -264,6 +264,7 @@
 "Door code" = "Door code";
 "Door code · " = "Door code · ";
 "Door codes" = "Door codes";
+"Doors and puzzles" = "Doors and puzzles";
 "Each playthrough has its own ticks, counters and chapter." = "Each playthrough has its own ticks, counters and chapter.";
 "Earned" = "Earned";
 "Earned." = "Earned.";
@@ -293,6 +294,7 @@
 "Find videos on YouTube" = "Find videos on YouTube";
 "Finds open stops around this place" = "Finds open stops around this place";
 "Finish this story sequence to get back to free roam." = "Finish this story sequence to get back to free roam.";
+"Fixed combinations" = "Fixed combinations";
 "Flowchart" = "Flowchart";
 "Flowchart of this chapter" = "Flowchart of this chapter";
 "Focus" = "Focus";
@@ -347,6 +349,7 @@
 "It starts at the Prologue with nothing ticked." = "It starts at the Prologue with nothing ticked.";
 "Item" = "Item";
 "Its name and description could spoil the story." = "Its name and description could spoil the story.";
+"Keep leading zeros. If a number varies, check the scene and save your own combination under place actions." = "Keep leading zeros. If a number varies, check the scene and save your own combination under place actions.";
 "Keep screen on" = "Keep screen on";
 "Kept after" = "Kept after";
 "Language" = "Language";
@@ -425,6 +428,7 @@
 "My layers" = "My layers";
 "My places and codes" = "My places and codes";
 "My safe code" = "My safe code";
+"My safe codes" = "My safe codes";
 "Name" = "Name";
 "Name or place" = "Name or place";
 "Nature" = "Nature";
@@ -455,6 +459,7 @@
 "No layers are shown." = "No layers are shown.";
 "No map data" = "No map data";
 "No match for “%@”" = "No match for “%@”";
+"No matching codes" = "No matching codes";
 "No matching missions" = "No matching missions";
 "No more needed" = "No more needed";
 "No open deadline is linked to this mission." = "No open deadline is linked to this mission.";
@@ -584,6 +589,8 @@
 "Report a mistake" = "Report a mistake";
 "Report missing data" = "Report missing data";
 "Reported code · may vary" = "Reported code · may vary";
+"Reported codes" = "Reported codes";
+"Reported · no exact pin" = "Reported · no exact pin";
 "Reset" = "Reset";
 "Reset this playthrough" = "Reset this playthrough";
 "Reset “%@”?" = "Reset “%@”?";
@@ -602,6 +609,7 @@
 "Safe codes" = "Safe codes";
 "Safes" = "Safes";
 "Safes & doors" = "Safes & doors";
+"Safes with codes" = "Safes with codes";
 "Same place" = "Same place";
 "Save" = "Save";
 "Save in a new slot before you start. Something is lost for good." = "Save in a new slot before you start. Something is lost for good.";
@@ -613,6 +621,7 @@
 "Saved map areas" = "Saved map areas";
 "Saved places" = "Saved places";
 "Search" = "Search";
+"Search all codes and clues" = "Search all codes and clues";
 "Search finds every mission, side quest, trophy and place by name." = "Search finds every mission, side quest, trophy and place by name.";
 "Search layers" = "Search layers";
 "Search radius" = "Search radius";
@@ -754,6 +763,7 @@
 "Try a mission number, safe name or place. You can also use its English name." = "Try a mission number, safe name or place. You can also use its English name.";
 "Try a shorter word, or the name of a group such as Boats." = "Try a shorter word, or the name of a group such as Boats.";
 "Try again" = "Try again";
+"Try another filter or look up a place by name." = "Try another filter or look up a place by name.";
 "Try another name or place." = "Try another name or place.";
 "Type" = "Type";
 "Type the total the game shows." = "Type the total the game shows.";

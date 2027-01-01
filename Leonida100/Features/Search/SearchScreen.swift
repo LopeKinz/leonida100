@@ -55,10 +55,17 @@ struct SearchScreen: View {
         .searchable(text: $query, placement: placement, prompt: "Missions, items, places, safe codes")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember() }
+        .onChange(of: progress.activeID) {
+            // Search can display a personal combination even while another tab is open.
+            query = ""
+            results = nil
+            place = nil
+        }
         .onChange(of: router.paths[.search]?.isEmpty) { _, isEmpty in if isEmpty == false { remember() } }
         .task(id: ObjectIdentifier(data)) {
             guard index?.source != ObjectIdentifier(data) else { return }
-            index = await Task.detached(priority: .userInitiated) { [data] in SearchIndex(data: data) }.value
+            let fresh = await Task.detached(priority: .userInitiated) { [data] in SearchIndex(data: data) }.value
+            if !Task.isCancelled { index = fresh }
         }
         .task(id: Request(query: words, source: index?.source, safeCodes: progress.active.safeCodes)) { await search() }
         .sheet(item: $place) { hit in
@@ -202,6 +209,7 @@ struct HitRow: View {
             if let category = data.category(ofItem: id) { SymbolDisc(category, data: data, size: 40) }
         case .trophy: disc("trophy.fill")
         case .missable: disc("hourglass")
+        case .codeBook: disc("lock.fill")
         case .flowchart, .roadmap, .chapterPlan, .planFrom, .missionGuide: disc("arrow.triangle.branch")
         case nil: disc(hit.kind == .eggs ? "sparkles" : hit.markerID == nil ? "mappin" : "lock.fill")
         }

@@ -52,14 +52,6 @@ struct EntryMembers: View {
     }
 }
 
-extension MapPoint {
-    /// Some markers are only known by their number in the game files, e.g. "Catalog 94cd88a2".
-    var hasRealName: Bool {
-        guard let last = title?.split(separator: " ").last else { return false }
-        return !(last.count >= 8 && last.allSatisfy(\.isHexDigit) && last.contains(where: \.isNumber))
-    }
-}
-
 /// One card, effigy or helipad: a tick, its name and, if there are any, its photos.
 private struct MemberRow: View {
     let data: GameData
@@ -67,7 +59,7 @@ private struct MemberRow: View {
     @Environment(ProgressStore.self) private var progress
     @State private var showsPhotos = false
 
-    private var name: String { marker.point.title ?? marker.layer.name }
+    private var name: String { marker.point.displayTitle ?? marker.layer.name }
     private func tick() { progress.tick(marker.point, layer: marker.layer, data: data) }
 
     var body: some View {

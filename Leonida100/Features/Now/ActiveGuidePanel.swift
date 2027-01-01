@@ -24,7 +24,7 @@ struct ActiveGuidePanel: View {
                     HStack(spacing: 12) {
                         Image(systemName: "key.fill")
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(pin.point.title ?? pin.layer.name).font(.subheadline).foregroundStyle(.ink)
+                            Text(pin.point.displayTitle ?? pin.layer.name).font(.subheadline).foregroundStyle(.ink)
                             Text(play.codeText(for: pin)).font(.title3.bold().monospacedDigit())
                         }
                         Spacer(minLength: 0)

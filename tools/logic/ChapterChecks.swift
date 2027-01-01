@@ -153,9 +153,19 @@ import Foundation
     check(index.search("0502").flatMap(\.hits).contains { $0.markerID?.contains("b71b4a233545371e") == true },
           "the reported variant is searchable even for a dynamic safe")
     check(!index.search("06959").flatMap(\.hits).contains { $0.detail?.contains("0695") == true }, "typo matching never changes a combination")
+    let codes = CodeBook(data: de)
+    func book(_ scope: CodeBook.Scope, _ text: String = "") -> [CodeBook.Row] {
+        codes.results(scope: scope, query: text, play: Playthrough(data: de, profile: player), hideFound: false)
+    }
+    check(Set(codes.rows.map(\.id)).count == codes.rows.count && book(.safes).count == 62, "code reference has no duplicate rows and starts with all 62 configured, possible and reported safes")
+    check(book(.fixed).count == 37 && book(.possible).count == 11 && book(.dynamic).count == 46 && book(.unknown).count == 32 && book(.none).count == 273, "filters separate fixed, variable and unconfigured combinations")
+    check(book(.mission).first?.id == m(5).id && book(.safes, "Königin").contains { $0.id == m(34).id }, "active guide comes first and device names are searchable")
+    check(book(.all, "3101").first?.report?.id == "report-olympian" && ask("9790").first?.route != nil && ask("9790").first?.markerID == nil, "reports with no reliable coordinates never create a waypoint")
+    check(book(.own).isEmpty && book(.all, "06959").isEmpty, "no personal codes by default or partial number matches")
     let personal = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
     let code = "000039"
     player.safeCodes[personal] = code
+    check(book(.own).map(\.id) == [personal] && book(.all, code).first?.id == personal, "own combinations are only resolved for the current player")
     check(index.search(code, personal: player.safeCodes).first?.hits.first?.markerID == personal, "code search is profile specific")
     check(index.search(code).flatMap(\.hits).allSatisfy { $0.markerID != personal }, "the index stores no private combinations")
     let privateAnswer = ask(code)

@@ -53,7 +53,7 @@ struct SearchStart: View {
         }
         if data.points[MapLayerInfo.safes]?.contains(where: { $0.code != nil }) == true {
             HStack(spacing: 10) {
-                Button { search(ui("Safe codes")) } label: { Label("Safe codes", systemImage: "lock.fill") }
+                Button { router.open(.codeBook("")) } label: { Label("Safe codes", systemImage: "lock.fill") }
                 Button { search(ui("Easter eggs")) } label: { Label("Easter eggs", systemImage: "sparkles") }
             }
             .buttonStyle(.secondary)

@@ -149,11 +149,16 @@ struct SearchIndex: Sendable {
             entries.append(Entry(SearchHit(.places, id: "\(index)", title: place.name, detail: ui(place.kind.capitalized), route: nil)))
         }
         let safes = data.points[MapLayerInfo.safes] ?? []
+        for report in data.codeReports {
+            let hit = SearchHit(.safes, id: report.id, title: report.name, detail: ui("Reported · no exact pin"),
+                                route: .codeBook(report.name))
+            entries.append(Entry(hit, place: [data.text.alias(report.name), report.codes.joined(separator: " ")], text: [report.note]))
+        }
         for point in safes.filter({ $0.code != nil }) + safes.filter({ $0.code == nil }) {
             guard let id = point.id else { continue }
             let area = data.nearestName(to: point)
             let detail = [area, point.safeCodeSummary].compactMap { $0 }.joined(separator: " · ")
-            let hit = SearchHit(.safes, id: id, title: point.title ?? ui("Safe"), detail: detail, route: nil, markerID: id)
+            let hit = SearchHit(.safes, id: id, title: point.displayTitle ?? ui("Safe"), detail: detail, route: nil, markerID: id)
             entries.append(Entry(hit, place: [area, data.text.alias(point.title), "safes tresore", point.code, point.hintCodes?.joined(separator: " "), point.code == nil ? nil : "codes safecodes tresorcodes kombinationen"], text: [point.desc], hasCode: point.code != nil))
         }
         for layer in data.map?.layers ?? [] where layer.key != MapLayerInfo.safes {
@@ -162,7 +167,7 @@ struct SearchIndex: Sendable {
                 let kind: SearchKind = point.code == nil && layer.group == "easter_eggs" ? .eggs : .doors
                 let area = data.nearestName(to: point)
                 let detail = [area, point.code ?? (point.hintCodes != nil ? point.desc : nil)].compactMap { $0 }.joined(separator: " · ")
-                let hit = SearchHit(kind, id: id, title: point.title ?? layer.name, detail: detail, route: nil, markerID: id)
+                let hit = SearchHit(kind, id: id, title: point.displayTitle ?? layer.name, detail: detail, route: nil, markerID: id)
                 entries.append(Entry(hit, place: [area, data.text.alias(point.title), kind.name, kind == .doors ? "door codes türcodes" : "easter eggs eastereggs", point.code, point.hintCodes?.joined(separator: " "), layer.name], text: [point.desc]))
             }
         }

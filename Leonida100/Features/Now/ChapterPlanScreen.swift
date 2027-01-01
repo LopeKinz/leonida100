@@ -59,7 +59,7 @@ struct ChapterPlanScreen: View {
         } tools: { EmptyView() }
         .onChange(of: startID, initial: true) {
             guard let startID, let marker = data.marker(startID) else { return }
-            area = MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.title ?? marker.layer.name)
+            area = MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.displayTitle ?? marker.layer.name)
         }
         .confirmationDialog("Replace your current trip?", isPresented: $replacing, titleVisibility: .visible) {
             Button("Start this trip") { begin(plan.stops.map(\.id)) }
@@ -110,6 +110,14 @@ struct ChapterPlanScreen: View {
     private func trip(_ stops: [ChapterPlan.Stop], from start: MapSpot, distance: String) -> some View {
         let ids = stops.map(\.id)
         return VStack(alignment: .leading, spacing: 12) {
+            Button {
+                let current = ChapterTrip(play: progress.play(data))
+                if !current.remaining.isEmpty && current.ids != ids { replacing = true } else { begin(ids) }
+            } label: {
+                Label(ui("Start trip · %lld stops", ids.count), systemImage: "location.north.fill")
+            }
+            .buttonStyle(.primary)
+            .accessibilityIdentifier("plan.start")
             Button { router.showOnMap(.stops(ids, selected: nil)) } label: {
                 MapPreview(data: data, spots: stops.map { $0.marker.position })
                     .frame(height: 158)
@@ -122,14 +130,6 @@ struct ChapterPlanScreen: View {
             }
             .buttonStyle(.row)
             .accessibilityLabel("Show all stops on the map")
-            Button {
-                let current = ChapterTrip(play: progress.play(data))
-                if !current.remaining.isEmpty && current.ids != ids { replacing = true } else { begin(ids) }
-            } label: {
-                Label(ui("Start trip · %lld stops", ids.count), systemImage: "location.north.fill")
-            }
-            .buttonStyle(.primary)
-            .accessibilityIdentifier("plan.start")
             Text(ui("%@ in straight lines. Deadlines first, then nearby places. Check access in the game.", distance))
                 .font(.footnote).foregroundStyle(.inkSecondary)
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
@@ -186,7 +186,7 @@ struct TripResume: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(trip.progressText).font(.headline).foregroundStyle(.ink)
                             if let id = trip.remaining.first, let pin = play.data.marker(id) {
-                                Text(ui("Next: %@", pin.point.title ?? pin.layer.name))
+                                Text(ui("Next: %@", pin.point.displayTitle ?? pin.layer.name))
                                     .font(.subheadline).foregroundStyle(.inkSecondary)
                             }
                         }

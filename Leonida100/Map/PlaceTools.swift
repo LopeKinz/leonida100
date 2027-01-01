@@ -61,7 +61,7 @@ struct PlaceTools: View {
         .buttonStyle(.plain)
         .foregroundStyle(.go)
         .sheet(isPresented: $edit) {
-            SafeCodeEditor(data: data, id: id, title: marker.point.title ?? marker.layer.name, existing: mine)
+            SafeCodeEditor(data: data, id: id, title: marker.point.displayTitle ?? marker.layer.name, existing: mine)
                 .id(progress.activeID)
         }
     }

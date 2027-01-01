@@ -13,6 +13,7 @@ final class GameData: Sendable {
     let chapters: [Chapter]
     let chapterNotes: ChaptersFile
     let missions: [Mission]
+    let codeReports: [CodeReport]
     let missables: [Missable]
     let trophies: TrophiesFile
     let choices: ChoicesFile
@@ -84,7 +85,9 @@ final class GameData: Sendable {
         checklist = try load(ChecklistFile.self, "checklist.json")
         chapterNotes = try load(ChaptersFile.self, "chapters.json")
         chapters = chapterNotes.chapters
-        missions = try load(MissionsFile.self, "missions.json").missions.sorted { $0.number < $1.number }
+        let story = try load(MissionsFile.self, "missions.json")
+        missions = story.missions.sorted { $0.number < $1.number }
+        codeReports = story.codeReports ?? []
         missables = try load(MissablesFile.self, "missables.json").missables
         trophies = try load(TrophiesFile.self, "trophies.json")
         choices = try load(ChoicesFile.self, "choices.json")
