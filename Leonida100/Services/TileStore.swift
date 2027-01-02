@@ -146,6 +146,10 @@ final class TileStore {
 
     /// Without an archive only the saved copy counts. No image: the map has nothing there.
     nonisolated private static func load(_ tile: Tile, from archive: PMTilesArchive?, folder: URL) async throws -> (image: UIImage?, isDownload: Bool) {
+        #if DEBUG && targetEnvironment(simulator)
+        // Simulate a first visit offline without clearing the simulator's shared map cache.
+        if ProcessInfo.processInfo.environment["PREVIEW_MAP_OFFLINE"] == "1" { throw URLError(.notConnectedToInternet) }
+        #endif
         let file = folder.appendingPathComponent(tile.name)
         // Prepared here, off the main thread; otherwise the first draw would do it.
         if let body = try? Data(contentsOf: file), let image = UIImage(data: body) {

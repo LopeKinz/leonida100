@@ -171,8 +171,40 @@ struct SegmentedSwitch<Value: Hashable>: View {
     @Binding var selection: Value
     @Namespace private var thumb
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if typeSize >= .xxLarge, let current = options.first(where: { $0.value == selection }) {
+            Menu {
+                ForEach(options, id: \.value) { option in
+                    Button { selection = option.value } label: {
+                        if selection == option.value { Label(option.name, systemImage: "checkmark") }
+                        else { Text(option.name) }
+                    }
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(current.name)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down")
+                }
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.go)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(minHeight: 48)
+                .background(.surface, in: RoundedRectangle(cornerRadius: 14))
+            }
+            .accessibilityLabel(title)
+            .accessibilityValue(current.name)
+        } else {
+            segments
+        }
+    }
+
+    private var segments: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == selection

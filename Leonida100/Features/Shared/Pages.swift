@@ -23,6 +23,7 @@ struct RootPage<Content: View>: View {
             }
             .ignoresSafeArea(edges: hasHero ? .top : [])
             .pageBackground()
+            .overlay(alignment: .bottom) { TabBarBacking() }
             .safeAreaInset(edge: .bottom, spacing: 0) { UndoToast() }
             .calmMotion()
             // Without a navigation bar the text would scroll through the clock.
@@ -73,6 +74,7 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
         }
         .ignoresSafeArea(edges: hasHero ? .top : [])
         .pageBackground()
+        .overlay(alignment: .bottom) { if !hasActions { TabBarBacking() } }
         .calmMotion()
         .safeAreaInset(edge: .bottom, spacing: 0) { UndoToast() }
         .safeAreaInset(edge: .bottom, spacing: 0) { if hasActions { ActionBar { actions } } }
@@ -88,6 +90,19 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
             ToolbarItem(placement: .topBarTrailing) { tools }
         }
         .modifier(ClearBar(isClear: hasHero && !headerIsGone))
+    }
+}
+
+/// Keep scrolling rows out of the floating tab labels, including under Reduce Transparency.
+private struct TabBarBacking: View {
+    var body: some View {
+        LinearGradient(colors: [.clear, .page], startPoint: .top, endPoint: .bottom)
+            .frame(height: 10)
+            .overlay(alignment: .bottom) {
+                Color.clear.frame(height: 0).background(Color.page, ignoresSafeAreaEdges: .bottom)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

@@ -35,14 +35,22 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, English and Ger
 
 Version 2.3 enthält alle 91 Storymissionen, 93 Nebenaufträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
 
-1. **Start → Spielstand & Einstellungen** öffnet die Sprachwahl und die Backups. Beim Sprachwechsel bleiben Fortschritt und Tour erhalten.
-2. Beim ersten Öffnen wählst du **Mission auswählen**, **Mit dem Prolog starten** oder **Ich habe ein Leonida-Backup**. Später erreichst du die Auswahl über **Mission wählen**. Gib die laufende oder zuletzt beendete Mission an. Die App zeigt vorab, welche Häkchen sie setzt.
-3. Unter **Start** steht dein nächster Schritt. Wenn du noch eine Aufgabe vor der nächsten Storymission erledigen kannst, siehst du den Grund dafür. **Fragen** beantwortet zum Beispiel „Was verpasse ich vor Mission 20?“ oder „Welcher Code gehört zur aktuellen Mission?“.
-4. **Missionsguide starten** öffnet Codes, Funde und Tipps. Mit **Guide beenden** bleibst du an derselben Stelle. **Mission abschließen** setzt das Häkchen. Für andere Wege öffne **Story**.
-5. **Start → Kapitelplan** zeigt dir eine vorgeschlagene Tour. Unter **Tour anpassen** wählst du Startpunkt, Umkreis und Schwerpunkt. **Tourvorschau** zeigt dir die Stopps. **Tour starten** merkt sich die Reihenfolge. Die App berücksichtigt Fristen und optimiert die Luftlinie. Überspringen setzt kein Häkchen.
-6. **Karte → Mein Ziel** öffnet die aktuelle Aufgabe oder den nächsten Stopp. Unter **Filter** siehst du die verfügbaren Ebenen und kannst zur Tagesansicht wechseln.
-7. **Suche → Safe-Codes** findet Kombinationen, Hinweise und Missionscodes. Tippe auf die Zahl neben dem Kartensymbol, um die Treffer auf der Karte zu sehen. Eigene Kombinationen speicherst du beim Tresor. Gleiche die App-Sprache bei sprachabhängigen Passwörtern an die Spielsprache an.
-8. Im **Backup-Verlauf** siehst du, in welcher Sicherung eine verpasste Aktivität zuletzt offen war. **Als Kopie öffnen** erhält deinen jetzigen Stand. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI.
+1. Öffne **Start**. Beginne mit dem Prolog, öffne ein Leonida-Backup oder tippe auf **Mission auswählen**. Gib den Namen oder die Nummer ein. **Spiele ich gerade** lässt diese Mission offen. **Zuletzt beendet** hakt sie mit ihren Voraussetzungen ab. Du siehst die Änderungen vorab.
+2. Folge dem großen türkisfarbenen Knopf. Ein laufender Guide oder eine begonnene Tour hat Vorrang. Bei gleicher Frist stehen bestätigte Aufgaben vor optionalen Tipps. **Fragen** beantwortet zum Beispiel „Was verpasse ich vor Mission 20?“.
+3. Mit **Guide beenden** bleibt die Mission offen. Tippe erst auf **Mission abschließen**, wenn du im Spiel fertig bist. Über **Start → Mission wählen** kannst du deine Position wieder anpassen.
+
+| Was möchtest du tun? | Wohin tippen? |
+|---|---|
+| Sprache wechseln | **Start → Zahnrad → Deutsch** oder **English**. Dein Fortschritt bleibt erhalten. |
+| Codes und Funde für die laufende Mission sehen | **Start → Guide fortsetzen**. Weitere Orte in der Nähe stehen getrennt unter dem Guide. |
+| Vor dem Kapitelwechsel möglichst viel erledigen | **Start → Was du verpassen kannst**. In der freien Welt schlägt **Kapitelplan** eine Tour vor. Unter **Tour anpassen** wählst du bis zu zwölf Stopps. Überspringen setzt kein Häkchen. |
+| Zum nächsten Ziel springen | **Karte → Mein Ziel**. Wenn eine genaue Position fehlt, öffnet sich die Beschreibung oder die Umgebung. Die Entfernungen sind Luftlinien. |
+| Tresore und Türcodes suchen | **Suche → Safe-Codes**. Tippe auf die Zahl neben dem Kartensymbol für die passenden Orte. Eigene Codes speicherst du beim Tresor. Bei Passwörtern kann die Spielsprache entscheidend sein. |
+| Andere Missionen und Entscheidungen ansehen | **Story → Kapitel**. Das Blättern ändert deinen Spielstand nicht. |
+| Prüfen, was für 100 % fehlt | **Fortschritt → Checkliste**. Unter **Trophäen** steht der Weg zu Platin. |
+| Eine verpasste Gelegenheit wiederfinden | **Start → Zahnrad → Backup-Verlauf → Als Kopie öffnen**. Die App zeigt, in welcher Sicherung die Aktivität zuletzt offen war. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI. |
+
+Die [Kapitelübersicht](https://github.com/LopeKinz/leonida100-data/blob/main/research/GTA-VI-Spielguide.md) und der [zweisprachige Offline-Guide](https://github.com/LopeKinz/leonida100-data/raw/refs/heads/main/research/Leonida-Guide.html) enthalten Spoiler. Speichere die HTML-Datei und öffne sie im Browser.
 
 Select **Home → Save and settings → English** to switch back. The app reads your Leonida playthroughs and backups locally. It works independently of the console. New content without a translation falls back to English.
 
@@ -60,7 +68,7 @@ Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story
 - **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
 - **Trophies and platinum.** Many trophies tick themselves as you finish missions and reach counts. A three-step plan leads to platinum.
 - **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. What is still ahead of you stays hidden until you open it, and so do the endings.
-- **Safe and offline.** Undo, several playthroughs, automatic backups and export. The game data is part of the app, and map areas and photos you have opened are kept for offline use.
+- **Safe and offline.** Undo, several playthroughs, automatic backups and export. The game data is part of the app. A schematic overview uses the bundled locations as street tiles load. Previously viewed map areas and photos are cached for offline use.
 - **Search and Ask.** Ask works locally on iOS 17 and later. Try “What can I do in one trip?”, “Lab Fees code” or “What do I lose if I start mission 20?”. Compatible devices with Apple Intelligence on iOS 26 or later can also summarize suitable non-code answers.
 
 ## Install
@@ -71,7 +79,7 @@ The download is an unsigned IPA, the file format of iPhone apps. A sideloading t
 2. **Install** it with a tool that signs IPA files, for example:
    - **From a Windows PC or Mac:** get [Sideloadly](https://sideloadly.io). On Windows it also needs iTunes and iCloud from Apple's website, not from the Microsoft Store. Connect the iPhone by cable, drop the file into Sideloadly and sign in with your Apple Account.<br>Then, on the iPhone, trust the account in Settings > General > VPN & Device Management and turn on Developer Mode in Settings > Privacy & Security. The iPhone may restart after each of the two.
    - **On the iPhone, if you already use one of these:** in [LiveContainer](https://livecontainer.github.io/docs/installation) tap **+**, then **Install IPA File**. In [FlekDeck](https://github.com/flekstore/FlekDeck) open **Installer**, then **Import IPA**.
-3. **Update** by installing the new IPA over the old one, with the same tool and the same Apple Account. If LiveContainer or FlekDeck asks, tap the red entry with **com.leonida100.app.app**. **Install as new** would make a second, empty copy.
+3. **Update** by exporting a backup and installing the new IPA over the old one with the same tool and Apple Account. If LiveContainer or FlekDeck asks, choose the existing Leonida app (bundle ID `com.leonida100.app`). **Install as new** would make a second, empty copy.
 
 > [!IMPORTANT]
 > Deleting the app deletes your progress. With a free Apple Account it stops opening after 7 days, which is [Apple's limit](https://developer.apple.com/help/account/basics/about-your-developer-account). Do not delete it then: repeat step 2 and it opens again, with your progress. Sideloadly can also [do that by itself](https://sideloadly.io/faq).

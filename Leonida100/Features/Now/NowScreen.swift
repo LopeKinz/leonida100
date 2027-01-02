@@ -47,7 +47,9 @@ struct NowScreen: View {
                 }
                 .frame(minHeight: 44)
             }
-            .accessibilityLabel("Playthrough")
+            .accessibilityLabel("Save and settings")
+            .accessibilityInputLabels([Text("Save and settings"), Text("Playthrough"), Text("Settings")])
+            .accessibilityIdentifier("now.settings")
             .accessibilityValue(progress.activeName)
             .accessibilityHint("Opens playthroughs and settings")
             .layoutPriority(1)

@@ -5,9 +5,11 @@ struct StartPositionSheet: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Router.self) private var router
     @State private var chapter = 0
     @State private var starting = true
+    @State private var explainsChoice = false
     @State private var query = ""
     @FocusState private var isSearching: Bool
     @State private var last: Mission?
@@ -35,6 +37,14 @@ struct StartPositionSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { if leftBehind.isEmpty { Button("Cancel") { dismiss() } } }
+                if typeSize.isAccessibilitySize && leftBehind.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { explainsChoice = true } label: { Label("How it works", systemImage: "info.circle") }
+                            .alert("How it works", isPresented: $explainsChoice) {
+                                Button("OK", role: .cancel) {}
+                            } message: { Text(instruction) }
+                    }
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -108,12 +118,19 @@ struct StartPositionSheet: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Where are you in the story?").headingFont(32).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-            Text(starting ? ui("Choose your current mission. Only its prerequisites are ticked. Your mission stays open in the guide.") : ui("Choose the last mission you finished. Only that mission and its prerequisites are ticked."))
-                .foregroundStyle(.inkSecondary)
+            Text("Where are you in the story?").headingFont(typeSize.isAccessibilitySize ? 23 : 32)
+                .foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+            if !typeSize.isAccessibilitySize {
+                Text(instruction).foregroundStyle(.inkSecondary)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Space.margin)
+    }
+
+    private var instruction: String {
+        starting ? ui("Choose your current mission. Only its prerequisites are ticked. Your mission stays open in the guide.")
+            : ui("Choose the last mission you finished. Only that mission and its prerequisites are ticked.")
     }
 
     private func finish() {
@@ -149,6 +166,7 @@ struct StartPositionSheet: View {
             .buttonStyle(.primary)
             .disabled(last == nil || unavailable || (!starting && count == 0))
             .accessibilityIdentifier("position.confirm")
+            .accessibilityHint(instruction)
         }
     }
 }

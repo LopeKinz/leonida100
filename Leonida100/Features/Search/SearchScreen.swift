@@ -46,7 +46,7 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.large)
         .toolbarBackground(Color.page, for: .navigationBar)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Missions, places, codes")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Missions, places, codes").foregroundColor(.inkSecondary))
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember() }
         .onChange(of: progress.activeID) {
