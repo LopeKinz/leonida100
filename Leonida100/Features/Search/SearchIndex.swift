@@ -1,7 +1,7 @@
 import Foundation
 
 enum SearchKind: Int, CaseIterable, Sendable {
-    case categories, missions, entries, missables, trophies, choices, places, safes, doors, eggs
+    case categories, missions, entries, missables, trophies, choices, places, safes, doors, eggs, glitches
 
     var name: String {
         switch self {
@@ -15,6 +15,7 @@ enum SearchKind: Int, CaseIterable, Sendable {
         case .safes: return ui("Safes")
         case .doors: return ui("Door codes")
         case .eggs: return ui("Easter eggs")
+        case .glitches: return ui("Glitches & fixes")
         }
     }
 }
@@ -170,6 +171,10 @@ struct SearchIndex: Sendable {
                 let hit = SearchHit(kind, id: id, title: point.displayTitle ?? layer.name, detail: detail, route: nil, markerID: id)
                 entries.append(Entry(hit, place: [area, data.text.alias(point.title), kind.name, kind == .doors ? "door codes türcodes" : "easter eggs eastereggs", point.code, point.hintCodes?.joined(separator: " "), layer.name], text: [point.desc]))
             }
+        }
+        for note in data.glitches {
+            let hit = SearchHit(.glitches, id: note.id, title: note.title, detail: note.label, route: .glitch(note.id))
+            entries.append(Entry(hit, place: [note.keywords(in: data)], text: [note.searchText]))
         }
         self.entries = entries
     }

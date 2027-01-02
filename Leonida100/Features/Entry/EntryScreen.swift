@@ -18,6 +18,9 @@ struct EntryScreen: View {
             if canGuide { questActions(play) }
             EntryDirections(item: item, places: places)
             if !isDone { EntryDeadline(data: data, item: item, isPast: play.isPast(item)) }
+            if isDone || play.isReachable(item) {
+                GlitchLinks(play: play, ids: [item.id] + (item.guidePoints ?? []), isCurrent: !isDone)
+            }
             if canGuide || isDone { GuideCodes(codes: item.guideCodes ?? []) }
             if let timing = item.timing, !isDone, !play.isGone(item) {
                 Label(timing, systemImage: "hourglass")

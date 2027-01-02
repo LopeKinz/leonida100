@@ -77,6 +77,9 @@ struct MissionGuideScreen: View {
     }
 
     @ViewBuilder private func details(_ guide: MissionGuide, _ play: Playthrough) -> some View {
+        if let id = play.activeMission?.id ?? play.activeQuest?.id {
+            GlitchLinks(play: play, ids: [id] + guide.openLinked.compactMap(\.point.id), isCurrent: true)
+        }
         if let m = play.activeMission {
             if !guide.checks.isEmpty { GuideCheckList(data: data, guide: guide) }
             if play.endsChapter(m) || m.loses?.isEmpty == false {

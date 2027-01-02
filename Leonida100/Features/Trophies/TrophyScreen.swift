@@ -115,6 +115,7 @@ private struct TrophyDetails: View {
         let missions = (trophy.autoEarn?.missions ?? []).compactMap { data.mission($0) }
         // Ticked by hand: the game counted differently, so "31 to go" would contradict it.
         if let goal = state.goal, !state.isEarned || state.reason != nil { GoalRow(data: data, goal: goal).padding(.top, 26) }
+        GlitchLinks(play: play, ids: [trophy.id], isCurrent: !state.isEarned)
 
         let missing = play.missingGroups(for: trophy)
         if !missing.isEmpty, !state.isEarned {

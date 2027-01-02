@@ -29,6 +29,9 @@ struct GameDataSection: View {
         Section {
             LabeledContent("Version", value: (try? Date(data.manifest.updated, strategy: .iso8601))?.formatted(.appDate) ?? data.manifest.updated)
             LabeledContent("Last check", value: store.lastCheck?.formatted(.appDate) ?? ui("Not since you opened the app"))
+            if !data.glitches.isEmpty {
+                LabeledContent("Glitches & fixes", value: String(data.glitches.count))
+            }
             if let last = store.lastDownload {
                 LabeledContent("Last download", value: ui("%lld of %lld files", last.changed, last.total))
             }

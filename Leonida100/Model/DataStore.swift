@@ -18,6 +18,7 @@ final class DataStore {
     private(set) var needsNewerApp = false
     private(set) var lastCheck: Date?
     private(set) var lastDownload: (changed: Int, total: Int)?
+    private(set) var changedGlitches = Set<String>()
     /// Spawn areas of the map files that are decoded on demand, by layer key.
     private(set) var spawns: [String: [SpawnPoint]] = [:]
     private(set) var loadingLayers = false
@@ -107,7 +108,7 @@ final class DataStore {
             }
             try Task.checkCancellation()
             let downloaded = files, folder = saved
-            data = try await Task.detached(priority: .userInitiated) {
+            let refreshed = try await Task.detached(priority: .userInitiated) {
                 let fresh = try GameData(directory: folder, language: AppLanguage.current) { name in
                     guard let body = downloaded[name] else { throw URLError(.fileDoesNotExist) }
                     return body
@@ -115,6 +116,8 @@ final class DataStore {
                 try Self.save(downloaded, to: folder)
                 return fresh
             }.value
+            changedGlitches = data.map { refreshed.changedGlitches(since: $0) } ?? []
+            data = refreshed
             if data?.language != AppLanguage.current { await load(language: AppLanguage.current) }
             lastCheck = Date()
             lastDownload = (missing.count, manifest.files.count)

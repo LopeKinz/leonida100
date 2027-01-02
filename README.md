@@ -49,9 +49,9 @@ A free, unofficial iPhone app for GTA 6 on PS5 and Xbox, from first mission to l
 
 ## Deutsch und Englisch
 
-**Update auf 2.4** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
+**Update auf 2.5** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
 
-Die [Kurzanleitung zu 2.4](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.4.html) erklärt auf Deutsch und Englisch, wie du deine nächste Aufgabe findest, eine Tour zur Mission planst und Hinweise aufrufst. Sie funktioniert nach dem Herunterladen offline.
+Die [Kurzanleitung zu 2.5](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.5.html) erklärt auf Deutsch und Englisch, wie du deine nächste Aufgabe findest, eine Tour zur Mission planst und Hinweise aufrufst. Sie funktioniert nach dem Herunterladen offline.
 
 Die [bebilderte Kurzanleitung zu 2.3](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.3.html) zeigt die frühere Oberfläche auf Deutsch und Englisch. Speichere die HTML-Datei und öffne sie im Browser. Der Rundgang enthält Beispiele aus Kapitel 1.
 
@@ -92,15 +92,29 @@ Der Backup-Verlauf zeigt die letzten acht Sicherungen, die neueste zuerst. Prüf
 
 Die [Kapitelübersicht](https://github.com/LopeKinz/leonida100-data/blob/main/research/GTA-VI-Spielguide.md) und der [zweisprachige Offline-Guide](https://github.com/LopeKinz/leonida100-data/raw/refs/heads/main/research/Leonida-Guide.html) enthalten Spoiler. Speichere die HTML-Datei und öffne sie im Browser.
 
+### Glitches und Lösungen
+
+**Suche → Glitches & Lösungen → Für diesen Spielstand** zeigt passende Hinweise zu deiner Mission, Tour und gemerkten Orten. Bei drohendem Verlust erscheint die Warnung auch auf **Start**. Hinweise zu späteren Missionen kannst du einzeln einblenden. Als Frage genügt „Welche Bugs in dieser Mission?“ oder „Geld-Glitch“.
+
+Öffne einen Hinweis und tippe auf **Merken oder Ergebnis festhalten**. Unter **Meine Markierungen** findest du deine Auswahl pro Spielstand. Deine Ergebnisse bleiben im Leonida-Backup. Sichere vor riskanten Versuchen den echten Spielstand zusätzlich in einem freien Speicherplatz in GTA VI.
+
+Die Hinweise aktualisieren sich mit den Kartendaten. Ziehe die Liste zum Prüfen nach unten. **Behoben** kennzeichnet offizielle Fehlerbehebungen. Die App kennt deine installierte Spielversion nicht.
+
 ## First steps
 
-[Download the 2.4 quick guide](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.4.html) for offline instructions in English and German.
+[Download the 2.5 quick guide](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.5.html) for offline instructions in English and German.
 
 1. On **Home**, start the Prologue, open a Leonida backup or tap **Choose a mission** and search by name or number. **Playing now** opens the guide. **Last finished** checks off that mission and its prerequisites. Review the changes before saving.
 2. Tap **Goal** to preview your next step. **Make the most of this chapter** prioritizes time-sensitive jobs and their prerequisites. **Reach 100%** favors nearly finished categories and tasks that count twice. **Follow the story** picks an available mission that keeps options open.
 3. Follow the recommendation on **Home**. A guide, a trip in progress and urgent warnings take priority. Use **Later** for a side quest or **Another category** for a checklist suggestion. Bring them back under **Goal**, or wait until the chapter changes.
 
 Leonida reads your Leonida playthroughs and backups locally. Check things off as you play on your console. To switch languages, tap the gear on **Home** (**Start**) and select **English** or **Deutsch**. New content without a translation falls back to English.
+
+### Glitches and fixes
+
+Open **Search → Glitches & fixes → For this playthrough** for the active mission, trip and saved places. Ask “Which glitches should I know about?” or “Bug mission 44”. You can reveal later reports one at a time. **Save or record result** keeps your bookmarks and outcomes with this playthrough and in its backups. Keep a separate save in GTA VI before trying anything risky.
+
+Reports arrive with regular map updates. Pull down to refresh the list. **Patched** identifies official fixes. Leonida cannot detect the game version on your console.
 
 ## What it does
 

@@ -112,6 +112,8 @@ private struct RouteScreen: View {
         case .trophy(let id): if let trophy = data.trophy(id) { TrophyScreen(data: data, trophy: trophy) } else { gone }
         case .missionGuide: MissionGuideScreen(data: data)
         case .codeBook(let filter): CodeBookScreen(data: data, filter: filter)
+        case .glitches: GlitchesScreen(data: data)
+        case .glitch(let id): if let note = data.glitch(id) { GlitchScreen(data: data, note: note) } else { gone }
         case .chapterPlan: ChapterPlanScreen(data: data)
         case .chapterList(let list): ChapterListScreen(data: data, list: list)
         case .planFrom(let id): ChapterPlanScreen(data: data, startID: id)

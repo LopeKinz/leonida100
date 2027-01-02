@@ -1,6 +1,32 @@
 import Foundation
 import Observation
 
+enum GlitchMark: String, Codable, CaseIterable, Sendable {
+    case saved, worked, failed
+
+    var title: String {
+        switch self {
+        case .saved: return ui("Saved")
+        case .worked: return ui("Worked for me")
+        case .failed: return ui("Did not work for me")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .saved: return "bookmark.fill"
+        case .worked: return "checkmark.circle.fill"
+        case .failed: return "xmark.circle.fill"
+        }
+    }
+}
+
+/// A new status in one entry must not make the rest of the backup unreadable.
+private struct ImportedGlitchMark: Decodable {
+    let value: GlitchMark?
+    init(from decoder: Decoder) { value = try? GlitchMark(from: decoder) }
+}
+
 /// One playthrough: ticks (entries, missions, missables, trophies, map markers), category
 /// counters and the chapter the player is in. Keyed by the stable ids in the data.
 struct Profile: Codable, Identifiable, Equatable, Sendable {
@@ -19,6 +45,8 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     var lastFindID: String?
     /// Personal combinations from this game only. Keep leading zeroes, including in backups.
     var safeCodes: [String: String] = [:]
+    /// Personal test results stay separate from the game's completion counters.
+    var glitchMarks: [String: GlitchMark] = [:]
     var savedPlaces: [String] = []
     /// A started trip keeps its order. It is not replaced when a recommendation changes.
     var tripIDs: [String] = []
@@ -45,6 +73,8 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         lastFindID = try c.decodeIfPresent(String.self, forKey: .lastFindID)
         safeCodes = (try c.decodeIfPresent([String: String].self, forKey: .safeCodes) ?? [:])
             .filter { $0.key.hasPrefix("map-") && Self.validCode($0.value) }
+        let marks = (try? c.decode([String: ImportedGlitchMark].self, forKey: .glitchMarks)) ?? [:]
+        glitchMarks = marks.filter { $0.key.hasPrefix("glitch-") }.compactMapValues(\.value)
         var seen = Set<String>()
         savedPlaces = (try c.decodeIfPresent([String].self, forKey: .savedPlaces) ?? [])
             .filter { $0.hasPrefix("map-") && seen.insert($0).inserted }
@@ -329,6 +359,12 @@ final class ProgressStore {
         change { $0.safeCodes[id] = code }
     }
 
+    func setGlitchMark(_ mark: GlitchMark?, for id: String, data: GameData) {
+        guard data.glitch(id) != nil, active.glitchMarks[id] != mark else { return }
+        let message = mark == nil ? ui("Glitch mark removed") : mark == .saved ? ui("Glitch saved") : ui("Result saved")
+        undoable(message) { change { $0.glitchMarks[id] = mark } }
+    }
+
     func startMission(_ mission: Mission, data: GameData) { startMission(id: mission.id, data: data) }
     func startMission(_ quest: Item, data: GameData) {
         guard Playthrough(data: data, profile: active).isAvailable(quest) else { return }
@@ -546,6 +582,7 @@ final class ProgressStore {
         change { profile in
             profile.activeMissionID = nil
             profile.safeCodes = [:]
+            profile.glitchMarks = [:]
             profile.savedPlaces = []
             profile.playGoal = .story
             profile.leaveChapter()
@@ -760,11 +797,19 @@ final class ProgressStore {
             var added: Int { profile.checked.subtracting(previous?.checked ?? []).count }
             var removed: Int { (previous?.checked ?? []).subtracting(profile.checked).count }
 
-            /// Equal totals can hide different codes, places or a new goal at the same venue.
             var codeChanges: (replaced: Int, removed: Int) {
+                differences(previous?.safeCodes, profile.safeCodes)
+            }
+
+            var glitchChanges: (replaced: Int, removed: Int) {
+                differences(previous?.glitchMarks, profile.glitchMarks)
+            }
+
+            /// Equal totals can hide changes to different codes or personal test results.
+            private func differences<Value: Equatable>(_ old: [String: Value]?, _ new: [String: Value]) -> (Int, Int) {
                 var replaced = 0, removed = 0
-                for (id, value) in previous?.safeCodes ?? [:] {
-                    if let incoming = profile.safeCodes[id] {
+                for (id, value) in old ?? [:] {
+                    if let incoming = new[id] {
                         if incoming != value { replaced += 1 }
                     } else { removed += 1 }
                 }

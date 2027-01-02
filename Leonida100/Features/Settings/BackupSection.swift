@@ -155,6 +155,9 @@ private struct BackupComparison: View {
                 LabeledContent("Play goal", value: after.profile.playGoal.title)
                 LabeledContent("Next step", value: after.nextTitle)
                 metric(ui("Personal safe codes"), before?.profile.safeCodes.count, after.profile.safeCodes.count)
+                if !after.profile.glitchMarks.isEmpty || before?.profile.glitchMarks.isEmpty == false {
+                    metric(ui("Marked glitches"), before?.profile.glitchMarks.count, after.profile.glitchMarks.count)
+                }
                 metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
                 if let guide = after.activeMission?.name ?? after.activeQuest?.title {
                     LabeledContent("Active mission", value: guide)
@@ -181,13 +184,16 @@ private struct BackupComparison: View {
     }
 
     @ViewBuilder private func difference(_ change: ProgressStore.ImportPreview.Change, _ before: Playthrough, _ after: Playthrough) -> some View {
-        let codes = change.codeChanges, places = change.removedPlaces
-        if codes.replaced + codes.removed > 0 || places > 0 || change.changesTrip {
+        let codes = change.codeChanges, marks = change.glitchChanges, places = change.removedPlaces
+        if codes.replaced + codes.removed > 0 || marks.replaced + marks.removed > 0 || places > 0 || change.changesTrip {
             VStack(alignment: .leading, spacing: 5) {
                 Label("Only if you restore the full backup", systemImage: "exclamationmark.triangle.fill")
                     .fontWeight(.semibold).foregroundStyle(.caution)
                 if codes.replaced + codes.removed > 0 {
                     Text(ui("Personal codes · %lld replaced · %lld removed", codes.replaced, codes.removed))
+                }
+                if marks.replaced + marks.removed > 0 {
+                    Text(ui("Glitch marks · %lld changed · %lld removed", marks.replaced, marks.removed))
                 }
                 if places > 0 { Text(ui("Saved places removed · %lld", places)) }
                 if change.changesTrip {

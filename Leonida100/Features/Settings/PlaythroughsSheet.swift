@@ -198,7 +198,7 @@ private struct PlaythroughsSection: View {
         } header: {
             SettingsHeader(ui("Choose a playthrough"))
         } footer: {
-            SettingsNote(ui("Each playthrough has its own ticks, counters and chapter."))
+            SettingsNote(ui("Each playthrough has its own progress, saved glitches and test results."))
         }
     }
 }
@@ -222,7 +222,7 @@ private struct PlaythroughDialogs: View {
                 Button("Delete", role: .destructive) { withAnimation(.snappy) { progress.delete(profile.id) } }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("This deletes the playthrough, including its personal safe codes and saved places. A backup is made first.")
+                Text("This deletes the playthrough, including safe codes, saved places and glitch marks. A backup is made first.")
             }
         }
     }
@@ -333,7 +333,7 @@ private struct ResetSection: View {
     var body: some View {
         let profile = progress.active, name = progress.activeName
         let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.tripIDs.isEmpty
-            && profile.playGoal == .story && profile.later.isEmpty
+            && profile.glitchMarks.isEmpty && profile.playGoal == .story && profile.later.isEmpty
             && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }
@@ -343,7 +343,7 @@ private struct ResetSection: View {
                     Button("Reset", role: .destructive) { progress.reset() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first.")
+                    Text("You’ll restart at the Prologue. This clears progress, saved places, the trip, safe codes and glitch marks for this playthrough. A backup is made first.")
                 }
         } footer: {
             SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", name))

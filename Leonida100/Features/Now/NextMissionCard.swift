@@ -43,6 +43,7 @@ struct NextMissionCard: View {
                     .foregroundStyle(.caution).frame(minHeight: 44)
             }.buttonStyle(.row)
         }
+        NowGlitchWarning(play: play, target: mission.id)
         MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
             .accessibilityIdentifier("now.start")
         HomeActions(title: ui("Details"), symbol: "info.circle", focus: data.mapFocus(mission)) {
@@ -73,6 +74,7 @@ struct ActivityCard: View {
             if let trigger = item.trigger, trigger != target.reason && item.timing == nil {
                 Text(trigger).font(.callout).foregroundStyle(.inkSecondary).fixedSize(horizontal: false, vertical: true)
             }
+            NowGlitchWarning(play: play, target: item.id)
             MissionGuideButton(id: item.id) { progress.startMission(item, data: play.data) }
         } else {
             Button { router.open(target.route) } label: { Label("View task", systemImage: "arrow.right") }

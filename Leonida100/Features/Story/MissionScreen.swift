@@ -24,6 +24,9 @@ struct MissionScreen: View {
             if play.endsChapter(mission) || mission.loses?.isEmpty == false {
                 NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 16)
             }
+            if play.hasReached(mission) {
+                GlitchLinks(play: play, ids: [mission.id] + (mission.guidePoints ?? []), isCurrent: canGuide)
+            }
             PreparationSection(data: data, mission: mission)
             if play.hasReached(mission) || showsSpoilers {
                 GuideCodes(codes: codes(play))
