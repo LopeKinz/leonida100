@@ -26,5 +26,7 @@ Code signing is off. For a real iPhone, delete the three lines that start with `
 ## Checks that need no release
 
 - `bash tools/logic/run.sh data` compiles the app's rules (missions, deadlines, trophies, percentages, saving) and runs them against the data you cloned into `data`, on any computer with Swift.
+- `bash tools/logic/run.sh data --both-languages` runs the same executable with English and German interface strings. It checks localized trophy counters and the actual names and destinations in both data sets.
 - `bash tools/logic/run.sh data --all-paths` also walks every reachable combination of story missions, checking deadlines, the recommended action and its map destination in German and English.
+- Combine the flags to check both interfaces and the full story graph with one compilation. The full check includes consecutive recommendations and saved trips to open missions.
 - Use **Actions → Preview in the simulator → Run workflow** when a full interface check is needed. [`preview.yml`](.github/workflows/preview.yml) runs only on request for the selected iPhone size and saves screenshots and an accessibility report. Ordinary pushes and IPA downloads do not start a simulator.

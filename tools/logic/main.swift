@@ -263,7 +263,10 @@ let file = sandbox.appendingPathComponent("progress.json")
     for (name, id, goal) in [("Cunning Stunts", "stunts", 250), ("Whip It Good", "vehicles", 100), ("Dime on the Dollar", "fence-bills", 250_000)] {
         let trophy = data.trophies.trophies.first { $0.name == name }!, category = data.category(id)!
         store.setCount(goal - 1, for: category); check(!play.isEarned(trophy), "\(name): not at \(category.amountText(goal - 1))")
-        store.setCount(goal, for: category); check(play.isEarned(trophy) && play.autoReason(trophy) == "\(category.name): \(category.amountText(goal)) of \(category.amountText(goal))", "\(name): earned, “\(play.autoReason(trophy) ?? "-")”")
+        store.setCount(goal, for: category)
+        let value = category.amountText(goal)
+        let expected = AppLanguage.current == .de ? "\(category.name) · \(value) von \(value)" : "\(category.name): \(value) of \(value)"
+        check(play.isEarned(trophy) && play.autoReason(trophy) == expected, "\(name): earned, “\(play.autoReason(trophy) ?? "-")”")
         store.setCount(0, for: category); check(!play.isEarned(trophy), "\(name): and lost again with the count")
     }
 
