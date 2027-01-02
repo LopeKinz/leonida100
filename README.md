@@ -49,7 +49,7 @@ A free, unofficial iPhone app for GTA 6 on PS5 and Xbox, from first mission to l
 
 ## Deutsch und Englisch
 
-**Update auf 2.5** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
+**Update auf 2.5.1** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
 
 Die [Kurzanleitung zu 2.5](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.5.html) erklärt auf Deutsch und Englisch, wie du deine nächste Aufgabe findest, eine Tour zur Mission planst und Hinweise aufrufst. Sie funktioniert nach dem Herunterladen offline.
 
@@ -94,6 +94,8 @@ Die [Kapitelübersicht](https://github.com/LopeKinz/leonida100-data/blob/main/re
 
 ### Glitches und Lösungen
 
+**Suche → Glitches & Lösungen → Neueste Tricks** sortiert Anleitungen nach dem Datum der Quelle. Über das Filtermenü findest du **Geld & Beute**, **Fahrzeuge** und **Waffen & Ausrüstung**. Behobene, umstrittene und für diesen Spielstand erfolglose Tricks bleiben aus diesen Vorschlägen heraus. Frag zum Beispiel „Was sind die neuesten Geld-Glitches?“ oder „Welche Tricks funktionieren noch?“. Das Datum bezieht sich auf die Veröffentlichung. Dein Spiel kann sich je nach Patch anders verhalten.
+
 **Suche → Glitches & Lösungen → Für diesen Spielstand** zeigt passende Hinweise zu deiner Mission, Tour und gemerkten Orten. Bei drohendem Verlust erscheint die Warnung auch auf **Start**. Hinweise zu späteren Missionen kannst du einzeln einblenden. Als Frage genügt „Welche Bugs in dieser Mission?“ oder „Geld-Glitch“.
 
 Öffne einen Hinweis und tippe auf **Merken oder Ergebnis festhalten**. Unter **Meine Markierungen** findest du deine Auswahl pro Spielstand. Deine Ergebnisse bleiben im Leonida-Backup. Sichere vor riskanten Versuchen den echten Spielstand zusätzlich in einem freien Speicherplatz in GTA VI.
@@ -111,6 +113,8 @@ Die Hinweise aktualisieren sich mit den Kartendaten. Ziehe die Liste zum Prüfen
 Leonida reads your Leonida playthroughs and backups locally. Check things off as you play on your console. To switch languages, tap the gear on **Home** (**Start**) and select **English** or **Deutsch**. New content without a translation falls back to English.
 
 ### Glitches and fixes
+
+**Search → Glitches & fixes → Latest tricks** sorts instructions by source date. Pick **Money & loot**, **Vehicles** or **Weapons & gear** in the filter menu. These lists skip fixed, disputed and personally unsuccessful tricks. Try asking “What are the latest money glitches?” or “Which tricks still work?” Publication dates and the named game versions help you judge whether a report applies to your game.
 
 Open **Search → Glitches & fixes → For this playthrough** for the active mission, trip and saved places. Ask “Which glitches should I know about?” or “Bug mission 44”. You can reveal later reports one at a time. **Save or record result** keeps your bookmarks and outcomes with this playthrough and in its backups. Keep a separate save in GTA VI before trying anything risky.
 

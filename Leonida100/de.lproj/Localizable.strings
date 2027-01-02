@@ -382,6 +382,7 @@
 "Follow the story" = "Story weiterspielen";
 "For 100%" = "Für 100 %";
 "For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress." = "Für jede verpasste Aktivität zeigt dir Leonida die letzte Sicherung, in der sie noch möglich war. Öffne eine Kopie, um deinen aktuellen Fortschritt zu behalten.";
+"For me" = "Für mich";
 "For this playthrough" = "Für diesen Spielstand";
 "Found" = "Gefunden";
 "Free" = "Frei";
@@ -459,6 +460,7 @@
 "Last finished" = "Zuletzt beendet";
 "Later" = "Später";
 "Later: " = "Später folgt ";
+"Latest tricks" = "Neueste Tricks";
 "Layers · %lld selected" = "Ebenen · %lld ausgewählt";
 "Leads to %@" = "Führt zu %@";
 "Leaves this mission unfinished" = "Lässt die Mission offen";
@@ -539,6 +541,7 @@
 "Missions, places, codes" = "Missionen, Orte, Codes";
 "Missions, side quests, trophies and tips are put together from public guides. Every entry lists its sources. Guides can be wrong: report a mistake from the menu at the top of an entry." = "Missionen, Nebenjobs, Trophäen und Tipps stammen aus öffentlichen Spielhilfen. Jeder Eintrag nennt seine Quellen. Falls du einen Fehler findest, melde ihn über das Menü oben im Eintrag.";
 "Money" = "Geld";
+"Money & loot" = "Geld & Beute";
 "More" = "Mehr";
 "More details" = "Weitere Details";
 "More for %@" = "Mehr zu %@";
@@ -1012,6 +1015,7 @@
 "Up next · %@" = "Als Nächstes · %@";
 "Up to 12 stops. Deadlines first, then the nearest stop by straight-line distance. Safes are extra. Check entry requirements before you go." = "Bis zu 12 Stopps. Zuerst zählen Fristen, danach die kürzeste Luftlinie zum nächsten Ziel. Safes kommen zusätzlich dazu. Prüfe vor dem Aufbruch die Voraussetzungen.";
 "Update status" = "Status ändern";
+"Vehicles" = "Fahrzeuge";
 "Version" = "Version";
 "View task" = "Aufgabe ansehen";
 "Visit Open GTA 6 Map" = "Open GTA 6 Map besuchen";
@@ -1019,6 +1023,7 @@
 "Watch for these signals" = "Achte auf diese Auslöser";
 "Water" = "Gewässer";
 "Weapon" = "Waffe";
+"Weapons & gear" = "Waffen & Ausrüstung";
 "What can I do in one trip?" = "Was kann ich auf einer Tour erledigen?";
 "What can I still miss in this chapter?" = "Was kann ich in diesem Kapitel noch verpassen?";
 "What do I lose when I start “%@”?" = "Was verliere ich, wenn ich „%@“ starte?";

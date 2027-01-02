@@ -52,11 +52,12 @@ struct GameGlitch: Decodable, Identifiable, Equatable, Sendable {
     let chapter: Int?
     let targets, pins, sources: [String]
     let sourceIDs: [String]?
+    let topics: [String]?
     let reportedOn, version, origin, afterMission: String?
     private let en, de: Copy
     private var german: Bool = false
     private enum CodingKeys: String, CodingKey {
-        case id, kind, status, risk, chapter, targets, pins, sources, sourceIDs, reportedOn, version, origin, afterMission, en, de
+        case id, kind, status, risk, chapter, targets, pins, sources, sourceIDs, topics, reportedOn, version, origin, afterMission, en, de
     }
 
     func localized(_ language: AppLanguage) -> Self {
@@ -75,6 +76,26 @@ struct GameGlitch: Decodable, Identifiable, Equatable, Sendable {
         let build = version == "1.003.001" ? "PS5 1.003.001" : version
         return [kind.title, status.title, build].compactMap { $0 }.joined(separator: " · ")
     }
+
+    var datedLabel: String {
+        guard let formattedDate else { return label }
+        return label + " · " + formattedDate
+    }
+
+    var isActionableTrick: Bool {
+        kind == .trick && (status == .reported || status == .documented) && steps?.isEmpty == false
+    }
+
+    /// Explicit subjects distinguish the reward from the place. A card in a bank
+    /// belongs with collectibles, while an ATM trick is about marked bills.
+    private func hasTopic(_ topic: String, matching categories: Set<Substring>) -> Bool {
+        if let topics { return topics.contains(topic) }
+        return targets.contains { id in categories.contains(id.prefix(while: { $0 != "-" })) }
+    }
+
+    var isLootTrick: Bool { isActionableTrick && hasTopic("loot", matching: ["fence", "bankjobs", "vaults"]) }
+    var isVehicleTrick: Bool { isActionableTrick && hasTopic("vehicles", matching: ["vehicles", "races", "racegold"]) }
+    var isEquipmentTrick: Bool { isActionableTrick && hasTopic("equipment", matching: ["weapons"]) }
 
     var isWarning: Bool { risk != .low && status != .patched }
     /// Do not propose trying a disputed trick. A warning about a possibly missable
@@ -118,9 +139,9 @@ struct GameGlitch: Decodable, Identifiable, Equatable, Sendable {
         case .oddity: terms.append("special cases besonderheiten")
         }
         if status == .patched { terms.append("fixed fixes patches behoben gepatcht") }
-        if targets.contains(where: { ["fence-narc", "fence-jewel", "fence-bills"].contains($0) }) {
-            terms.append("money geld geldglitch cash")
-        }
+        if isLootTrick { terms.append("money geld geldglitch cash beute loot") }
+        if isVehicleTrick { terms.append("vehicles cars fahrzeuge autos") }
+        if isEquipmentTrick { terms.append("equipment weapons guns ausrüstung waffen") }
         if let chapter { terms.append("chapter \(chapter) kapitel \(chapter)") }
         if let gate = data.mission(afterMission) {
             terms.append("mission \(gate.number) " + gate.name)
@@ -261,8 +282,12 @@ extension Playthrough {
 enum GlitchScope: String, CaseIterable {
     case all = "All reports"
     case current = "For this playthrough"
+    case latest = "Latest tricks"
     case marked = "My reports"
     case tricks = "Tricks"
+    case loot = "Money & loot"
+    case vehicles = "Vehicles"
+    case equipment = "Weapons & gear"
     case bugs = "Bugs"
     case risks = "Risk of losing progress"
     case oddities = "Special cases"
@@ -274,12 +299,25 @@ enum GlitchScope: String, CaseIterable {
         case .all: return true
         case .current: return row.relevant
         case .marked: return mark != nil
-        case .tricks: return row.note.kind == .trick && row.note.status != .patched && !row.note.isDisputedTrick
+        case .tricks: return mark != .failed && row.note.isActionableTrick
+        case .latest: return mark != .failed && row.note.isActionableTrick && row.note.reportedOn != nil
+        case .loot: return mark != .failed && row.note.isLootTrick
+        case .vehicles: return mark != .failed && row.note.isVehicleTrick
+        case .equipment: return mark != .failed && row.note.isEquipmentTrick
         case .bugs: return row.note.kind == .bug && row.note.status != .patched
         case .risks: return row.note.isWarning
         case .oddities: return row.note.kind == .oddity && row.note.status != .patched
         case .disputed: return row.note.status == .disputed
         case .patched: return row.note.status == .patched
+        }
+    }
+
+    /// Within the same date the current mission and open stops still win.
+    func ordered(_ rows: [Playthrough.GlitchSuggestion]) -> [Playthrough.GlitchSuggestion] {
+        switch self {
+        case .latest, .loot, .vehicles, .equipment, .patched:
+            return rows.sorted { ($0.note.reportedOn ?? "") > ($1.note.reportedOn ?? "") }
+        default: return rows
         }
     }
 }
