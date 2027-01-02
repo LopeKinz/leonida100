@@ -85,7 +85,9 @@ private struct MissionRoad: View {
     var body: some View {
         let play = progress.play(data), missions = data.missions(in: chapter.number)
         let count = play.progress(ofChapter: chapter.number)
-        let visible = showsDone || count.done == count.total ? missions : missions.filter { !play.isDone($0.id) }
+        let visible = showsDone || count.done == count.total ? missions : missions.filter {
+            !play.isDone($0.id) || $0.continuation.flatMap(data.item).map(play.isUnlocked) == true
+        }
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -197,12 +199,17 @@ private struct MissionStop: View {
 
     var body: some View {
         let play = progress.play(data), isDone = play.isDone(mission.id)
-        let isReady = !isDone && mission.chapter >= play.chapter && play.isReady(mission)
+        let stage = play.stage(for: mission.id)
+        let isReady = play.canStartPart(mission) && stage?.isWaiting != true
         let isActive = isReady && play.activeMission?.id == mission.id
-        let status = isDone ? ui("Done") : isActive ? ui("Guide active") : isReady ? ui("Can start now")
-            : mission.chapter < play.chapter ? ui("Earlier chapter") : ui("Not open yet")
+        let continuation = mission.continuation.flatMap(data.item)
+        let rest = continuation.flatMap { play.isUnlocked($0) ? play.stage(for: $0.id) : nil }
+        let status = rowStatus(play: play, stage: stage, rest: rest, ready: isReady, active: isActive)
         let warning = isReady && play.deservesBackupSave(mission)
-        Button { router.open(.mission(mission.id)) } label: {
+        Button {
+            if let rest, rest.id == play.activeQuest?.id { router.open(.missionGuide) }
+            else { router.open(rest?.route ?? .mission(mission.id)) }
+        } label: {
             HStack(alignment: .center, spacing: 12) {
                 if isDone {
                     Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.go).frame(width: 34)
@@ -215,7 +222,7 @@ private struct MissionStop: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(isDone ? "\(mission.number) · \(mission.name)" : mission.name)
                         .font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkSecondary : .ink)
-                    if !isDone {
+                    if !isDone || rest != nil {
                         Text(status).font(.footnote.weight(.medium)).foregroundStyle(isReady ? .go : .inkSecondary)
                         if warning {
                             Label("Save before starting", systemImage: "exclamationmark.triangle.fill")
@@ -249,6 +256,20 @@ private struct MissionStop: View {
         } message: {
             Text("Open tasks with a deadline may be marked as missed.")
         }
+    }
+
+    private func rowStatus(play: Playthrough, stage: MissionStage?, rest: MissionStage?, ready: Bool, active: Bool) -> String {
+        if play.isDone(mission.id) {
+            if let rest, rest.id == play.activeQuest?.id { return ui("Guide active") + " · " + rest.partLabel }
+            if let rest { return ui("Story done") + " · " + rest.status }
+            return ui("Done")
+        }
+        if mission.chapter < play.chapter { return ui("Earlier chapter") }
+        if let stage, play.profile.missionStages[mission.id] != nil, stage.isWaiting { return stage.status }
+        guard ready else { return ui("Not open yet") }
+        let state = active ? ui("Guide active") : ui("Can start now")
+        if let stage, stage.hasParts { return state + " · " + stage.partLabel }
+        return state
     }
 
     @ViewBuilder private func actions(_ isDone: Bool) -> some View {

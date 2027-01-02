@@ -119,17 +119,27 @@ struct SearchIndex: Sendable {
     init(data: GameData) {
         source = ObjectIdentifier(data)
         var entries: [Entry] = []
+        func parts(_ rows: [MissionPart]?) -> String? {
+            guard let rows else { return nil }
+            var terms: [String] = []
+            for row in rows {
+                terms += [row.title, data.text.alias(row.title), row.trigger, row.wait, row.question].compactMap { $0 }
+                terms += row.trivia ?? []
+                for path in row.paths ?? [] { terms += [path.title, path.wait, path.trigger].compactMap { $0 } }
+            }
+            return terms.joined(separator: " ")
+        }
         for category in data.checklist.categories {
             entries.append(Entry(SearchHit(.categories, id: category.id, title: category.name, detail: nil, route: .category(category.id)), place: [data.text.alias(category.name)], text: [category.summary]))
             for item in data.items(in: category.id) {
                 entries.append(Entry(SearchHit(item, data: data), place: [data.text.alias(item.title), category.name, item.kind, item.group, item.region, item.location, item.character, item.guideCodes?.joined(separator: " ")],
-                                     text: [item.goal, item.reward, item.tip, item.timing, item.trivia?.joined(separator: " ")]))
+                                     text: [item.goal, item.reward, item.tip, item.timing, item.trivia?.joined(separator: " "), parts(item.parts)]))
             }
         }
         for mission in data.missions {
             entries.append(Entry(SearchHit(mission, data: data),
                                  place: [data.text.alias(mission.name), ui("mission %lld", mission.number), data.chapter(mission.chapter)?.label, mission.region, mission.area, mission.giver, mission.character, mission.guideCodes?.joined(separator: " ")],
-                                 text: [mission.description, mission.trivia?.joined(separator: " ")]))
+                                 text: [mission.description, mission.trivia?.joined(separator: " "), mission.wait, parts(mission.parts)]))
         }
         for missable in data.missables {
             entries.append(Entry(SearchHit(missable), place: [missable.location?.label, missable.character], text: [missable.deadline, missable.consequence, missable.trigger]))

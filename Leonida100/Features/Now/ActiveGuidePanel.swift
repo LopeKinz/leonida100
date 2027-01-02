@@ -20,6 +20,12 @@ struct ActiveGuidePanel: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            if let stage = play.activeStage, stage.hasParts {
+                Label([stage.partLabel, stage.part?.title].compactMap { $0 }.joined(separator: " · "), systemImage: "list.number")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+                Text(stage.instruction).font(.callout).foregroundStyle(.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let id = play.activeMission?.id ?? play.activeQuest?.id {
                 NowGlitchWarning(play: play, target: id)
             }
@@ -56,7 +62,7 @@ struct ActiveGuidePanel: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.row)
-            } else if let text = play.activeQuest?.goal ?? guide.openHints.first ?? (guide.checks.isEmpty ? guide.facts.first : nil) {
+            } else if play.activeStage?.hasParts != true, let text = play.activeQuest?.goal ?? guide.openHints.first ?? (guide.checks.isEmpty ? guide.facts.first : nil) {
                 Text(text).font(.callout).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
             }
             if linked.count > 1 {

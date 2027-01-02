@@ -10,29 +10,34 @@ struct NextMissionCard: View {
 
     var body: some View {
         let data = play.data
+        let stage = play.stage(for: mission.id)
         Label("Next story mission", systemImage: "flag.fill").font(.headline).foregroundStyle(.go)
         HStack(spacing: 12) {
             MissionShield(number: mission.number, size: 26)
             VStack(alignment: .leading, spacing: 4) {
                 Text(mission.name).signFont(mission.name.count > 25 ? 28 : 33).foregroundStyle(.ink)
-                Text(mission.character + " · " + mission.region)
+                Text([stage?.part?.character ?? mission.character, stage?.usesMissionStart == false ? nil : mission.region].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        Text(mission.trigger).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
-        if let wait = mission.wait {
+        if let stage, stage.hasParts {
+            Text([stage.partLabel, stage.part?.title].compactMap { $0 }.joined(separator: " · "))
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+        }
+        Text(stage?.instruction ?? mission.trigger).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
+        if let wait = mission.wait, stage?.hasParts != true {
             Label(wait, systemImage: "clock").font(.subheadline).foregroundStyle(.inkSecondary)
         }
-        if let needs = mission.needs {
+        if let needs = mission.needs, stage?.hasNext != true {
             Label(needs, systemImage: "backpack.fill").font(.subheadline).foregroundStyle(.ink)
         }
-        if play.endsChapter(mission) {
+        if play.endsChapter(mission), stage?.hasNext != true {
             Label("Point of no return. Save in a separate slot in GTA VI first.", systemImage: "exclamationmark.triangle.fill")
                 .font(.callout.weight(.semibold)).foregroundStyle(.caution)
-        } else if option.opens > 0 || option.lost > 0 {
+        } else if stage?.hasNext != true && (option.opens > 0 || option.lost > 0) {
             Label(option.explanation, systemImage: "arrow.triangle.branch")
                 .font(.subheadline).foregroundStyle(option.lost == 0 ? Color.inkSecondary : .caution)
         }
@@ -46,7 +51,7 @@ struct NextMissionCard: View {
         NowGlitchWarning(play: play, target: mission.id)
         MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
             .accessibilityIdentifier("now.start")
-        HomeActions(title: ui("Details"), symbol: "info.circle", focus: data.mapFocus(mission)) {
+        HomeActions(title: ui("Details"), symbol: "info.circle", focus: stage?.usesMissionStart == false ? nil : data.mapFocus(mission)) {
             router.open(.mission(mission.id))
         }
     }

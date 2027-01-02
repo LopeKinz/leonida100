@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Leonida 2.6 · Kurzanleitung / Quick guide</title>
+<style>
+:root{--water:#0c1828;--card:#172b40;--well:#081423;--ink:#f6faff;--copy:#c4d3e5;--go:#62e4c4;--gold:#ffd07b;--line:#405a73;--sky:#8cc8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--water);color:var(--copy);font:1rem/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+main{width:min(100%,48rem);margin:auto;padding:max(1rem,env(safe-area-inset-top)) max(1.1rem,env(safe-area-inset-right)) max(1.8rem,env(safe-area-inset-bottom)) max(1.1rem,env(safe-area-inset-left))}
+input[type=radio]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:hidden}
+#de:checked ~ main [lang=en]:not(label),#en:checked ~ main [lang=de]:not(label){display:none}
+header,.brand,.switch,.back,nav a{display:flex;align-items:center}
+header{justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.brand{font-weight:780;letter-spacing:-.02em;color:var(--ink);gap:.6rem}
+.brand small{display:block;color:var(--copy);font-size:.77rem;letter-spacing:.03em;font-weight:600}
+.brand svg{height:2.55rem;width:2.55rem;flex:none}
+.switch{border:1px solid var(--line);border-radius:1rem;padding:.13rem;background:var(--well)}
+label{display:grid;place-items:center;min-height:44px;min-width:3rem;padding:.2rem .65rem;font-size:.92rem;font-weight:680;cursor:pointer;border-radius:.85rem}
+#de:checked ~ main label[for=de],#en:checked ~ main label[for=en]{background:var(--go);color:var(--well)}
+#de:focus-visible ~ main label[for=de],#en:focus-visible ~ main label[for=en],a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,p,ol,ul{margin:0}
+h1,h2{color:var(--ink);font-weight:780;line-height:1.08;letter-spacing:-.032em;text-wrap:balance}
+h1{font-size:clamp(2rem,7.7vw,3.3rem);margin:1.6rem 0 1.15rem;max-width:19ch}
+h2{font-size:clamp(1.35rem,5vw,1.8rem);margin-bottom:.8rem}
+h2 small{display:block;font:700 .83rem/1.5 ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase;color:var(--go);margin-bottom:.4rem}
+b,strong{color:var(--ink);font-weight:680}
+a{color:var(--go);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:hover{text-decoration:underline}
+section,aside{border-radius:1.25rem;background:var(--card);padding:clamp(1rem,4vw,1.6rem);scroll-margin-top:.75rem}
+aside{background:var(--well);border-left:4px solid var(--go);border-radius:0 1rem 1rem 0}
+aside strong{display:block;color:var(--go);font-size:1.14rem;margin-bottom:.4rem;line-height:1.36}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.9rem),1fr));gap:.3rem .9rem;margin:1.25rem 0 1.6rem}
+nav a,.back{min-height:44px;gap:.45rem;font-weight:630;text-decoration:none}
+nav a{border-bottom:1px solid var(--line);padding:.4rem 0;color:var(--ink)}
+nav a i{font:650 .83rem ui-monospace,monospace;color:var(--go)}
+section{margin-top:.9rem}
+section:target{outline:2px solid var(--go);outline-offset:2px}
+section>div>p+p,ol+p,p+ol,ul+p,p+ul{margin-top:.8rem}
+section .path{color:var(--go);font-weight:670;margin:0 0 .85rem}
+ol,ul{padding-inline-start:1.3rem}
+li{padding-inline-start:.18rem}
+li::marker{font-weight:650;color:var(--go)}
+li+li{margin-top:.6rem}
+.note{padding-top:.75rem;border-top:1px solid var(--line);font-size:.94rem}
+.note b{color:var(--gold)}
+.ask{padding:.75rem .9rem;border-radius:.85rem;background:var(--well)}
+.ask b{color:var(--sky);display:block;font-size:.9rem;margin-bottom:.2rem}
+.back{display:inline-flex;font-size:.93rem;margin:.5rem 0 -.5rem}
+footer{padding-top:1.3rem;font-size:.94rem}
+footer p+p{margin-top:.55rem}
+details{margin-top:1rem;background:var(--well);padding:.25rem .9rem;border-radius:.9rem}
+summary{font-weight:680;cursor:pointer;color:var(--gold);line-height:1.35;padding:.65rem 0;min-height:44px}
+details p{padding:0 0 .85rem}
+details p+p{border-top:1px solid var(--line);padding-top:.75rem}
+.ask span{display:block}
+.ask span+span{margin-top:.45rem}
+.switch{max-width:100%;flex-wrap:wrap}
+.switch label{max-width:100%}
+:target{scroll-margin-top:1rem}
+@media(min-width:42rem){nav{grid-template-columns:repeat(4,1fr)}}
+@media(forced-colors:active){
+ #de:checked ~ main label[for=de],#en:checked ~ main label[for=en]{outline:2px solid Highlight;outline-offset:-3px}
+}
+@media print{
+ :root{--water:#fff;--well:#fff;--copy:#222;--ink:#000;--go:#045e50;--gold:#824b00;--line:#bbb;--sky:#093e66;--card:#fff}
+ body{font-size:10pt}main{width:100%;padding:0}nav,.switch,.back,.brand svg{display:none}
+ section,aside{break-inside:avoid;padding:0;border-left:0}section{border-top:1px solid var(--line);border-radius:0;padding-top:.7rem}
+ h1{font-size:19pt;max-width:none}h2{font-size:14pt}.ask{padding:0}.note{border:0;padding:0}
+}
+</style>
+</head>
+<body>
+<input type="radio" name="language" id="de" lang="de" checked>
+<input type="radio" name="language" id="en" lang="en">
+<main id="top" tabindex="-1">
+<header>
+<div class="brand">
+<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+<rect width="48" height="48" rx="14" fill="#172b40"/>
+<path d="M8 16h31M8 32h31M16 8v32M32 8v32" stroke="#405a73"/>
+<path d="M12 35h9a5.5 5.5 0 0 0 0-11h-2a5.5 5.5 0 0 1 0-11h13" stroke="#62e4c4" stroke-width="3.3" stroke-linecap="round"/>
+<circle cx="11" cy="35" r="3.5" fill="#f6faff"/>
+<circle cx="34" cy="13" r="5" fill="#ffd07b" stroke="#172b40" stroke-width="2"/>
+</svg>
+<div>Leonida 2.6<small lang="de">Kurzanleitung</small><small lang="en">Quick guide</small></div>
+</div>
+<div class="switch"><label for="de" lang="de">Deutsch</label><label for="en" lang="en">English</label></div>
+</header>
+<h1 lang="de">Was mache ich als Nächstes?</h1>
+<h1 lang="en">What should I do next?</h1>
+<aside>
+<p lang="de"><strong>Start → Ziel → Kapitel ausreizen</strong>Die oberste Karte auf <b>Start</b> zeigt dir den nächsten Schritt. Ein laufender <a href="#guide">Guide</a> oder eine <a href="#trip">Tour</a> geht vor. Tippe auf gelbe Glitch-Hinweise, bevor du weiterspielst. Neu hier? Richte zuerst deinen <a href="#position">Spielstand</a> ein.</p>
+<p lang="en"><strong>Home → Goal → Make the most of this chapter</strong>The top card on <b>Home</b> shows your next step. An active <a href="#guide">guide</a> or <a href="#trip">trip</a> takes priority. Tap an amber glitch warning before you continue. First time here? Set up your <a href="#position">playthrough</a> first.</p>
+</aside>
+<nav aria-label="Inhalt / Contents">
+<a href="#position"><i>01</i><span lang="de">Spielstand</span><span lang="en">Playthrough</span></a>
+<a href="#goal"><i>02</i><span lang="de">Kapitel</span><span lang="en">Chapter</span></a>
+<a href="#guide"><i>03</i><span lang="de">Mission</span><span lang="en">Mission</span></a>
+<a href="#parts"><i>04</i><span lang="de">Missionsteile</span><span lang="en">Mission parts</span></a>
+<a href="#glitches"><i>05</i><span lang="de">Glitches</span><span lang="en">Glitches</span></a>
+<a href="#search"><i>06</i><span lang="de">Suche &amp; Fragen</span><span lang="en">Search &amp; Ask</span></a>
+<a href="#trip"><i>07</i><span lang="de">Tour</span><span lang="en">Trip</span></a>
+<a href="#codes"><i>08</i><span lang="de">Safe-Codes</span><span lang="en">Safe codes</span></a>
+<a href="#backup"><i>09</i><span lang="de">Backup</span><span lang="en">Backup</span></a>
+</nav>
+<section id="position" tabindex="-1">
+<div lang="de">
+<h2><small>01 · Spielstand</small>Wo bist du gerade?</h2>
+<p class="path">Start → Mission auswählen</p>
+<p>Suche nach Name oder Nummer. <b>Spiele ich gerade</b> öffnet den Guide zur laufenden Mission. <b>Zuletzt beendet</b> hakt diese Mission mit ab. Beide Varianten übernehmen die nötigen Voraufgaben. Prüfe die Vorschau vor dem Speichern.</p>
+<p>Neu angefangen? Tippe auf <b>Mit dem Prolog starten</b>. Für eine Sicherung wähle <b>Ich habe ein Leonida-Backup</b>. Später kannst du deine Position über <b>Mission wählen</b> ändern.</p>
+<p class="note"><b>Dein Stand in Leonida</b> ergibt sich aus dem aktiven Spielstand, deinen Häkchen und Zählern. Die App hat keinen Zugriff auf die Konsole oder deinen GPS-Standort.</p>
+</div>
+<div lang="en">
+<h2><small>01 · Playthrough</small>Where are you in the story?</h2>
+<p class="path">Home → Choose a mission</p>
+<p>Search by name or number. <b>Playing now</b> opens the guide for the mission in progress. <b>Last finished</b> checks off that mission too. Both options mark the required earlier missions complete. Review the changes before saving.</p>
+<p>Starting fresh? Tap <b>Start with the Prologue</b>. For a saved file, choose <b>I have a Leonida backup</b>. Later you can update your position with <b>Change mission</b>.</p>
+<p class="note"><b>Your progress in Leonida</b> comes from the active playthrough, your checks and your counters. The app has no access to your console or GPS location.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="goal" tabindex="-1">
+<div lang="de">
+<h2><small>02 · Kapitel</small>Was lohnt sich vor dem Wechsel?</h2>
+<p class="path">Start → Ziel</p>
+<ul>
+<li><b>Kapitel ausreizen</b> zeigt dir zeitkritische Nebenjobs und die Voraufgaben, die du jetzt erledigen kannst.</li>
+<li><b>100&nbsp;% erreichen</b> bevorzugt fast fertige Kategorien und Aufgaben, die mehrfach zählen.</li>
+<li><b>Story weiterspielen</b> schlägt eine verfügbare Mission vor, die möglichst viele Chancen offenhält.</li>
+</ul>
+<p>Mit <b>Später</b> verschiebst du einen Nebenjob, mit <b>Andere Kategorie</b> eine ganze Kategorie. Unter <b>Ziel</b> holst du sie zurück. Beim Kapitelwechsel passiert das automatisch.</p>
+<p class="note"><b>Vor dem Wechsel</b> prüfe offene Fristen unter <b>Start → Was du verpassen kannst</b>. Speichere in GTA&nbsp;VI auf einem separaten Platz, bevor du eine endgültige Entscheidung triffst.</p>
+</div>
+<div lang="en">
+<h2><small>02 · Chapter</small>What’s worth doing before I move on?</h2>
+<p class="path">Home → Goal</p>
+<ul>
+<li><b>Make the most of this chapter</b> highlights time-sensitive side quests and prerequisites you can tackle now.</li>
+<li><b>Reach 100%</b> favors nearly complete categories and tasks that count toward multiple goals.</li>
+<li><b>Follow the story</b> suggests an available mission that keeps your options open.</li>
+</ul>
+<p>Use <b>Later</b> to put off a side quest or <b>Another category</b> to set aside a category. Bring them back under <b>Goal</b>. They return automatically when the chapter changes.</p>
+<p class="note"><b>Before moving on</b>, check <b>Home → Missable tasks</b> for open deadlines. Save in a separate GTA&nbsp;VI slot before making an irreversible choice.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="guide" tabindex="-1">
+<div lang="de">
+<h2><small>03 · Mission</small>Was brauche ich während der Mission?</h2>
+<p class="path">Start → Guide fortsetzen</p>
+<p>Öffne eine verfügbare Mission oder einen Nebenjob und tippe auf <b>Missionsguide starten</b>. Tippe bei einer Warnung direkt auf den Hinweis. Je nach Aufgabe findest du <b>Missionscodes</b>, <b>Passende Orte und Funde</b> und <b>Tipps zur Mission</b>.</p>
+<p><b>Vor dem Abschluss</b> zeigt einmalige Chancen. <b>Rund um den Startpunkt</b> zeigt optionale Orte in der Nähe. Über <b>Karte → Mein Ziel</b> kommst du zum nächsten Schritt. Fehlt der Knopf, tippe oben links auf <b>Karte</b>.</p>
+<p class="note"><b>Guide beenden</b> lässt die Mission offen. Tippe erst nach dem Erfolg im Spiel auf <b>Mission abschließen</b> oder <b>Nebenjob abschließen</b>.</p>
+<details>
+<summary>Beispiel mit Spoiler für Mission #44</summary>
+<p>Bei <b>Zeit für Boobie</b> öffnet die Warnung <b>Hol die SCOOP-Kiste erst später</b> den Bericht. Laut Spielern können beide Päckchen verschwinden, wenn du die Kiste während der Mission leerst. Lass sie stehen und komm danach zurück.</p>
+<p>Tippe unter <b>Auf der Karte</b> auf den Ort, um die richtige Kiste zu finden. Ist die Beute schon weg, hilft eventuell ein früherer Speicherstand in GTA&nbsp;VI.</p>
+</details>
+</div>
+<div lang="en">
+<h2><small>03 · Mission</small>What do I need during a mission?</h2>
+<p class="path">Home → Continue guide</p>
+<p>Open an available mission or side quest and tap <b>Start mission guide</b>. Tap a warning to read its report. Look for <b>Mission codes</b>, <b>Related places and finds</b> and <b>Mission tips</b> when available.</p>
+<p><b>Before you finish</b> lists one-time opportunities. <b>Around the start</b> shows optional places nearby. Open <b>Map → My goal</b> for your next step. If the button is hidden, tap <b>Map</b> at the top left.</p>
+<p class="note"><b>Stop guide</b> leaves the mission open. Tap <b>Complete mission</b> or <b>Complete side quest</b> once you finish it in the game.</p>
+<details>
+<summary>Example with a spoiler for mission #44</summary>
+<p>During <b>Boobie Time</b>, tap <b>Leave the SCOOP crate for later</b> to open the report. Players say both packages can disappear if you loot this crate during the mission. Leave it alone and return afterward.</p>
+<p>Tap the location under <b>On the map</b> to find the right crate. If the loot is already gone, an earlier GTA&nbsp;VI save may help.</p>
+</details>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="parts" tabindex="-1">
+<div lang="de">
+<h2><small>04 · Missionsteile</small>Deine Mission macht eine Pause?</h2>
+<p class="path">Start → Mission wählen → Spiele ich gerade</p>
+<p>Wähle die Mission und den Teil, den du gerade spielst. Prüfe in der Vorschau, was abgehakt wird. Tippe auf <b>Missionsguide starten</b>. Falls du schon im Guide bist, nutze <b>Teil ändern</b>.</p>
+<ol>
+<li>Tippe auf <b>Teil 1 erledigt</b>, wenn der erste Abschnitt im Spiel vorbei ist. Beantworte die Frage, falls deine Entscheidung den weiteren Verlauf bestimmt.</li>
+<li>Im Bereich <b>Start</b> steht, worauf du wartest. Du kannst einen anderen Guide öffnen. Deine Pause bleibt gespeichert.</li>
+<li>Siehst du den nächsten Auftrag im Spiel, öffne den pausierten Teil und tippe auf <b>Jetzt spielbar · Fortsetzen</b>.</li>
+</ol>
+<p class="note">Du kannst in jedem Storyguide <b>Hier pausieren</b> wählen. Hat der Guide noch keine vorgegebenen Abschnitte, speichert <b>Teil 1 erledigt</b> einen eigenen Zwischenstand. Wähle als Grund etwa einen Anruf oder einen Kartenmarker.</p>
+<details>
+<summary>Dubiose Herkunft · Die Statue und das Motel</summary>
+<p>Der erste Besuch in Capri zählt für die Story, Teil 2 und 3 sind freiwillig. Ist der Besuch im alten Spielstand abgehakt, kannst du direkt bei <b>Teil 2 · optional</b> oder <b>Teil 3 · optional</b> einsteigen.</p>
+<p><b>Statue behalten?</b> Achte nach etwa einem Spieltag auf eine Nachricht. Rufe Halifax selbst an und bring ihm die Statue.</p>
+<p><b>Schon übergeben?</b> Schau unter <b>Karte → Buchsymbol → Story</b> nach „Statuenschätzung“. Halifax ruft trotz des Hinweises nicht an. Erledige andere Aufgaben mit Jason und Lucia zusammen, bis sie über ihn sprechen. Dann suche „Finde Halifax“ beim rosa Statuensymbol.</p>
+<p>Hast du Halifax im Motel vertraut, warte auf Evelyns Anruf. Hast du ihm misstraut, folge ihm gleich zum Laden. Beende die Suche möglichst vor „Der Kartellüberfall“.</p>
+</details>
+</div>
+<div lang="en">
+<h2><small>04 · Mission parts</small>What if my mission takes a break?</h2>
+<p class="path">Home → Change mission → Playing now</p>
+<p>Select your mission and current part. Review the checks that will change, then tap <b>Start mission guide</b>. Already in the guide? Choose <b>Change part</b>.</p>
+<ol>
+<li>Tap <b>Part 1 done</b> once you finish the first part in the game. If a decision affects the next objective, choose the answer that matches your playthrough.</li>
+<li>Check <b>Home</b> to see what you’re waiting for. You can start another guide without losing your place.</li>
+<li>Once you see the new objective in the game, open the paused part and tap <b>Playable now · Resume</b>.</li>
+</ol>
+<p class="note">Every story guide offers <b>Pause here</b>. If a mission has no listed parts, tap <b>Part 1 done</b> to set your own bookmark. Choose what you’re waiting for, such as a call or a map marker.</p>
+<details>
+<summary>Dubious Provenance · The statue and the motel</summary>
+<p>The first visit in Capri counts for the story. Parts 2 and 3 are optional. If the visit is already checked off in an older save, you can jump straight to <b>Part 2 · optional</b> or <b>Part 3 · optional</b>.</p>
+<p><b>Kept the statue?</b> Look for a message after about one in-game day, call Halifax yourself and deliver the statue.</p>
+<p><b>Already handed it over?</b> Look for Statue Appraisal under <b>Map → Book icon → Story</b>. Despite the prompt, Halifax won’t call. Do other jobs with Jason and Lucia together until they discuss his silence. Look for the pink statue beside “Find Halifax”.</p>
+<p>If you trusted Halifax at the motel, wait for Evelyn’s call. Otherwise, follow him to the shop right away. Aim to finish before The Cartel Heist.</p>
+</details>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="glitches" tabindex="-1">
+<div lang="de">
+<h2><small>05 · Glitches</small>Welche Hinweise passen zu mir?</h2>
+<p class="path">Suche → Glitches &amp; Lösungen</p>
+<p><b>Neueste Tricks</b> bringt dich zu datierten Anleitungen, neueste zuerst. Im Filtermenü findest du auch <b>Geld &amp; Beute</b>, <b>Fahrzeuge</b> und <b>Waffen &amp; Ausrüstung</b>. Diese Listen überspringen behobene, umstrittene und von dir als erfolglos markierte Tricks. Das Datum zeigt, wann der Bericht erschienen ist.</p>
+<p class="ask"><b>Start → Fragen</b><span>Was sind die neuesten Geld-Glitches?</span><span>Welche Tricks funktionieren noch?</span></p>
+<ol>
+<li>Tippe auf <b>Alle Hinweise</b> und wähle <b>Für diesen Spielstand</b>. Die laufende Mission und offene Tourstopps stehen weit oben. Spätere Missionen findest du unter <b>Alle Hinweise</b>. Details siehst du erst mit <b>Diesen Hinweis einblenden</b>.</li>
+<li>Prüfe Status und Quelle. Bei <b>Gemeldet</b> kann das Ergebnis je nach Spielversion abweichen. <b>Behoben</b> kennzeichnet eine Korrektur von Rockstar. Leonida erkennt deine installierte Spielversion nicht.</li>
+<li>Öffne <b>Merken oder Ergebnis festhalten</b>. Wähle <b>Gemerkt</b>, <b>Hat bei mir funktioniert</b> oder <b>Hat bei mir nicht funktioniert</b>. Die Markierung gilt für diesen Spielstand und ändert keinen Fortschrittszähler.</li>
+</ol>
+<p>Unter <b>Meine Markierungen</b> findest du deine Auswahl wieder. Erfolglose Tricks tauchen in den persönlichen Vorschlägen nicht mehr auf. Tippe auf dein Ergebnis, um es zu ändern oder <b>Markierung entfernen</b> zu wählen.</p>
+<p>Zieh die Liste nach unten, um Hinweise und Kartendaten zu aktualisieren. Bei Änderungen zeigt dir der Schalter oben auf Wunsch nur <b>neue oder aktualisierte Hinweise</b>.</p>
+<p class="note"><b>Vor einem riskanten Versuch</b> speichere in GTA&nbsp;VI auf einem eigenen Platz. Ein <a href="#backup">Leonida-Backup</a> stellt nur deine Daten in der App wieder her.</p>
+</div>
+<div lang="en">
+<h2><small>05 · Glitches</small>Which reports apply to me?</h2>
+<p class="path">Search → Glitches &amp; fixes</p>
+<p><b>Latest tricks</b> shows dated instructions with the newest first. The filter menu also offers <b>Money &amp; loot</b>, <b>Vehicles</b> and <b>Weapons &amp; gear</b>. These lists skip patched and disputed tricks and ones you marked unsuccessful. Each date indicates when the report appeared.</p>
+<p class="ask"><b>Home → Ask</b><span>What are the latest money glitches?</span><span>Which tricks still work?</span></p>
+<ol>
+<li>Tap <b>All reports</b> and choose <b>For this playthrough</b>. Your current mission and open trip stops rank near the top. Return to <b>All reports</b> for later missions. Choose <b>Reveal this report</b> only if you want spoilers.</li>
+<li>Check the status and source. <b>Reported</b> means results can vary by version. <b>Patched</b> marks a Rockstar fix. Leonida can’t detect your installed game version.</li>
+<li>Open <b>Save or record result</b>. Choose <b>Saved</b>, <b>Worked for me</b> or <b>Did not work for me</b>. Your mark belongs to this playthrough and leaves progress counters unchanged.</li>
+</ol>
+<p>Find these again under <b>My reports</b>. Tricks you mark as unsuccessful drop out of personal suggestions. Tap your result to change it or choose <b>Clear my mark</b>.</p>
+<p>Pull down to refresh reports and map data. If anything changed, use the switch at the top to show only <b>new or updated reports</b>.</p>
+<p class="note"><b>Before trying anything risky</b>, save in a separate GTA&nbsp;VI slot. A <a href="#backup">Leonida backup</a> restores only your companion data.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="search" tabindex="-1">
+<div lang="de">
+<h2><small>06 · Suche &amp; Fragen</small>Wie finde ich etwas direkt?</h2>
+<p class="path">Suche → Glitches &amp; Lösungen</p>
+<p>Suche nach einer Mission, einem Problem oder einem Trick, etwa <b>Bug Mission 44</b>. Deutsche und englische Begriffe funktionieren in beiden Sprachen. Tippe im Bericht auf einen Ort unter <b>Auf der Karte</b> oder öffne eine Mission, Aufgabe oder Trophäe unter <b>Passende Einträge</b>.</p>
+<p class="ask"><b>Start → Fragen</b><span>Welche Bugs in dieser Mission?</span><span>Was wurde gepatcht?</span><span>Welche Glitches haben bei mir nicht funktioniert?</span></p>
+<p>Tippe auf einen Treffer, um den Bericht zu öffnen. Für versteckte Funde gibt es <b>Suche → Easter Eggs</b>.</p>
+</div>
+<div lang="en">
+<h2><small>06 · Search &amp; Ask</small>How do I jump to a specific report?</h2>
+<p class="path">Search → Glitches &amp; fixes</p>
+<p>Search for a mission, problem or trick, such as <b>Bug Mission 44</b>. German and English terms work in either language. In a report, tap a location under <b>On the map</b> or open a mission, task or trophy under <b>Related entries</b>.</p>
+<p class="ask"><b>Home → Ask</b><span>Any glitches in this mission?</span><span>What was patched?</span><span>Which tricks did not work for me?</span></p>
+<p>Tap a result to open the report. For hidden discoveries, use <b>Search → Easter eggs</b>.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="trip" tabindex="-1">
+<div lang="de">
+<h2><small>07 · Tour</small>Was liegt auf dem Weg?</h2>
+<p class="path">Start → Kapitelplan → Tour anpassen</p>
+<ol>
+<li>Wähle im freien Spiel einen <b>Startpunkt</b>, etwa deinen letzten abgehakten Fund. Wähle eine verfügbare Mission als <b>Ziel</b>.</li>
+<li>Lege die Anzahl der Stopps und den <b>Schwerpunkt</b> fest, zum Beispiel <b>Nur 100&nbsp;%</b>, <b>Safe-Codes</b> oder <b>Easter Eggs</b>.</li>
+<li>Prüfe die <b>Tourvorschau</b> und starte die Tour. Mit <b>Start → Tour fortsetzen</b> gelangst du zum nächsten offenen Stopp.</li>
+</ol>
+<p class="note"><b>Max. Umweg</b> begrenzt die zusätzliche Luftlinie für alle Stopps zusammen. Ohne Ziel gilt ein Radius. Beim Kapitelwechsel endet die Tour und der letzte Fund entfällt als Startpunkt. Deine Häkchen bleiben.</p>
+</div>
+<div lang="en">
+<h2><small>07 · Trip</small>What’s on the way?</h2>
+<p class="path">Home → Chapter plan → Customize trip</p>
+<ol>
+<li>In free roam, pick your <b>Start point</b>, such as your last checked find. Choose an available mission as your <b>Destination</b>.</li>
+<li>Set the number of stops and choose a <b>Focus</b>, such as <b>100% only</b>, <b>Safe codes</b> or <b>Easter eggs</b>.</li>
+<li>Check <b>Trip preview</b> and start the trip. <b>Home → Resume trip</b> takes you to the next open stop.</li>
+</ol>
+<p class="note"><b>Max detour</b> limits the extra straight-line distance across all stops combined. Without a destination, a radius applies. A chapter change clears the trip and last starting point. Your checks stay.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="codes" tabindex="-1">
+<div lang="de">
+<h2><small>08 · Safe-Codes</small>Welchen Code brauche ich?</h2>
+<p class="path">Suche → Safe-Codes → Aktuelle Codes</p>
+<p>Die Schaltfläche <b>Aktuelle Codes</b> erscheint, wenn es passende Hinweise für den Guide, die Tour oder deren Zielmission gibt. Suche auch nach einer Missionsnummer wie <b>#5</b>. Für Türcodes öffne <b>Tresore mit Code → Türen und Rätsel</b>.</p>
+<p>Gibt es mehrere Kombinationen, wähle unter <b>Kopieren</b> eine aus. Bei wechselnden Codes folge den Hinweisen im Spiel. Speichere die Kombination am Tresor unter <b>… → Mein Code</b>. Führende Nullen bleiben erhalten.</p>
+<p class="note"><b>Nur Spielcodes eingeben.</b> Eigene Codes findest du unter <b>Suche → Meine Orte und Codes</b>. Sie stehen in exportierten Backups im Klartext.</p>
+</div>
+<div lang="en">
+<h2><small>08 · Safe codes</small>Which code do I need?</h2>
+<p class="path">Search → Safe codes → Current codes</p>
+<p><b>Current codes</b> appears when there are relevant clues for your guide, trip or destination mission. You can also search by mission number, such as <b>#5</b>. For door codes, open <b>Safes with codes → Doors and puzzles</b>.</p>
+<p>If several combinations appear, pick one under <b>Copy</b>. For variable codes, follow the clues in the game. Store the combination under <b>… → My code</b> on the safe. Leading zeros are preserved.</p>
+<p class="note"><b>Enter game codes only.</b> Find your personal codes under <b>Search → My places and codes</b>. Exported backups contain them in plain text.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="backup" tabindex="-1">
+<div lang="de">
+<h2><small>09 · Backup</small>Wie schütze ich meinen Spielstand?</h2>
+<p class="path">Start → Spielstand &amp; Einstellungen → Jetzt sichern</p>
+<p>Öffne über das Zahnrad den <b>Backup-Verlauf</b> oder wähle <b>Backup importieren</b> für eine Datei. Prüfe unter <b>Weitere Details</b> dein Spielziel, den nächsten Schritt, das Tourziel und markierte Glitches.</p>
+<p><b>Als Kopie öffnen</b> behält alle aktuellen Spielstände. <b>Gesamtes Backup wiederherstellen</b> ersetzt übereinstimmende Spielstände. Achte auf Warnungen zu geänderten oder entfernten Codes, Markierungen, Orten und Touren.</p>
+<p class="note"><b>Vor einem Update</b> sichere alle Spielstände mit <b>Backup exportieren</b> außerhalb der App. Installiere die neue Version mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen der App gehen lokale Spielstände verloren.</p>
+</div>
+<div lang="en">
+<h2><small>09 · Backup</small>How do I protect my progress?</h2>
+<p class="path">Home → Save and settings → Back up now</p>
+<p>Tap the gear icon to open <b>Backup history</b> or choose <b>Import a backup</b> for a file. Under <b>More details</b>, check your goal, next step, trip destination and marked glitches.</p>
+<p><b>Open as a copy</b> keeps all current playthroughs. <b>Restore full backup</b> replaces matching playthroughs. Check warnings about changes to personal codes, marks, saved places and trips.</p>
+<p class="note"><b>Before updating</b>, use <b>Export a backup</b> to save all playthroughs outside the app. Install the new version over the existing app with the same tool and Apple Account. Deleting the app removes local playthroughs.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<footer>
+<p lang="de">App-Sprache ändern unter <b>Start → Zahnrad → Sprache</b>. Dein Fortschritt bleibt erhalten.</p>
+<p lang="en">Change the app language under <b>Home → Gear icon → Language</b>. Your progress stays intact.</p>
+<p>Leonida 2.6 · iPhone · iOS 17+</p>
+</footer>
+</main>
+</body>
+</html>

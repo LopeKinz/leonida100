@@ -70,6 +70,12 @@ import Foundation
         guard play.canRoam else { continue }
         for destination in play.nextMissions where destination.location != nil {
             let plan = ChapterPlan(play: play, radius: 750, limit: 12, missionID: destination.id)
+            if play.stage(for: destination.id)?.usesMissionStart == false {
+                guard plan.destination == nil && !plan.destinations.contains(where: { $0.id == destination.id }) else {
+                    return check(false, "trip points to a later part of mission \(destination.number)")
+                }
+                continue
+            }
             var snapshot = profile
             snapshot.tripIDs = plan.stops.map(\.id)
             snapshot.tripGoals = plan.goals

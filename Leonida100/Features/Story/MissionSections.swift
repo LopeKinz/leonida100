@@ -7,13 +7,14 @@ struct PrerequisiteSection: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let toGo = play.path(to: mission).filter {
+        let toGo = play.pathToStart(mission).filter {
             $0.id != mission.id && $0.chapter >= play.chapter && !play.isDone($0.id)
-        }.count
+        }.count + (mission.afterPart != nil && !play.isReady(mission) ? 1 : 0)
         PageSection(ui("Not open yet"), detail: toGo == 1 ? ui("1 mission to go") : ui("%lld missions to go", toGo)) {
             VStack(spacing: 0) {
-                ForEach(play.prerequisites(of: mission).filter { $0.chapter >= play.chapter }) { needed in
-                    if play.isDone(needed.id) { row(needed, isDone: true).accessibilityElement(children: .combine).accessibilityValue("Done") } else {
+                let needs = play.stage(for: mission.id)?.part?.requires?.compactMap(play.data.mission) ?? play.prerequisites(of: mission)
+                ForEach(needs.filter { $0.chapter >= play.chapter }) { needed in
+                    if play.meets(needed, for: mission) { row(needed, isDone: true).accessibilityElement(children: .combine).accessibilityValue("Done") } else {
                         Button { router.open(.mission(needed.id)) } label: { row(needed, isDone: false) }
                             .buttonStyle(.row)
                             .accessibilityValue("Not done")
@@ -27,7 +28,7 @@ struct PrerequisiteSection: View {
     private func row(_ needed: Mission, isDone: Bool) -> some View {
         HStack(spacing: 12) {
             MissionShield(number: needed.number, size: 21).opacity(isDone ? 0.55 : 1)
-            Text(needed.name)
+            Text(requiredName(needed))
                 .font(.body.weight(.semibold))
                 .foregroundStyle(isDone ? .inkTertiary : .ink)
                 .multilineTextAlignment(.leading)
@@ -40,6 +41,12 @@ struct PrerequisiteSection: View {
         .padding(.vertical, 8)
         .frame(minHeight: 54)
         .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    private func requiredName(_ mission: Mission) -> String {
+        guard let gate = self.mission.afterPart, gate.mission == mission.id,
+              let index = mission.parts?.firstIndex(where: { $0.id == gate.part }) else { return mission.name }
+        return mission.name + " · " + ui("Part %lld", index + 1)
     }
 }
 

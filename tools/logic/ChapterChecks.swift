@@ -217,7 +217,7 @@ import Foundation
 
     check(data.items(in: "optional").allSatisfy { item in
         de.text.translations[item.title] == de.item(item.id)?.title && de.item(item.id)?.trivia?.isEmpty == false
-    }, "93 translated side jobs with personal tips")
+    }, "all side jobs and their continuations have translated tips")
     let english = Playthrough(data: data, profile: store.active)
     let german = Playthrough(data: de, profile: store.active)
     check(de.choices.flowcharts.flatMap(\.nodes).map(\.mission) == data.choices.flowcharts.flatMap(\.nodes).map(\.mission), "flowchart references keep their IDs")

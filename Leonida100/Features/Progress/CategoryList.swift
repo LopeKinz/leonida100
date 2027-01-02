@@ -78,13 +78,24 @@ struct CategoryMissionRow: View {
 
     var body: some View {
         let isDone = progress.active.checked.contains(mission.id)
+        let stage = progress.play(data).stage(for: mission.id)
+        let parts = !isDone && (stage?.hasParts == true || progress.active.missionStages[mission.id] != nil)
+        let locked = parts && stage?.isWaiting == true && progress.active.missionStages[mission.id] == nil
+        let status = isDone ? ui("Done") : locked ? ui("Not open yet") : parts ? stage?.status ?? ui("Not done") : ui("Not done")
         HStack(spacing: 6) {
-            TickButton(isOn: isDone, label: mission.name) { progress.tick(mission, data: data) }
+            if parts {
+                Button { router.open(.mission(mission.id)) } label: {
+                    Image(systemName: stage?.pause == nil ? "list.number" : "pause.circle")
+                        .foregroundStyle(.go).frame(width: 44, height: 44)
+                }.buttonStyle(.row)
+            } else {
+                TickButton(isOn: isDone, label: mission.name) { progress.tick(mission, data: data) }
+            }
             Button { router.open(.mission(mission.id)) } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(mission.name).font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkTertiary : .ink)
-                        Text(mission.region).placeFont().foregroundStyle(.inkSecondary)
+                        Text(parts ? status : mission.region).placeFont().foregroundStyle(.inkSecondary)
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -99,10 +110,14 @@ struct CategoryMissionRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 42) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(mission.name), \(mission.region), \(mission.character)")
-        .accessibilityValue(isDone ? ui("Done") : ui("Not done"))
+        .accessibilityValue(status)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.mission(mission.id)) }
-        .accessibilityAction(named: isDone ? ui("Mark as open") : ui("Mark as done")) { progress.tick(mission, data: data) }
+        .accessibilityActions {
+            if !parts {
+                Button(isDone ? ui("Mark as open") : ui("Mark as done")) { progress.tick(mission, data: data) }
+            }
+        }
     }
 }
 

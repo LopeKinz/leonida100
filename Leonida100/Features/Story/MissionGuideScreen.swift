@@ -16,11 +16,13 @@ struct MissionGuideScreen: View {
             } content: {
                 details(guide, play)
             } actions: {
-                if let mission = play.activeMission {
-                    MissionFinishButton(data: data, mission: mission, title: ui("Complete mission"))
+                if let stage = play.activeStage, stage.hasNext {
+                    FinishPartButton(stage: stage, data: data)
+                } else if let mission = play.activeMission {
+                    MissionFinishButton(data: data, mission: mission, title: mission.continuation == nil ? ui("Complete mission") : ui("Part %lld done", play.activeStage?.number ?? 1))
                         .buttonStyle(.primary)
                 } else if let quest = play.activeQuest {
-                    Button("Complete side quest", systemImage: "checkmark") {
+                    Button(play.activeStage?.isOptional == true ? ui("Finish optional part") : ui("Complete side quest"), systemImage: "checkmark") {
                         progress.tick(quest, data: data)
                         router.returnAfterCompleting(quest.id, progress: progress)
                     }
@@ -39,6 +41,7 @@ struct MissionGuideScreen: View {
                         Text("The mission stays open. Your checks are saved.")
                     }
             }
+            .id((play.profile.activeMissionID ?? "") + "-" + String(play.activeStage?.index ?? 0))
         } else {
             EmptyHint(title: ui("No active mission"), text: ui("Open a mission or side quest to start a guide."), symbol: "flag")
                 .padding(Space.margin).pageBackground()
@@ -54,7 +57,8 @@ struct MissionGuideScreen: View {
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             if let m = play.activeMission {
                 let chapter = data.chapter(m.chapter)?.shortLabel
-                Text([chapter, ui("Mission %lld", m.number), m.character, m.region].compactMap { $0 }.joined(separator: " · "))
+                let area = play.activeStage?.usesMissionStart == false ? nil : m.region
+                Text([chapter, ui("Mission %lld", m.number), play.activeStage?.part?.character ?? m.character, area].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
             } else if let quest = play.activeQuest {
                 Text([ui("Side quest"), quest.character, quest.region].compactMap { $0 }.joined(separator: " · "))
@@ -77,23 +81,26 @@ struct MissionGuideScreen: View {
     }
 
     @ViewBuilder private func details(_ guide: MissionGuide, _ play: Playthrough) -> some View {
+        if let stage = play.activeStage {
+            MissionPartPanel(play: play, stage: stage, editing: true)
+        }
         if let id = play.activeMission?.id ?? play.activeQuest?.id {
             GlitchLinks(play: play, ids: [id] + guide.openLinked.compactMap(\.point.id), isCurrent: true)
         }
         if let m = play.activeMission {
             if !guide.checks.isEmpty { GuideCheckList(data: data, guide: guide) }
-            if play.endsChapter(m) || m.loses?.isEmpty == false {
+            if play.activeStage?.hasNext != true && (play.endsChapter(m) || m.loses?.isEmpty == false) {
                 NoReturnBand(mission: m, chapter: data.chapter(m.chapter), isDone: false).padding(.top, 12)
             }
-            if let needs = m.needs {
+            if let needs = m.needs, play.activeStage?.hasNext != true {
                 Fact(label: ui("You need"), symbol: "backpack.fill", text: needs).padding(.horizontal, Space.margin)
             }
             PreparationSection(data: data, mission: m, shownInGuide: Set(guide.checks.map(\.id)))
         } else if let quest = play.activeQuest {
             VStack(alignment: .leading, spacing: 8) {
                 if let timing = quest.timing { Label(timing, systemImage: "hourglass").foregroundStyle(.caution) }
-                if let goal = quest.goal { Text(goal).foregroundStyle(.ink) }
-                if let tip = quest.tip { Text(tip).foregroundStyle(.inkSecondary) }
+                if let goal = quest.goal, play.activeStage == nil { Text(goal).foregroundStyle(.ink) }
+                if let tip = quest.tip, play.activeStage?.index ?? 0 == 0 { Text(tip).foregroundStyle(.inkSecondary) }
             }
             .padding(.horizontal, Space.margin)
         }
@@ -107,14 +114,14 @@ struct MissionGuideScreen: View {
                 GuidePins(data: data, markers: ordered, guided: true, goal: guide.focus?.point.id)
             }
         }
-        if !guide.facts.isEmpty {
+        if !guide.facts.isEmpty && (play.activeStage?.hasNext != true || play.activeStage?.part?.trivia != nil) {
             PageSection(ui("Mission tips")) {
                 ForEach(guide.facts, id: \.self) { fact in
                     FactRow(symbol: "lightbulb.fill") { Text(fact).foregroundStyle(.ink) }.padding(.horizontal, Space.margin)
                 }
             }
         }
-        if let trigger = play.activeMission?.trigger ?? play.activeQuest?.trigger {
+        if play.activeStage?.hasParts != true, let trigger = play.activeMission?.trigger ?? play.activeQuest?.trigger {
             DisclosureGroup {
                 Text(trigger).font(.callout).foregroundStyle(.inkSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,7 +131,7 @@ struct MissionGuideScreen: View {
             }
             .tint(.go).padding(.horizontal, Space.margin).padding(.top, 8)
         }
-        if let m = play.activeMission {
+        if let m = play.activeMission, play.activeStage?.hasNext != true {
             if let text = m.description {
                 PageSection(ui("What you do")) {
                     Text(text).font(.body).lineSpacing(3).foregroundStyle(.ink)
@@ -133,7 +140,7 @@ struct MissionGuideScreen: View {
             }
             ChoicesAhead(data: data, missions: [m])
             AfterwardsSection(data: data, mission: m)
-        } else if let reward = play.activeQuest?.reward {
+        } else if let reward = play.activeQuest?.reward, play.activeStage?.hasNext != true {
             PageSection(ui("Reward")) { Text(reward).foregroundStyle(.ink).padding(.horizontal, Space.margin) }
         }
         if let origin = guide.start, !guide.nearby.isEmpty {

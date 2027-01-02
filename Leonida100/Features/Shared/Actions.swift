@@ -4,8 +4,8 @@ import SwiftUI
 extension ProgressStore {
     func play(_ data: GameData) -> Playthrough { Playthrough(data: data, profile: active) }
 
-    func tick(_ mission: Mission, data: GameData) {
-        ticking(mission.name, isDone: active.checked.contains(mission.id), word: ui("done") + missed(by: [mission], data: data)) { toggle(mission, data: data) }
+    func tick(_ mission: Mission, data: GameData, pathID: String? = nil) {
+        ticking(mission.name, isDone: active.checked.contains(mission.id), word: ui("done") + missed(by: [mission], data: data)) { toggle(mission, data: data, pathID: pathID) }
     }
 
     /// What these missions close counts as missed from now on, so the notice says so.

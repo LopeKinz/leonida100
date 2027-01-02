@@ -68,7 +68,9 @@ struct Playthrough {
 
     /// Everything that has to be finished before this mission, itself included, in story order.
     func path(to mission: Mission) -> [Mission] {
-        data.path(to: mission)
+        let full = data.path(to: mission)
+        guard let gate = mission.afterPart else { return full }
+        return full.filter { $0.id != gate.mission }
     }
 
     func progress(ofChapter number: Int) -> (done: Int, total: Int) {
@@ -95,7 +97,16 @@ struct Playthrough {
     }
 
     func isReady(_ mission: Mission) -> Bool {
-        prerequisites(of: mission).allSatisfy { isDone($0.id) || $0.chapter < chapter }
+        prerequisites(of: mission).allSatisfy { meets($0, for: mission) }
+    }
+
+    func meets(_ required: Mission, for mission: Mission) -> Bool {
+        if hasPassed(required) { return true }
+        guard let gate = mission.afterPart, gate.mission == required.id,
+              let parts = required.parts, let saved = profile.missionStages[required.id],
+              let index = parts.firstIndex(where: { $0.id == gate.part }),
+              let id = saved.partID, let ongoing = parts.firstIndex(where: { $0.id == id }) else { return false }
+        return ongoing > index && isReady(required)
     }
 
     /// Done, open to start or in a chapter already left behind. Whatever tells what happens beyond that stays covered, everywhere in the app.
@@ -111,7 +122,9 @@ struct Playthrough {
 
     /// Open missions that can be started now, in story order.
     var nextMissions: [Mission] {
-        storyFinished ? [] : data.missions.filter { $0.chapter >= chapter && !isDone($0.id) && isReady($0) }
+        storyFinished ? [] : data.missions.filter {
+            $0.chapter >= chapter && !isDone($0.id) && profile.missionStages[$0.id]?.wait == nil && isReady($0)
+        }
     }
 
     // MARK: - Side quests and deadlines
@@ -132,6 +145,12 @@ struct Playthrough {
 
     /// Open right now: unlocked by its mission (else by chapter), its chain has got this far, and not gone yet.
     func isAvailable(_ item: Item) -> Bool {
+        guard profile.missionStages[item.id]?.wait == nil, isUnlocked(item) else { return false }
+        return item.parts == nil || stage(for: item.id)?.blockedBy.isEmpty == true
+    }
+
+    /// An optional continuation can still expire while the player is waiting for a call.
+    func isUnlocked(_ item: Item) -> Bool {
         if isDone(item.id) || isGone(item) { return false }
         if pendingInvitation(for: item) != nil { return false }
         // The Starlet Motel has no home console.
@@ -334,7 +353,7 @@ struct Playthrough {
             !isSideQuest($0) && !isDone($0) && !isGone($0) && $0.chapter == chapter
                 && ($0.unlockedBy == nil || hasPassed(data.mission($0.unlockedBy)))
         }
-        let quests = data.items(in: "optional").filter { ($0.availableUntil != nil || data.missable(quest: $0.id) != nil) && isAvailable($0) }
+        let quests = data.items(in: "optional").filter { ($0.availableUntil != nil || data.missable(quest: $0.id) != nil) && isUnlocked($0) }
         let all: [(Deadline, Int)] = missables.map { (.missable($0), lastChance($0)?.number ?? Int.max) }
             + quests.map { (.quest($0), lastChance($0)?.number ?? Int.max) }
         return all.sorted { ($0.1, $0.0.priority) < ($1.1, $1.0.priority) }.map(\.0)

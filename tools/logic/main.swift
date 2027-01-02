@@ -73,6 +73,8 @@ let file = sandbox.appendingPathComponent("progress.json")
     check(rescued.profiles.count == 1 && (try! FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)).contains { $0.contains("unreadable") && $0.hasPrefix(file.deletingPathExtension().lastPathComponent) }, "unreadable file is kept aside")
 
     try testBackups(data, in: sandbox)
+    try testMissionPartBackups(data, in: sandbox)
+    testAskMissionParts(data)
     print("map markers and lists")
     store.select(store.profiles[0].id); store.reset()
     let flamingo = data.item("flamingos-flamingo-10")!, marker = data.markers(of: flamingo).first!
@@ -307,6 +309,8 @@ let file = sandbox.appendingPathComponent("progress.json")
     check(!play.isDone(lab.id) && guide.linked.map(\.point.code).contains("0420"), "the active guide keeps the leading zero without completing the mission")
     print("language change during a mission")
     let de = try GameData(directory: dir, language: .de) { try Data(contentsOf: dir.appendingPathComponent($0)) }
+    try testMissionParts(data, german: de, in: sandbox)
+    testAskMissionParts(de)
     try testChapters(data, german: de, in: sandbox)
     try testPlayerGoals(data, german: de, in: sandbox)
     testAsk(data, german: de)

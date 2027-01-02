@@ -3,7 +3,7 @@ import Foundation
 /// A question the app can prepare the right facts for.
 enum AskTopic: Hashable {
     case guide, nearby, plan, glitches
-    case next, compareMissions
+    case next, compareMissions, waiting
     /// What starting this mission takes away.
     case leaving(String)
     case missable
@@ -54,11 +54,14 @@ struct AskFacts: Sendable {
         let next = play.nextMissions
         if play.activeMission != nil || play.activeQuest != nil {
             list.append(.init(topic: .guide, text: ui("What should I look for in my current mission?"), symbol: "play.fill"))
-            if play.canRoam, play.activeMission?.location != nil || play.activeQuest?.points?.isEmpty == false {
+            if play.canRoam, play.activeStage?.usesMissionStart != false, play.activeMission?.location != nil || play.activeQuest?.points?.isEmpty == false {
                 list.append(.init(topic: .nearby, text: ui("What is still open near my mission start?"), symbol: "mappin.and.ellipse"))
             }
         }
         list.append(.init(topic: .next, text: ui("What should I do next?"), symbol: "location.north.fill"))
+        if !play.waitingMissions.isEmpty {
+            list.append(.init(topic: .waiting, text: ui("Which missions are waiting?"), symbol: "pause.circle"))
+        }
         if next.count > 1, play.activeMission == nil, play.activeQuest == nil {
             list.append(.init(topic: .compareMissions, text: ui("Which story mission should I do first?"), symbol: "arrow.triangle.branch"))
         }
@@ -85,6 +88,7 @@ struct AskFacts: Sendable {
         // The lists below are cut to fit; the totals are not.
         text += ui(" Things that can still be missed in this chapter: %lld. Other side quests open now: %lld. Activities open now: %lld.", play.deadlines.count, play.openSideQuests.count, play.openActivities.count)
         if let name = play.activeMission?.name ?? play.activeQuest?.title { text += ui(" Active mission: %@.", name) }
+        if let stage = play.activeStage, stage.hasParts { text += " " + stage.status + "." }
         return text
     }
 
@@ -96,6 +100,7 @@ struct AskFacts: Sendable {
         case .plan: found = urgent() + tripFacts() + deadlines(2)
         case .glitches: found = glitchFacts([], target: nil)
         case .next: found = nextStep()
+        case .waiting: found = waitingFacts()
         case .compareMissions: found = compareMissions()
         case .leaving(let id): found = data.mission(id).map(leaving) ?? []
         case .missable: found = deadlines(8)
@@ -117,6 +122,7 @@ struct AskFacts: Sendable {
     private func nextStep() -> [AskFact] {
         switch play.nextStep {
         case .guide: return guideFacts()
+        case .waiting(let stage): return [stageFact(stage)]
         case .trip: return tripFacts()
         case .activity(let target):
             return [AskFact(id: target.id, kind: target.category.name, title: target.title,
@@ -131,6 +137,7 @@ struct AskFacts: Sendable {
                             detail: task.timingLabel(before: mission) + " " + row.detail, route: row.route)]
         case .story(let option):
             let mission = option.mission
+            if let stage = play.stage(for: mission.id), stage.hasParts { return [stageFact(stage)] }
             let tip = play.lost(byStarting: mission).first { $0.isDuringMission }
             let reason = tip.map { ui("During the mission: %@", $0.title) }
                 ?? (play.endsChapter(mission) ? ui("Save in a new slot first.") : option.explanation)
@@ -205,21 +212,25 @@ struct AskFacts: Sendable {
 
     private func guideFacts() -> [AskFact] {
         guard let guide = MissionGuide(play) else { return [] }
+        let stage = play.activeStage
         var lines = guide.pickup.map { [ui("During the mission: %@", $0.title)] } ?? []
         let warning = (play.activeMission?.id ?? play.activeQuest?.id).flatMap(play.firstGlitchWarning(for:))
         if let warning { lines.insert([warning.status.title, warning.title, warning.summary].joined(separator: " · "), at: 0) }
+        if let stage, stage.hasParts { lines.insert(stage.summary, at: 0) }
         let pins = [guide.focus].compactMap { $0 } + guide.openLinked.filter { $0.point.id != guide.focus?.point.id }
         let places = pins.compactMap(guidePinFact)
         for place in places {
             lines.append([place.title, place.detail].filter { !$0.isEmpty }.joined(separator: " · "))
         }
         lines += guide.codes + guide.openHints
-        if let quest = play.activeQuest { lines += [quest.tip, quest.goal].compactMap { $0 } }
-        lines += guide.facts
+        // A whole-mission synopsis can give away what the player will do in a later part.
+        if let quest = play.activeQuest, stage == nil { lines += [quest.tip, quest.goal].compactMap { $0 } }
+        let moreParts = stage.map { $0.number < ($0.total ?? 0) } ?? false
+        if !moreParts || stage?.part?.trivia != nil { lines += guide.facts }
         if lines.isEmpty { lines.append(ui("Continue guide")) }
         return [AskFact(id: "guide", kind: ui("Active mission"), title: guide.name,
                         detail: clip(lines.joined(separator: " "), isCompact ? 480 : 1100), route: .missionGuide,
-                        privateCode: places.contains(where: \.privateCode), exactText: warning != nil || !guide.codes.isEmpty || !places.isEmpty)]
+                        privateCode: places.contains(where: \.privateCode), exactText: stage?.hasParts == true || warning != nil || !guide.codes.isEmpty || !places.isEmpty)]
     }
 
     /// Only the guide's unvisited places, never an inferred player position or a mission requirement.
@@ -539,6 +550,133 @@ struct AskFacts: Sendable {
         }
     }
 
+    // MARK: - Mission progress
+
+    private func waitingFacts() -> [AskFact] {
+        let paused = play.waitingMissions
+        if paused.isEmpty {
+            return [AskFact(id: "no-pauses", kind: ui("Story"), title: ui("No missions are paused."),
+                            detail: ui("Choose a mission"), route: nil, tab: .story, exactText: true)]
+        }
+        return paused.map { stageFact($0) }
+    }
+
+    /// Only describe the current part. A paused guide must explain what unlocks it
+    /// without revealing the objective behind that gate.
+    private func stageFact(_ stage: MissionStage, requested: Int? = nil, timing: Bool = false) -> AskFact {
+        let active = play.activeStage?.id == stage.id
+        var lines: [String] = []
+        if let requested, requested != stage.number {
+            let label = ui("Part %lld", requested)
+            if requested < 1 || requested > (stage.total ?? stage.number) {
+                lines.append(ui("No instructions are recorded for that part."))
+            } else {
+                lines.append(label + " · " + (requested < stage.number ? ui("Done.") : ui("Not open yet.")))
+            }
+        }
+        if stage.isWaiting {
+            lines.append(stage.status)
+            if let condition = stage.condition { lines.append(condition) }
+        } else {
+            if timing && !active, let condition = stage.condition { lines.append(condition) }
+            lines.append(stage.summary)
+        }
+        if let item = data.item(stage.id), let end = data.mission(item.availableUntil) {
+            lines.append(Playthrough.Deadline.quest(item).timingLabel(before: end))
+        }
+        let kind = active ? ui("Active mission") : stage.isOptional ? ui("Side quest") : ui("Story mission")
+        return AskFact(id: stage.id, kind: kind, title: stage.name, detail: lines.joined(separator: "\n"),
+                       route: active ? .missionGuide : stage.route, exactText: true)
+    }
+
+    private static let partWords: Set<String> = ["part", "parts", "teil", "teile", "abschnitt", "abschnitte", "stage", "phase"]
+    private static let pauseWords: Set<String> = [
+        "wait", "waiting", "paused", "pause", "pending", "resume", "pausiert", "pausierte", "pausierten",
+        "warte", "warten", "wartet", "wartende", "wartenden", "wartezeit", "unterbrochen", "fortsetzen", "fortsetzung"
+    ]
+
+    /// "Part 2 of #37" and "Mission #37, part 2" have the same two independent numbers.
+    private static func labels(in question: String) -> (mission: Int?, part: Int?) {
+        let words = question.lowercased().replacingOccurrences(of: "#", with: " # ")
+            .split { !$0.isLetter && !$0.isNumber && $0 != "#" }.map(String.init)
+        var mission: Int?, part: Int?
+        for (i, word) in words.enumerated() {
+            guard word.count < 4, let n = Int(word) else { continue }
+            let previous = i > 0 ? words[i - 1] : ""
+            let numbered = ["#", "nr", "number", "no"].contains(previous)
+            let label = numbered && i > 1 ? words[i - 2] : previous
+            if partWords.contains(label) {
+                part = n
+            } else if numbered || words.count == 1 || ["mission", "story", "aufgabe", "hauptmission"].contains(label) {
+                mission = n
+            } else if i + 1 < words.count && partWords.contains(words[i + 1]) {
+                part = n
+            }
+        }
+        return (mission, part)
+    }
+
+    private func partFacts(id: String, requested: Int?) -> [AskFact] {
+        if let mission = data.mission(id) {
+            if play.isDone(id), let next = mission.continuation, data.item(next) != nil,
+               requested.map({ $0 > (mission.parts?.count ?? 0) }) ?? true {
+                return partFacts(id: next, requested: requested)
+            }
+            if !play.hasReached(mission), !play.canStartPart(mission),
+               !play.waitingMissions.contains(where: { $0.id == id }) {
+                return unlock(mission)
+            }
+        } else if let item = data.item(id), let parent = data.mission(item.unlockedBy),
+                  parent.continuation == id && !play.hasPassed(parent) {
+            return partFacts(id: parent.id, requested: requested)
+        }
+        guard let stage = play.stage(for: id) else { return [] }
+        if play.isDone(id) || data.item(id).map({ !play.isUnlocked($0) }) == true {
+            let gone = data.item(id).map(play.isGone) == true
+            let status = play.isDone(id) ? ui("Done.") : gone ? ui("The chance is gone.") : ui("Not open yet.")
+            return [AskFact(id: id, kind: ui("Story"), title: stage.name, detail: status, route: stage.route, exactText: true)]
+        }
+        return [stageFact(stage, requested: requested, timing: true)]
+    }
+
+    /// The story list calls this job “Statue Appraisal” even though it belongs to
+    /// “Dubious Provenance”. The saved choice decides who needs to call whom.
+    private func halifaxFacts(_ terms: Set<String>, mission: Mission?, job: Item?, requested: Int?, details: Bool) -> [AskFact]? {
+        guard let first = data.mission("m37-dubious-provenance"), let next = first.continuation,
+              mission == nil || mission?.id == first.id, job == nil || job?.id == next else { return nil }
+        let named = mission != nil || job != nil || !terms.isDisjoint(with: ["halifax", "halifaxs", "evelyn", "evelyns"])
+        let context = named || play.profile.activeMissionID == next || play.profile.activeMissionID == first.id
+        let appraisal = !terms.isDisjoint(with: ["statuenschätzung", "statuenschaetzung", "statuenschatzung"])
+            || (terms.contains("statue") && !terms.isDisjoint(with: ["appraisal", "schätzung", "schaetzung"]))
+        let keep = !terms.isDisjoint(with: ["behalten", "behalte", "keep", "kept"])
+        let statue = terms.contains("statue") && (context || keep || !terms.isDisjoint(with:
+            ["mache", "machen", "tun", "abgeben", "geben", "übergeben", "do", "give", "hand", "gave"]))
+        let motel = !terms.isDisjoint(with: ["raum", "zimmer", "motelzimmer", "zimmernummer", "room", "motel", "111", "115"])
+        let car = !terms.isDisjoint(with: ["hustler", "lagerraum", "lockup", "storage"]) || (named && !terms.isDisjoint(with: Self.vehicleTerms))
+        let loot = !terms.isDisjoint(with: ["schmuck", "jewelry", "zeitung", "zeitungsausschnitt", "newspaper", "clipping", "clippings"])
+        guard appraisal || statue || named || (context && (motel || car || loot)) else { return nil }
+
+        let current = partFacts(id: first.id, requested: requested)
+        guard current.first?.id == next, play.canResume(next), let stage = play.stage(for: next),
+              let part = stage.part, requested == nil || requested == stage.number else { return current }
+        // A legacy save may have the story tick but no recorded answer. A question
+        // about keeping the statue can explain that option without editing the save.
+        let callback = terms.contains("halifax") && !terms.isDisjoint(with: ["anruf", "ruft", "meldet", "call", "calling", "callback"])
+        if stage.path == nil, part.id == "find-halifax", appraisal || callback || (statue && keep),
+           let hint = part.paths?.first(where: { $0.id == (keep ? "kept" : "first-offer") })?.wait {
+            return [AskFact(id: next, kind: stage.status, title: stage.name, detail: hint,
+                            route: current.first?.route, exactText: true)]
+        }
+        guard !stage.isWaiting else { return current }
+        let roomHint = part.id == "find-halifax" && motel
+        let lootHint = part.id == "speak-evelyn" && (car || loot)
+        guard roomHint || lootHint || details else { return current }
+        let pins = lootHint || details ? (part.guidePoints ?? []).compactMap(data.marker).compactMap(guidePinFact) : []
+        guard let clue = part.trivia?.first else { return pins + current }
+        return pins + [AskFact(id: next, kind: stage.status, title: part.title, detail: clue,
+                               route: current.first?.route, exactText: true)]
+    }
+
     /// Exact entry names, their English aliases and the mission number outrank generic keywords.
     private func answers(to question: String) -> [AskFact] {
         let asked = Self.words(question)
@@ -550,11 +688,9 @@ struct AskFacts: Sendable {
         let urgent = !asked.isDisjoint(with: ["deadline", "miss", "missable", "lose", "verpasse", "verpassen", "verpassbar", "verpassbare", "frist", "verliere", "vorher", "ablauf"])
             || (!prerequisites && !asked.isDisjoint(with: ["zuerst", "before", "bevor", "vor"]))
         let explicit = question.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-        var number: Int?
-        for (i, part) in explicit.enumerated() where ["mission", "story", "aufgabe", "nr"].contains(part) && i + 1 < explicit.count {
-            if explicit[i + 1].count < 4 { number = Int(explicit[i + 1]) }
-        }
-        if numbers.isEmpty && (question.contains("#") || explicit.count == 1), let n = explicit.compactMap(Int.init).first, n <= data.missions.count { number = n }
+        let (number, part) = Self.labels(in: question)
+        let pause = !Self.pauseWords.isDisjoint(with: explicit)
+        let wantsPart = !Self.partWords.isDisjoint(with: explicit)
 
         let phrase = SearchIndex.plain(question) + " "
         func identifies(_ name: String) -> Bool {
@@ -571,13 +707,40 @@ struct AskFacts: Sendable {
         let wantsPlace = (codes || eggs || glitches) && !explicit.contains("mission") && !explicit.contains("story")
         let mission = data.missions.first { $0.number == number } ?? data.missions
             .filter { m in
-                guard identifies(m.name) else { return false }
+                // English data has no reverse translation table. Accept the German story title as a search term too.
+                guard identifies(m.name) || (m.id == "m37-dubious-provenance" && identifies("Dubiose Herkunft")) else { return false }
                 return !wantsPlace || !data.mapPlaces.contains { $0.name == m.name }
             }.max { $0.name.count < $1.name.count }
         let job = data.items(in: "optional").filter { identifies($0.title) }.max { $0.title.count < $1.title.count }
         if glitches {
             let story = number != nil || (mission?.name.count ?? 0) >= (job?.title.count ?? 0)
             return glitchFacts(glitchQuery, target: story ? mission?.id : job?.id)
+        }
+        if !codes && !urgent, let rows = halifaxFacts(Set(explicit), mission: mission, job: job, requested: part, details: details) {
+            return rows
+        }
+        if numbers.isEmpty && (wantsPart || pause || explicit.contains(where: { ["when", "wann", "weiter", "continue"].contains($0) })) {
+            if pause, !asked.isDisjoint(with: ["while", "meanwhile", "während", "waehrend", "inzwischen", "solange"]) {
+                return nextStep() + waitingFacts()
+            }
+            if let mission, number != nil || mission.name.count >= (job?.title.count ?? 0) {
+                return partFacts(id: mission.id, requested: part)
+            }
+            if let job, job.parts != nil { return partFacts(id: job.id, requested: part) }
+            if let continuation = data.items(in: "optional").first(where: {
+                $0.parts != nil && $0.group.map(identifies) == true
+            }) {
+                return partFacts(id: continuation.id, requested: part)
+            }
+            let resume = (explicit.contains("wann") && explicit.contains("weiter"))
+                || (explicit.contains("when") && explicit.contains("continue"))
+            if !wantsPart && (pause || (resume && !play.waitingMissions.isEmpty)) { return waitingFacts() }
+            if wantsPart {
+                if let active = play.activeStage { return [stageFact(active, requested: part)] }
+                if !play.waitingMissions.isEmpty { return waitingFacts() }
+                return [AskFact(id: "part-inactive", kind: ui("Story"), title: ui("No active mission"),
+                                detail: ui("Open Story and start a guide to check this mission."), route: nil, tab: .story)]
+            }
         }
         let trophiesRequested = !asked.isDisjoint(with: ["trophy", "trophie", "trophäe", "trophäen", "trophae", "trophaen", "achievement", "erfolg", "erfolge", "platin", "platinum"])
         if number == nil, trophiesRequested || (mission == nil && job == nil) {
@@ -595,6 +758,9 @@ struct AskFacts: Sendable {
         // “Steal Vehicles for Moses” is the side quest. “Moses” alone is the story mission.
         if let m = mission, number != nil || m.name.count >= (job?.title.count ?? 0) {
             if urgent { return leaving(m) }
+            if !codes && !details && (m.parts != nil || play.profile.missionStages[m.id] != nil) {
+                return partFacts(id: m.id, requested: nil)
+            }
             let links = codes ? codeFacts(m.guidePoints, m.guideCodes, title: m.name, route: .mission(m.id)) : []
             if codes && links.isEmpty { return [noCode(m.name, route: .mission(m.id))] }
             let more = details ? extras(m.guidePoints, m.trivia, title: m.name, route: .mission(m.id), eggs: eggs) : []
@@ -783,8 +949,8 @@ struct AskFacts: Sendable {
 
     /// Only list playable branches on the path to the target, without exposing the target's plot.
     private func unlock(_ mission: Mission) -> [AskFact] {
-        let required = Set(play.path(to: mission).filter {
-            $0.id != mission.id && $0.chapter >= play.chapter && !play.isDone($0.id)
+        let required = Set(play.pathToStart(mission).filter {
+            $0.chapter >= play.chapter && !play.isDone($0.id)
         }.map(\.id))
         let count = required.count == 1 ? ui("1 mission to go") : ui("%lld missions to go", required.count)
         let gate = AskFact(id: mission.id, kind: ui("Story mission"), title: mission.name,
@@ -813,6 +979,11 @@ struct AskFacts: Sendable {
     // MARK: - One entry
 
     private func fact(_ mission: Mission, kind: String) -> AskFact {
+        if let stage = play.stage(for: mission.id), stage.hasParts || stage.pause != nil {
+            if play.canStartPart(mission) || play.waitingMissions.contains(where: { $0.id == mission.id }) {
+                return stageFact(stage)
+            }
+        }
         let status: String
         if play.isDone(mission.id) { status = ui("Done.") }
         else if mission.chapter < play.chapter { status = ui("Earlier chapter") + "." }
@@ -840,6 +1011,7 @@ struct AskFacts: Sendable {
     private func fact(_ item: Item) -> AskFact { fact(item, includeDeadline: true) }
 
     private func fact(_ item: Item, includeDeadline: Bool) -> AskFact {
+        if item.parts != nil, let row = partFacts(id: item.id, requested: nil).first { return row }
         let category = data.category(ofItem: item.id)
         let isQuest = category?.id == "optional"
         let isLocked = !play.isReachable(item) || (category?.unlockChapter ?? 0) > play.chapter

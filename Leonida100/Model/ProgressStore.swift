@@ -38,6 +38,8 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     var counts: [String: Int] = [:]
     var currentChapter = 0
     var activeMissionID: String?
+    /// One bookmark per thread, even while the player follows a different guide.
+    var missionStages: [String: MissionStageSave] = [:]
     var playGoal: PlayGoal = .story
     /// Optional suggestions put aside for this chapter. Deadlines still apply.
     var later: Set<String> = []
@@ -68,6 +70,9 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         counts = (try c.decodeIfPresent([String: Int].self, forKey: .counts) ?? [:]).mapValues { min(max($0, 0), 1_000_000_000) }
         currentChapter = max(0, try c.decodeIfPresent(Int.self, forKey: .currentChapter) ?? 0)
         activeMissionID = try c.decodeIfPresent(String.self, forKey: .activeMissionID)
+        let stages = (try? c.decode([String: ImportedMissionStage].self, forKey: .missionStages)) ?? [:]
+        missionStages = stages.compactMapValues(\.value)
+        cleanStages()
         playGoal = try c.decodeIfPresent(String.self, forKey: .playGoal).flatMap(PlayGoal.init(rawValue:)) ?? .story
         later = try c.decodeIfPresent(Set<String>.self, forKey: .later) ?? []
         lastFindID = try c.decodeIfPresent(String.self, forKey: .lastFindID)
@@ -90,6 +95,23 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
                 .filter { seen.contains($0.key) }
         }
         created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date()
+    }
+
+    mutating func cleanStages() {
+        guard !missionStages.isEmpty else { return }
+        missionStages = missionStages.filter { id, _ in
+            guard id.utf8.count < 180, !checked.contains(id), !missed.contains(id) else { return false }
+            if id.hasPrefix("optional-") { return id.count > 9 }
+            let prefix = id.utf8.prefix(4)
+            return prefix.count == 4 && prefix.first == 109 && prefix.last == 45 && prefix.dropFirst().prefix(2).allSatisfy { (48...57).contains($0) }
+        }
+    }
+
+    mutating func resume(_ id: String, at part: MissionStageSave? = nil) {
+        activeMissionID = id
+        if let part { missionStages[id] = part }
+        missionStages[id]?.wait = nil
+        if let saved = missionStages[id], saved.index == 0 && saved.pathID == nil && saved.partID == nil { missionStages[id] = nil }
     }
 
     mutating func clearTrip() {
@@ -124,11 +146,22 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
 
 extension Playthrough {
     /// Preview and write use the same path. Never mark the current mission or parallel strands as complete.
-    func projectedPosition(_ missions: [Mission], starting current: Mission?) -> Playthrough {
-        guard let position = current?.chapter ?? missions.map(\.chapter).max() else { return self }
+    func projectedPosition(_ missions: [Mission], starting current: Mission?, part: MissionStageSave? = nil,
+                           startingQuest: Item? = nil) -> Playthrough {
+        guard let position = current?.chapter ?? startingQuest?.chapter ?? missions.map(\.chapter).max() else { return self }
         var copy = profile
-        if let current { copy.activeMissionID = current.id }
+        if let current { copy.resume(current.id, at: part) }
+        else if let startingQuest, startingQuest.parts != nil { copy.resume(startingQuest.id, at: part) }
         copy.checked.formUnion(missions.lazy.map(\.id).filter { $0 != current?.id })
+        // Starting Mia's parallel job proves only the visit, never both BuckMe payments.
+        for gate in (missions + [current].compactMap { $0 }).compactMap(\.afterPart) {
+            guard !copy.checked.contains(gate.mission), let parts = data.mission(gate.mission)?.parts,
+                  let previous = parts.firstIndex(where: { $0.id == gate.part }), parts.indices.contains(previous + 1) else { continue }
+            if let existing = copy.missionStages[gate.mission]?.partID, let index = parts.firstIndex(where: { $0.id == existing }),
+               index > previous { continue }
+            copy.missionStages[gate.mission] = MissionStageSave(index: previous + 1, partID: parts[previous + 1].id, wait: .event)
+        }
+        copy.cleanStages()
         copy.counts["story"] = data.missions.filter { copy.checked.contains($0.id) }.count
         let finished = Playthrough(data: data, profile: copy).isChapterDone(position)
         let advance = finished && data.chapter(position + 1) != nil
@@ -144,7 +177,8 @@ extension Playthrough {
 
     /// Old backups and updated prerequisites can leave a guide that no longer applies.
     var activeMission: Mission? {
-        guard let mission = data.mission(profile.activeMissionID), mission.chapter >= chapter, !isDone(mission.id), isReady(mission) else { return nil }
+        guard let mission = data.mission(profile.activeMissionID), profile.missionStages[mission.id]?.wait == nil,
+              canStartPart(mission) else { return nil }
         return mission
     }
 
@@ -319,7 +353,7 @@ final class ProgressStore {
         var seen = Set<String>()
         let stops = Array(ids.filter { data.marker($0) != nil && seen.insert($0).inserted }.prefix(12))
         guard !stops.isEmpty else { return }
-        let destination = missionID.flatMap { id in play.nextMissions.first { $0.id == id && $0.location != nil } }
+        let destination = missionID.flatMap { id in play.nextMissions.first { $0.id == id && play.hasTripDestination($0) } }
         change { profile in
             profile.tripIDs = stops
             profile.tripMissionID = destination?.id
@@ -367,18 +401,79 @@ final class ProgressStore {
 
     func startMission(_ mission: Mission, data: GameData) { startMission(id: mission.id, data: data) }
     func startMission(_ quest: Item, data: GameData) {
-        guard Playthrough(data: data, profile: active).isAvailable(quest) else { return }
+        // Check before assigning the active ID. Old, already active quests can lack an invitation tick.
+        guard Playthrough(data: data, profile: active).isUnlocked(quest) else { return }
         startMission(id: quest.id, data: data)
     }
 
     private func startMission(id: String, data: GameData) {
-        guard active.activeMissionID != id else { return }
+        guard active.activeMissionID != id || active.missionStages[id]?.wait != nil else { return }
         var candidate = active
-        candidate.activeMissionID = id
+        candidate.resume(id)
         let play = Playthrough(data: data, profile: candidate)
         guard play.activeMission != nil || play.activeQuest != nil else { return }
         self.data = data
-        change { $0.activeMissionID = id }
+        change { $0 = candidate }
+    }
+
+    /// Advance exactly one visible part. Duplicate taps from a stale screen are harmless.
+    func advancePart(_ stage: MissionStage, data: GameData, pathID: String? = nil) {
+        let play = Playthrough(data: data, profile: active)
+        guard let current = play.activeStage, current.id == stage.id, current.index == stage.index, current.hasNext else { return }
+        let next = current.index + 1
+        let nextPart = current.parts[next]
+        let path = nextPart.paths?.first { $0.id == pathID }
+        guard pathID == nil || path != nil else { return }
+        let wait = path == nil ? nextPart.wait : path?.wait
+        saveStage(current, at: next, pause: wait == nil ? nil : .event, data: data, pathID: pathID)
+    }
+
+    /// Also works for an older save which already has the story tick but no record of the choice.
+    func setPartPath(_ stage: MissionStage, pathID: String, data: GameData) {
+        let play = Playthrough(data: data, profile: active)
+        guard let current = play.stage(for: stage.id), current.index == stage.index, current.pathID != pathID,
+              current.pathID == stage.pathID, play.canResume(stage.id),
+              let path = current.part?.paths?.first(where: { $0.id == pathID }) else { return }
+        let pause: MissionPause? = path.wait == nil ? nil : .event
+        if active.activeMissionID == stage.id {
+            saveStage(current, at: stage.index, pause: pause, data: data, pathID: pathID)
+            return
+        }
+        undoable(ui("Part saved")) {
+            change { $0.missionStages[stage.id] = current.bookmark(at: stage.index, pause: pause, pathID: pathID) }
+        }
+    }
+
+    /// For an unlisted break the user can count a part without inventing a total.
+    func pausePart(_ stage: MissionStage, afterPart: Bool, for reason: MissionPause, data: GameData) {
+        let play = Playthrough(data: data, profile: active)
+        guard let current = play.activeStage, current.id == stage.id, current.index == stage.index,
+              !afterPart || (current.parts.isEmpty && current.index < 98) else { return }
+        saveStage(current, at: current.index + (afterPart ? 1 : 0), pause: reason, data: data)
+    }
+
+    func selectPart(_ stage: MissionStage, index: Int, data: GameData) {
+        let play = Playthrough(data: data, profile: active)
+        guard let current = play.activeStage, current.id == stage.id, current.index == stage.index,
+              current.parts.isEmpty ? (0...current.index).contains(index) : current.parts.indices.contains(index) else { return }
+        var candidate = active
+        candidate.resume(stage.id, at: current.bookmark(at: index, pause: nil))
+        guard Playthrough(data: data, profile: candidate).canResume(stage.id) else { return }
+        saveStage(current, at: index, pause: nil, data: data)
+    }
+
+    private func saveStage(_ stage: MissionStage, at index: Int, pause: MissionPause?, data: GameData, pathID: String? = nil) {
+        self.data = data
+        var candidate = active
+        candidate.resume(stage.id, at: stage.bookmark(at: index, pause: nil, pathID: pathID))
+        let blocked = !Playthrough(data: data, profile: candidate).canResume(stage.id)
+        if pause != nil || blocked {
+            candidate.missionStages[stage.id] = stage.bookmark(at: index, pause: pause, pathID: pathID)
+            candidate.activeMissionID = nil
+        }
+        undoable(candidate.activeMissionID == nil ? ui("Mission paused") : ui("Part saved")) {
+            change { $0 = candidate }
+        }
     }
 
     func stopMission() {
@@ -394,6 +489,7 @@ final class ProgressStore {
         let i = index
         let previousChapter = profiles[i].currentChapter
         edit(&profiles[i])
+        profiles[i].cleanStages()
         if profiles[i].currentChapter != previousChapter { profiles[i].leaveChapter() }
         if let destination = profiles[i].tripMissionID, profiles[i].checked.contains(destination) {
             profiles[i].tripMissionID = nil
@@ -478,6 +574,7 @@ final class ProgressStore {
             // These finds did not move a counter so far, but the player may have raised it by hand. So it is not added to,
             // it only has to reach what is ticked.
             profiles[i].missed.subtract(profiles[i].checked)
+            profiles[i].cleanStages()
             profiles[i].currentChapter = min(lastChapter, profiles[i].currentChapter)
             let play = Playthrough(data: data, profile: profiles[i])
             if profiles[i].activeMissionID != nil, play.activeMission == nil, play.activeQuest == nil {
@@ -506,13 +603,26 @@ final class ProgressStore {
         toggle(item.id, in: category, amount: item.amount ?? 1, pin: pin)
     }
 
-    func toggle(_ mission: Mission, data: GameData) {
+    func toggle(_ mission: Mission, data: GameData, pathID: String? = nil) {
         let play = Playthrough(data: data, profile: active)
         let completing = !play.isDone(mission.id)
         if completing, play.deservesBackupSave(mission), !backUp("before-mission") { return }
         let finished = completing && mission.chapter >= currentChapter && play.finishesChapter(mission)
         change { profile in
             profile.checked.formSymmetricDifference([mission.id])
+            if let id = mission.continuation, let quest = data.item(id), let first = quest.parts?.first,
+               first.wait != nil, !profile.checked.contains(id), !profile.missed.contains(id) {
+                if completing && profile.missionStages[id] == nil && !play.isPast(quest) {
+                    let path = first.paths?.first { $0.id == pathID }
+                    let wait = path == nil ? first.wait : path?.wait
+                    profile.missionStages[id] = MissionStageSave(index: 0, partID: first.id, wait: wait == nil ? nil : .event, pathID: path?.id)
+                    if wait == nil && (profile.activeMissionID == nil || profile.activeMissionID == mission.id) {
+                        profile.activeMissionID = id
+                    }
+                } else if !completing && profile.missionStages[id]?.index == 0 {
+                    profile.missionStages[id] = nil
+                }
+            }
             countMissions(of: &profile, data: data)
             if finished, let next = data.chapter(mission.chapter + 1) { profile.currentChapter = next.number }
         }
@@ -568,9 +678,11 @@ final class ProgressStore {
 
     /// "I am here": ticks the given missions that are still open and moves to their chapter, or to
     /// the next one if that is finished with them.
-    func catchUp(_ missions: [Mission], data: GameData, starting current: Mission? = nil) {
-        let projected = Playthrough(data: data, profile: active).projectedPosition(missions, starting: current)
+    func catchUp(_ missions: [Mission], data: GameData, starting current: Mission? = nil, part: MissionStageSave? = nil,
+                 startingQuest: Item? = nil) {
+        let projected = Playthrough(data: data, profile: active).projectedPosition(missions, starting: current, part: part, startingQuest: startingQuest)
         if let current, projected.activeMission?.id != current.id { return }
+        if let startingQuest, projected.activeQuest?.id != startingQuest.id { return }
         guard projected.profile != active, backUp("before-catch-up") else { return }
         self.data = data
         change { $0 = projected.profile }
@@ -581,6 +693,7 @@ final class ProgressStore {
         navigationID = UUID()
         change { profile in
             profile.activeMissionID = nil
+            profile.missionStages = [:]
             profile.safeCodes = [:]
             profile.glitchMarks = [:]
             profile.savedPlaces = []
@@ -803,6 +916,10 @@ final class ProgressStore {
 
             var glitchChanges: (replaced: Int, removed: Int) {
                 differences(previous?.glitchMarks, profile.glitchMarks)
+            }
+
+            var partChanges: (replaced: Int, removed: Int) {
+                differences(previous?.missionStages, profile.missionStages)
             }
 
             /// Equal totals can hide changes to different codes or personal test results.

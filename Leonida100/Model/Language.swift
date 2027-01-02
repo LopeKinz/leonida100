@@ -48,7 +48,7 @@ struct GameText {
         "deadline", "desc", "description", "endingsNote", "fencingHowItWorks", "goal", "guideCodes", "hours",
         "howItChanges", "howItWorks", "howToGet", "immediate", "jason", "keeps", "location", "longTerm", "loses",
         "lowers", "lucia", "mendez", "missableReason", "needs", "note", "notes", "outcome", "profileNote",
-        "quickTips", "raises", "regionNote", "relationship", "requirements", "reward", "rewards", "roadmap", "summary", "text",
+        "question", "quickTips", "raises", "regionNote", "relationship", "requirements", "reward", "rewards", "roadmap", "summary", "text",
         "timing", "tip", "tips", "tools", "tracking", "trigger", "trivia", "trophies", "unlockNote", "unlocks", "wait"
     ]
 
@@ -58,7 +58,7 @@ struct GameText {
         if file == "checklist.json" || file == "map/index.json" || file == "chapters.json" { keys.formUnion(["name", "groupName"]) }
         keys.formUnion(["region", "label"])
         if file == "chapters.json" { keys.insert("pointOfNoReturn") }
-        if file == "missions.json" { keys.insert("name") }
+        if file == "missions.json" { keys.formUnion(["name", "title"]) }
         if file == "missables.json" { keys.formUnion(["title", "trophyRisk"]) }
         if file == "trophies.json" { keys.formUnion(["title", "name"]) }
         if file == "choices.json" { keys.formUnion(["title", "name", "label", "mission", "criminalProfiles"]) }
