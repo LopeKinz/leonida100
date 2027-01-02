@@ -32,11 +32,29 @@ import Foundation
     store.toggleSavedPlace(safe)
     check(store.checkpoint(), "manual recovery copy")
     let manual = store.backups().first!
+    let pins = data.points[MapLayerInfo.safes]!.compactMap(\.id).filter { $0 != safe }
+    store.setSafeCode("0012", for: pins[0], data: data)
+    store.toggleSavedPlace(pins[0])
+    store.startTrip([safe, pins[0]], data: data)
+    var changed = store.active
+    changed.safeCodes = [safe: "0007", pins[1]: "0012"]
+    changed.savedPlaces = [safe, pins[1]]
+    changed.tripIDs.reverse()
+    let comparisonURL = folder.appendingPathComponent("comparison.json")
+    try ProgressFile(activeID: changed.id, profiles: [changed]).encoded(readable: true).write(to: comparisonURL)
+    let diff = try store.previewImport(comparisonURL).changes[0]
+    check(diff.added == 0 && diff.removed == 0 && diff.codeChanges == (1, 1) && diff.removedPlaces == 1 && diff.changesTrip,
+          "restore detects replaced codes, removed bookmarks and reordered stops even with identical totals")
+    store.endTrip()
+    store.toggleSavedPlace(pins[0])
+    store.setSafeCode(nil, for: pins[0], data: data)
     store.setSafeCode(nil, for: safe, data: data)
     store.toggleSavedPlace(safe)
     let before = store.profiles
     let preview = try store.previewImport(manual.url)
     check(preview.active.safeCodes[safe] == "0042" && preview.active.savedPlaces == [safe], "backups include personal codes and pins")
+    check(preview.changes.allSatisfy { $0.codeChanges == (0, 0) && $0.removedPlaces == 0 && !$0.changesTrip },
+          "restoring additional codes and bookmarks does not warn about losses")
     check(preview.changes.first?.previous?.safeCodes.isEmpty == true && store.profiles == before, "comparison shows profile changes with no tick changes")
     let copied = store.importFile(preview, copying: first.id)
     check(copied == 1 && Array(store.profiles.prefix(before.count)) == before && store.activeID != first.id, "opening a copy keeps current profiles")

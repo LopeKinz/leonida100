@@ -20,9 +20,11 @@ struct MarkerCard: View {
     private var route: Route? { marker.route ?? entry.map { .item($0.id) } ?? marker.layer?.category.map { .category($0) } }
 
     var body: some View {
-        let play = progress.play(data), outcome = play.outcome(at: marker.point)
+        let play = progress.play(data)
+        let goals = (model.itinerary(play) ?? model.preview(play))?.goals ?? [:]
+        let outcome = play.outcome(at: marker.point, goals: goals)
         VStack(spacing: 8) {
-            header(play: play, outcome: outcome)
+            header(play: play)
                 .gesture(swipe)
             if typeSize.isAccessibilitySize || verticalSize == .compact {
                 ScrollView {
@@ -68,7 +70,7 @@ struct MarkerCard: View {
         }
     }
 
-    private func header(play: Playthrough, outcome: Playthrough.Outcome) -> some View {
+    private func header(play: Playthrough) -> some View {
         let active = model.itinerary(play)
         return HStack(spacing: 10) {
             if let trip = active ?? model.preview(play), let position = trip.positionText(of: marker.id) {
@@ -76,7 +78,7 @@ struct MarkerCard: View {
                     .accessibilityIdentifier("trip.position")
                     .foregroundStyle(.go)
                 Spacer(minLength: 0)
-                if active != nil, outcome == .open {
+                if active != nil, trip.remaining.contains(marker.id) {
                     Button {
                         progress.undoable(ui("Stop skipped")) { progress.skipStop(marker.id) }
                     } label: {
@@ -110,6 +112,11 @@ struct MarkerCard: View {
 
     private var isSafe: Bool { marker.layer?.key == MapLayerInfo.safes }
 
+    /// A mission can send you to a store without asking you to rob it.
+    private var locationOnly: Bool {
+        progress.play(data).isGuideLocationOnly(marker.point, focus: model.focus)
+    }
+
     @ViewBuilder private var placeTools: some View {
         if let id = marker.point.id, let placed = data.marker(id) {
             PlaceTools(data: data, marker: placed, id: id, editingSafe: $editingSafe).id(id)
@@ -120,11 +127,14 @@ struct MarkerCard: View {
     private func information(_ outcome: Playthrough.Outcome) -> some View {
         let hosted = data.items(at: marker.point)
         return VStack(alignment: .leading, spacing: 6) {
-            MarkerFacts(data: data, marker: marker, showLayer: model.isTripMap, isPhotoLarge: $isPhotoLarge)
-            if outcome == .missed { MissedLabel() }
-            if !hosted.isEmpty {
+            MarkerFacts(data: data, marker: marker, showLayer: model.isTripMap, locationOnly: locationOnly, isPhotoLarge: $isPhotoLarge)
+            if locationOnly {
+                Label("Mission location only. Other tasks here are tracked separately.", systemImage: "mappin.circle")
+                    .font(.subheadline).foregroundStyle(.inkSecondary)
+            } else if outcome == .missed { MissedLabel() }
+            if !hosted.isEmpty && !locationOnly {
                 HostedEntries(data: data, items: hosted, asked: asked, spot: marker.position, checked: progress.active.checked)
-                    .id("\(marker.id) \(progress.activeID) \(ObjectIdentifier(data))")
+                    .id("\(marker.id) \(asked ?? "") \(progress.activeID) \(ObjectIdentifier(data))")
             }
             if !isSafe { placeTools }
         }
@@ -135,13 +145,22 @@ struct MarkerCard: View {
     @ViewBuilder private func actions(_ outcome: Playthrough.Outcome) -> some View {
         // Keep Copy and My code reachable even if the undo banner reduces the space on an SE.
         if isSafe { placeTools }
-        if data.items(at: marker.point).isEmpty { buttons(outcome) }
+        if !locationOnly && data.items(at: marker.point).isEmpty { buttons(outcome) }
         if let next {
             Button { model.goOn(to: next) } label: { nextLabel(next) }
                 .buttonStyle(.row)
                 .accessibilityLabel("Next: \(next.name(data)), \(MapDistance.text(from: marker.position, to: next.position))")
                 .accessibilityHint("Moves the map there")
                 .accessibilityIdentifier("map.next")
+        } else if marker.layer != nil, let trip = model.itinerary(progress.play(data)), trip.remaining.isEmpty,
+                  let mission = trip.destination {
+            Button { router.open(.mission(mission.id)) } label: {
+                Label(ui("Continue to “%@”", mission.name), systemImage: "flag.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+                    .multilineTextAlignment(.leading).frame(minHeight: 44)
+            }
+            .buttonStyle(.row)
+            .accessibilityIdentifier("trip.mission")
         }
     }
 
@@ -162,7 +181,8 @@ struct MarkerCard: View {
     /// The entry the map was opened for.
     private var asked: String? {
         if case .item(let id) = model.focus { return id }
-        return nil
+        let play = progress.play(data)
+        return (model.itinerary(play) ?? model.preview(play))?.goals[marker.id]
     }
 
     private func foundButton(_ outcome: Playthrough.Outcome, layer: MapLayerInfo) -> some View {
@@ -205,7 +225,7 @@ struct MarkerCard: View {
             .onEnded { if $0.translation.height > 70 || $0.predictedEndTranslation.height > 160 { close() } }
     }
 
-    private func close() { model.overview(data) }
+    private func close() { model.overview(progress.play(data)) }
 
     /// Follow the plan across layers. Outside a trip, stay on the same layer.
     private func findNext() {
@@ -213,6 +233,12 @@ struct MarkerCard: View {
         let play = progress.play(data)
         if let trip = model.itinerary(play) ?? model.preview(play) {
             next = trip.next(after: marker.id).flatMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
+            return
+        }
+        if case .guide(let ids, _) = model.focus, let index = ids.firstIndex(of: marker.id) {
+            let remaining = ids.dropFirst(index + 1) + ids.prefix(index)
+            let pin = remaining.compactMap(data.marker).first { play.canCheckGuidePin($0) && play.outcome(at: $0.point) == .open }
+            next = pin.map { MapMarker($0.point, layer: $0.layer) }
             return
         }
         if case .stops(let ids, _) = model.focus, let index = ids.firstIndex(of: marker.id) {
@@ -224,6 +250,12 @@ struct MarkerCard: View {
             } : open.first
             next = stop.map { MapMarker($0.point, layer: $0.layer) }
             return
+        }
+        if layer.key == "ogm_safehouses" {
+            switch model.focus {
+            case .item, .category: next = nil; return
+            default: break
+            }
         }
         var best: MapPoint?, shortest = Double.infinity
         for point in data.points[layer.key] ?? [] where point.id != marker.point.id {
@@ -251,7 +283,7 @@ private struct HostedEntries: View {
         self.items = items
         self.spot = spot
         let first = items.filter { $0.id == asked }, others = items.filter { $0.id != asked }, open = others.filter { !checked.contains($0.id) }
-        _shown = State(initialValue: items.count <= 3 ? items : Array((first + (open.isEmpty ? others : open)).prefix(3)))
+        _shown = State(initialValue: items.count <= 3 ? first + others : Array((first + (open.isEmpty ? others : open)).prefix(3)))
     }
 
     var body: some View {
@@ -301,6 +333,7 @@ private struct MarkerFacts: View {
     let data: GameData
     let marker: MapMarker
     let showLayer: Bool
+    let locationOnly: Bool
     @Binding var isPhotoLarge: Bool
     @Environment(ProgressStore.self) private var progress
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -308,7 +341,7 @@ private struct MarkerFacts: View {
 
     private var photo: URL? { marker.point.images?.lazy.compactMap { Net.loadable($0) }.first }
     /// Its entry, if place and directions there are about this marker.
-    private var item: Item? { data.item(of: marker.point).flatMap { data.describes($0, marker.point) ? $0 : nil } }
+    private var item: Item? { locationOnly ? nil : data.item(of: marker.point).flatMap { data.describes($0, marker.point) ? $0 : nil } }
     private var place: String? { marker.layer == nil ? marker.point.desc : item?.region ?? data.nearestName(to: marker.point) }
 
     private var directions: String? { marker.layer == nil ? nil : marker.point.desc ?? item?.location }
@@ -341,7 +374,7 @@ private struct MarkerFacts: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: 4) {
-            let name = marker.name(data)
+            let name = locationOnly ? (marker.point.displayTitle ?? ui("Mission location")) : marker.name(data)
             Text(name).signFont(28).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($isRead)
                 // VoiceOver goes on in the card once it is in place.
@@ -390,7 +423,11 @@ struct PileSheet: View {
         let play = progress.play(data)
         NavigationStack {
             List(markers) { marker in
-                let outcome = play.outcome(at: marker.point), name = marker.name(data)
+                let goals = (model.itinerary(play) ?? model.preview(play))?.goals ?? [:]
+                let locationOnly = play.isGuideLocationOnly(marker.point, focus: model.focus)
+                let outcome = locationOnly ? Playthrough.Outcome.open : play.outcome(at: marker.point, goals: goals)
+                let name = locationOnly ? (marker.point.displayTitle ?? ui("Mission location"))
+                    : (goals[marker.id].flatMap(data.item)?.title ?? marker.name(data))
                 Button {
                     dismiss()
                     model.go(to: marker)
@@ -399,7 +436,7 @@ struct PileSheet: View {
                         if let layer = marker.layer { SymbolDisc(url: data.iconURL(layer), fallback: "mappin") }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(name).font(.body.weight(.semibold)).foregroundStyle(outcome == .open ? .ink : .inkTertiary)
-                            if let layer = marker.layer, layer.name != name { Text(layer.name).font(.subheadline).foregroundStyle(.inkSecondary) }
+                            if !locationOnly, let layer = marker.layer, layer.name != name { Text(layer.name).font(.subheadline).foregroundStyle(.inkSecondary) }
                         }
                         Spacer(minLength: 0)
                         if outcome == .done { Image(systemName: "checkmark.circle.fill").foregroundStyle(.go).accessibilityLabel("Found") }

@@ -4,6 +4,7 @@ enum AppSheet: Hashable, Identifiable {
     case playthroughs
     case backups
     case ask
+    case goal
     /// "Where are you in the story?"
     case position
     case recap(chapter: Int)

@@ -60,10 +60,26 @@ final class MapModel {
 
     /// Evaluate a draft against the same open stops as a saved trip, without changing the profile.
     func preview(_ play: Playthrough) -> ChapterTrip? {
-        guard case .tripPreview(let ids, _) = focus else { return nil }
+        guard case .tripPreview(let ids, _, let missionID, let goals) = focus else { return nil }
         var draft = play.profile
         draft.tripIDs = ids
+        draft.tripMissionID = missionID
+        draft.tripGoals = goals
         return ChapterTrip(play: Playthrough(data: play.data, profile: draft))
+    }
+
+    func tripEnd(_ play: Playthrough) -> Mission? {
+        (itinerary(play) ?? preview(play))?.destination
+    }
+
+    /// Completing a mission or undoing its prerequisite can invalidate the final flag in place.
+    func refreshTripEnd(_ play: Playthrough) {
+        guard isTripMap else { return }
+        let destination = tripEnd(play)
+        if case .mission(let id) = selection?.route, id != destination?.id { selection = nil }
+        if let mission = destination, let spot = mission.location {
+            focusMarkers = [MapMarker(spot, title: mission.name, route: .mission(mission.id))]
+        } else { focusMarkers = [] }
     }
 
     /// Keep a trip separate from search and guide pins, even when they have the same IDs.
@@ -76,15 +92,16 @@ final class MapModel {
 
     func clearStops() {
         switch focus {
-        case .stops, .trip, .tripPreview: leaveFocus()
+        case .stops, .guide, .trip, .tripPreview: leaveFocus()
         default: break
         }
     }
 
-    func overview(_ data: GameData) {
+    func overview(_ play: Playthrough) {
         switch focus {
-        case .trip(let ids, _): show(.trip(ids, selected: nil), data: data)
-        case .tripPreview(let ids, _): show(.tripPreview(ids, selected: nil), data: data)
+        case .trip(let ids, _): show(.trip(ids, selected: nil), play: play)
+        case .tripPreview(let ids, _, let missionID, let goals):
+            show(.tripPreview(ids, selected: nil, missionID: missionID, goals: goals), play: play)
         default: selection = nil
         }
     }
@@ -97,20 +114,23 @@ final class MapModel {
         if let layers { UserDefaults.standard.set(layers.sorted(), forKey: "mapLayers") } else { UserDefaults.standard.removeObject(forKey: "mapLayers") }
         // A category hides the own layers; whoever changes them wants to see them.
         switch focus {
-        case .category, .stops, .trip, .tripPreview: leaveFocus()
+        case .category, .stops, .guide, .trip, .tripPreview: leaveFocus()
         default: break
         }
     }
 
     func load(_ play: Playthrough) async {
         let own = layers(play.data), focus = focus
+        let goals = (itinerary(play) ?? preview(play))?.goals ?? [:]
         // A selected search result already reflects its own "Hide found" switch.
         // A filter from the free map must not remove places from an explicit list.
         let hideFound: Bool
-        if case .stops(let ids, _) = focus, ids.count > 1 { hideFound = false }
-        else { hideFound = self.hideFound }
+        switch focus {
+        case .stops, .guide: hideFound = false
+        default: hideFound = self.hideFound
+        }
         let field = await Task.detached(priority: .userInitiated) {
-            MarkerField(play: play, shown: ShownMarkers(own: own, focus: focus, data: play.data), hideFound: hideFound)
+            MarkerField(play: play, shown: ShownMarkers(own: own, focus: focus, data: play.data, chapter: play.chapter), hideFound: hideFound, goals: goals)
         }.value
         guard !Task.isCancelled else { return }
         self.field = field
@@ -134,7 +154,8 @@ final class MapModel {
 
     // MARK: - Focus
 
-    func show(_ focus: MapFocus, data: GameData) {
+    func show(_ focus: MapFocus, play: Playthrough) {
+        let data = play.data
         if case .place(let name) = focus {
             leaveFocus()
             selection = nil
@@ -149,7 +170,7 @@ final class MapModel {
         var places: [CGPoint] = []
         switch focus {
         case .category:
-            let shown = ShownMarkers(own: [], focus: focus, data: data)
+            let shown = ShownMarkers(own: [], focus: focus, data: data, chapter: play.chapter)
             for (key, points) in data.points {
                 let single = shown.single[key]
                 if shown.layers.contains(key) || single != nil {
@@ -157,7 +178,7 @@ final class MapModel {
                 }
             }
         case .item(let id):
-            focusMarkers = data.item(id).map(data.markers)?.map { MapMarker($0.point, layer: $0.layer) } ?? []
+            focusMarkers = data.item(id).map(play.chapterMarkers)?.map { MapMarker($0.point, layer: $0.layer) } ?? []
             places = focusMarkers.map(\.position)
             if places.isEmpty {
                 places = (data.item(id)?.layers ?? []).flatMap { data.points[$0] ?? [] }.map { CGPoint(x: $0.x, y: $0.y) }
@@ -173,26 +194,28 @@ final class MapModel {
             } else {
                 focusMarkers = (missable.quests ?? []).compactMap(data.item).flatMap(data.markers).map { MapMarker($0.point, layer: $0.layer) }
             }
-        case .stops(let ids, let selected), .trip(let ids, let selected), .tripPreview(let ids, let selected):
+        case .stops(let ids, let selected), .guide(let ids, let selected),
+             .trip(let ids, let selected), .tripPreview(let ids, let selected, _, _):
             let stops = ids.compactMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
-            if let selected, let target = stops.first(where: { $0.id == selected }) {
+            refreshTripEnd(play)
+            if let selected, let target = (stops + focusMarkers).first(where: { $0.id == selected }) {
                 selection = target
                 places = [target.position]
             } else {
-                places = stops.map(\.position)
+                places = (stops + focusMarkers).map(\.position)
             }
             if ids.count == 1 && !isTripMap { focusMarkers = stops }
         case .place: break
         }
         if places.isEmpty { places = focusMarkers.map(\.position) }
-        if focusMarkers.count == 1 { selection = focusMarkers[0] }
+        if focusMarkers.count == 1 && !isTripMap { selection = focusMarkers[0] }
         if places.isEmpty { move(to: .wholeState) } else { fly(to: places) }
     }
 
     func leaveFocus() {
         if let current = selection, focusMarkers.contains(where: { $0.id == current.id }) { selection = nil }
         switch focus {
-        case .stops, .trip, .tripPreview: selection = nil
+        case .stops, .guide, .trip, .tripPreview: selection = nil
         default: break
         }
         focus = nil

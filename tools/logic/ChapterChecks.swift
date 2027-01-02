@@ -102,10 +102,33 @@ import Foundation
         check(answers.facts(topic: .next, question: "").map(\.id) == [task.id]
             && answers.facts(topic: nil, question: "Was mache ich als Nächstes?").map(\.id) == [task.id], "Home and Ask have one consistent next step")
     } else { check(false, "Pool Day is the first step") }
+    let party = q("attend-eddie-acosta-s-party")
+    let partyGate = play.lastChance(party)!
+    check(!play.isAvailable(party) && play.outcome(party) == .open, "the party waits for the Pool Day invitation")
+    store.startMission(party, data: data)
+    check(play.activeQuest == nil, "starting the guide cannot bypass the invitation requirement")
+    var earlierGuide = play.profile
+    earlierGuide.activeMissionID = party.id
+    let restoredGuide = Playthrough(data: de, profile: earlierGuide)
+    check(restoredGuide.activeQuest?.id == party.id && !restoredGuide.isDone(pool),
+          "a 2.3 guide already at the party resumes without inventing a Pool Day tick")
+    earlierGuide.missed.insert(pool.id)
+    check(Playthrough(data: de, profile: earlierGuide).activeQuest == nil, "a recorded miss overrules an older guide")
+    var declined = play.profile
+    declined.playGoal = .chapter
+    declined.missed.insert(pool.id)
+    for language in [data, de] {
+        let snapshot = Playthrough(data: language, profile: declined)
+        check(snapshot.outcome(party) == .missed && snapshot.suggestedActivity?.id != party.id &&
+              !snapshot.timelyJobs.contains { $0.id == party.id } && !snapshot.deadlines.contains { $0.id == party.id } &&
+              !snapshot.lost(byStarting: partyGate).contains { $0.id == party.id },
+              "declining Pool Day removes Eddie's party from suggestions, timers and mission warnings")
+    }
     for number in [62, 63] {
         check(play.lost(byStarting: m(number)).contains { $0.id == pool.id }, "both story branches explain the invite")
         store.undoable("test") { tick(number) }
         check(play.outcome(pool) == .missed && play.leftBehind(in: 4...4).contains { $0.id == pool.id }, "either mission closes Pool Day")
+        check(play.outcome(party) == .missed, "either branch also closes an unclaimed party invitation")
         let earlier = try store.previewImport(store.backups().first!.url).active
         check(play.missedSince(earlier).contains { $0.id == pool.id }, "the automatic backup identifies the lost invitation")
         var unrelated = earlier
@@ -125,6 +148,10 @@ import Foundation
     store.toggle(pete[2], data: data)
     check(play.isAvailable(pete[4]), "either order leads to the final delivery")
     go(82)
+    check(!play.lost(byStarting: partyGate).contains { $0.id == party.id }, "a missed Pool Day cannot trigger a late party warning")
+    store.toggle(pool, data: data)
+    check(play.isAvailable(party) && play.lost(byStarting: partyGate).contains { $0.id == party.id },
+          "recording a completed Pool Day restores the party and its deadline")
     store.setMissed([q("steal-the-gold-blammer").id], true)
     check(play.isAvailable(q("that-s-where-the-money-is")), "missing the necklace cannot block eight vaults")
     store.reset()
@@ -200,11 +227,11 @@ import Foundation
     player.checked = Set(german.path(to: de.missions[4]).map(\.id)).subtracting([m(5).id])
     player.activeMissionID = m(5).id
     let activeLab = Playthrough(data: de, profile: player)
-    if case .map(.stops(let doors, let selected)) = activeLab.nextDestination {
+    if case .map(.guide(let doors, let selected)) = activeLab.nextDestination {
         check(doors.count == 2 && selected.flatMap(de.marker)?.point.code == "0420", "the map opens on the lab door with the first code")
         var afterLab = player
         afterLab.checked.insert(selected!)
-        if case .map(.stops(let left, let next)) = Playthrough(data: de, profile: afterLab).nextDestination {
+        if case .map(.guide(let left, let next)) = Playthrough(data: de, profile: afterLab).nextDestination {
             check(left.count == 1 && next.flatMap(de.marker)?.point.code == "7700", "the map advances to Brian’s lockup without closing the mission")
         } else { check(false, "second door is a map destination") }
     } else { check(false, "the current mission has a map destination") }

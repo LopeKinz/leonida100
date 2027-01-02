@@ -78,13 +78,14 @@ struct MissionGuideScreen: View {
 
     @ViewBuilder private func details(_ guide: MissionGuide, _ play: Playthrough) -> some View {
         if let m = play.activeMission {
+            if !guide.checks.isEmpty { GuideCheckList(data: data, guide: guide) }
             if play.endsChapter(m) || m.loses?.isEmpty == false {
                 NoReturnBand(mission: m, chapter: data.chapter(m.chapter), isDone: false).padding(.top, 12)
             }
             if let needs = m.needs {
                 Fact(label: ui("You need"), symbol: "backpack.fill", text: needs).padding(.horizontal, Space.margin)
             }
-            PreparationSection(data: data, mission: m)
+            PreparationSection(data: data, mission: m, shownInGuide: Set(guide.checks.map(\.id)))
         } else if let quest = play.activeQuest {
             VStack(alignment: .leading, spacing: 8) {
                 if let timing = quest.timing { Label(timing, systemImage: "hourglass").foregroundStyle(.caution) }
@@ -94,10 +95,20 @@ struct MissionGuideScreen: View {
             .padding(.horizontal, Space.margin)
         }
         GuideCodes(codes: guide.codes)
-        if !guide.linked.isEmpty {
-            let done = guide.linked.filter { play.isFound($0.point) }.count
-            PageSection(ui("Mission locations"), detail: ui("%lld of %lld", done, guide.linked.count)) {
-                GuidePins(data: data, markers: guide.linked)
+        let reviewedPins = Set(guide.checks.compactMap(\.pin))
+        let places = guide.linked.filter { !reviewedPins.contains($0.point.id ?? "") }
+        if !places.isEmpty {
+            let open = Set(guide.openLinked.compactMap(\.point.id))
+            let ordered = places.filter { open.contains($0.point.id ?? "") } + places.filter { !open.contains($0.point.id ?? "") }
+            PageSection(ui("Related places and finds")) {
+                GuidePins(data: data, markers: ordered, guided: true, goal: guide.focus?.point.id)
+            }
+        }
+        if !guide.facts.isEmpty {
+            PageSection(ui("Mission tips")) {
+                ForEach(guide.facts, id: \.self) { fact in
+                    FactRow(symbol: "lightbulb.fill") { Text(fact).foregroundStyle(.ink) }.padding(.horizontal, Space.margin)
+                }
             }
         }
         if let trigger = play.activeMission?.trigger ?? play.activeQuest?.trigger {
@@ -118,15 +129,6 @@ struct MissionGuideScreen: View {
                 }
             }
             ChoicesAhead(data: data, missions: [m])
-        }
-        if !guide.facts.isEmpty {
-            PageSection(ui("Mission tips")) {
-                ForEach(guide.facts, id: \.self) { fact in
-                    FactRow(symbol: "lightbulb.fill") { Text(fact).foregroundStyle(.ink) }.padding(.horizontal, Space.margin)
-                }
-            }
-        }
-        if let m = play.activeMission {
             AfterwardsSection(data: data, mission: m)
         } else if let reward = play.activeQuest?.reward {
             PageSection(ui("Reward")) { Text(reward).foregroundStyle(.ink).padding(.horizontal, Space.margin) }
@@ -164,6 +166,71 @@ struct MissionGuideScreen: View {
     }
 }
 
+/// One check per pickup, whether it came from a deadline or an in-mission reminder.
+private struct GuideCheckList: View {
+    let data: GameData
+    let guide: MissionGuide
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let open = guide.checks.filter { $0.outcome == .open }
+        let reviewed = guide.checks.filter { $0.outcome != .open }
+        VStack(alignment: .leading, spacing: 8) {
+            if !open.isEmpty {
+                Label("Before you finish", systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline).foregroundStyle(.caution).accessibilityAddTraits(.isHeader)
+                ForEach(open) { row($0) }
+            }
+            if !reviewed.isEmpty {
+                DisclosureGroup {
+                    ForEach(reviewed) { row($0) }
+                } label: {
+                    Text(ui("Reviewed · %lld", reviewed.count))
+                        .font(.subheadline.bold()).foregroundStyle(.inkSecondary).frame(minHeight: 44)
+                }
+                .tint(.go)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, Space.margin).padding(.top, 12)
+    }
+
+    private func row(_ step: MissionGuide.Check) -> some View {
+        let isOpen = step.outcome == .open
+        let ids = guide.linked.compactMap(\.point.id)
+        return HStack(alignment: .top, spacing: 8) {
+            OutcomeButton(outcome: step.outcome, press: {
+                if let pickup = step.pickup { progress.press(pickup, data: data) }
+                else { progress.press(hint: step.id) }
+            }, miss: {
+                if let pickup = step.pickup { progress.miss(pickup, data: data) }
+                else { progress.miss(hint: step.id) }
+            }) {
+                TickFace(isOn: step.outcome == .done, isMissed: step.outcome == .missed, ring: .caution)
+            }
+            .accessibilityLabel(step.text)
+            .accessibilityValue(step.outcome.spoken)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(step.text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(isOpen ? Color.ink : .inkSecondary)
+                if !isOpen { Text(step.outcome.spoken).font(.subheadline).foregroundStyle(.inkSecondary) }
+                if let id = step.pin, ids.contains(id) {
+                    Button { router.showOnMap(.guide(ids, selected: id)) } label: {
+                        Label("Show on map", systemImage: "map.fill")
+                            .font(.subheadline.bold()).foregroundStyle(.go).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.row).accessibilityHint(step.text)
+                }
+            }
+            .padding(.top, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct GuideCodes: View {
     let codes: [String]
 
@@ -184,7 +251,8 @@ struct GuidePins: View {
     let data: GameData
     let markers: [GameData.PlacedMarker]
     var origin: MapSpot?
-    @Environment(ProgressStore.self) private var progress
+    var guided = false
+    var goal: String?
     @Environment(Router.self) private var router
     @State private var expanded = false
 
@@ -193,7 +261,7 @@ struct GuidePins: View {
         let ids = markers.compactMap(\.point.id)
         VStack(alignment: .leading, spacing: 0) {
             if ids.count > 1 {
-                Button { router.showOnMap(.stops(ids, selected: nil)) } label: {
+                Button { router.showOnMap(guided ? .guide(ids, selected: nil) : .stops(ids, selected: nil)) } label: {
                     Label("Show all stops on the map", systemImage: "map.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
                         .frame(minHeight: 44)
@@ -202,7 +270,7 @@ struct GuidePins: View {
             }
             ForEach(shown, id: \.point.id) { marker in
                 if let id = marker.point.id {
-                    GuidePinRow(data: data, marker: marker, id: id, ids: ids, origin: origin)
+                    GuidePinRow(data: data, marker: marker, id: id, ids: ids, origin: origin, guided: guided, isGoal: goal == id)
                     Hairline()
                 }
             }
@@ -221,6 +289,8 @@ struct GuidePinRow: View {
     let ids: [String]
     let origin: MapSpot?
     var district: String? = nil
+    var guided = false
+    var isGoal = false
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var showTools = false
@@ -229,17 +299,29 @@ struct GuidePinRow: View {
     var body: some View {
         let point = marker.point
         let play = progress.play(data)
-        let name = MapMarker(point, layer: marker.layer).name(data)
+        let canCheck = guided ? play.canCheckGuidePin(marker) : data.items(at: point).isEmpty
+        let name = guided && !canCheck ? (point.displayTitle ?? ui("Mission location")) : MapMarker(point, layer: marker.layer).name(data)
         let isSafe = marker.layer.key == MapLayerInfo.safes
         let mine = play.profile.safeCodes[id]
+        let outcome = play.outcome(at: point)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 6) {
-                if data.items(at: point).isEmpty {
-                    TickButton(isOn: play.isFound(point), label: name) { progress.tick(point, layer: marker.layer, data: data) }
+                if canCheck {
+                    TickButton(isOn: outcome == .done, isMissed: outcome == .missed, label: name) {
+                        if let hint = data.hintByPin[id] { progress.press(hint: hint) }
+                        else if let pickup = data.missionPickup(at: id) { progress.press(pickup, data: data) }
+                        else { progress.tick(point, layer: marker.layer, data: data) }
+                    }
                 }
-                Button { router.showOnMap(.stops(ids, selected: id)) } label: {
+                Button { router.showOnMap(guided ? .guide(ids, selected: id) : .stops(ids, selected: id)) } label: {
                     VStack(alignment: .leading, spacing: 4) {
+                        if isGoal {
+                            Label("My goal", systemImage: "location.fill").font(.footnote.bold()).foregroundStyle(.go)
+                        }
                         Text(name).font(.headline).foregroundStyle(.ink)
+                        if guided && !canCheck {
+                            Label("Location only", systemImage: "mappin").font(.footnote).foregroundStyle(.inkSecondary)
+                        }
                         if let district { Text(district).font(.footnote).foregroundStyle(.inkSecondary) }
                         if let mine {
                             Text(ui("My code · %@", mine)).font(.body.weight(.bold).monospacedDigit()).foregroundStyle(.go)

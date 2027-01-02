@@ -17,7 +17,10 @@ struct CodeBookScreen: View {
 
     var body: some View {
         let play = progress.play(data)
-        let rows = book?.results(scope: scope, query: query, play: play, hideFound: hideFound) ?? []
+        let current = query.isEmpty ? book?.results(scope: .current, query: "", play: play, hideFound: true) ?? [] : []
+        let focused = scope == .current && query.isEmpty
+        let inMission = play.activeMission != nil || play.activeQuest != nil
+        let rows = focused ? current : book?.results(scope: scope, query: query, play: play, hideFound: hideFound) ?? []
         let pins = rows.compactMap { data.marker($0.id) == nil ? nil : $0.id }
         DetailPage(title: ui("Safe codes"), isLong: true) {
             VStack(alignment: .leading, spacing: 10) {
@@ -36,7 +39,7 @@ struct CodeBookScreen: View {
                 .frame(minHeight: 48).background(.surface, in: RoundedRectangle(cornerRadius: 16))
                 HStack {
                     Menu {
-                        ForEach(CodeBook.Scope.allCases, id: \.self) { section in
+                        ForEach(CodeBook.Scope.allCases.filter { $0 != .current || !current.isEmpty }, id: \.self) { section in
                             Button {
                                 query = ""
                                 scope = section
@@ -58,7 +61,7 @@ struct CodeBookScreen: View {
                     if pins.isEmpty {
                         Text(String(rows.count)).font(.headline.monospacedDigit()).foregroundStyle(.inkSecondary)
                     } else {
-                        Button { router.showOnMap(.stops(pins, selected: nil)) } label: {
+                        Button { router.showOnMap(focused && inMission ? .guide(pins, selected: nil) : .stops(pins, selected: nil)) } label: {
                             Label(ui("%lld on map", pins.count), systemImage: "map.fill")
                                 .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
                                 .frame(minHeight: 44)
@@ -67,27 +70,46 @@ struct CodeBookScreen: View {
                         .accessibilityIdentifier("codes.map")
                     }
                 }
-                if scope != .mission || !query.isEmpty {
+                if focused {
+                    Button("Safes with codes") { scope = .safes }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.go).frame(minHeight: 44)
+                } else if scope != .mission || !query.isEmpty {
                     Toggle("Hide found", isOn: $hideFound).tint(.go).foregroundStyle(.ink).frame(minHeight: 44)
                 }
                 Hairline()
+                if scope == .safes && !current.isEmpty {
+                    Button { scope = .current } label: {
+                        HStack(spacing: 10) {
+                            Label(inMission ? ui("Active mission") : ui("Active trip"), systemImage: inMission ? "play.fill" : "flag.fill")
+                            Spacer(minLength: 0)
+                            Text("Current codes")
+                            Image(systemName: "chevron.right").font(.footnote.bold())
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+                        .multilineTextAlignment(.leading).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.row).accessibilityIdentifier("codes.current")
+                }
             }
             .padding(.horizontal, Space.margin).padding(.vertical, 12)
         } content: {
             if book == nil {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if rows.isEmpty {
-                EmptyHint(title: ui("No matching codes"), text: ui("Try another filter or look up a place by name."), symbol: "lock")
+                EmptyHint(title: focused ? ui("No open codes left") : ui("No matching codes"), text: ui("Try another filter or look up a place by name."), symbol: "lock")
                     .padding(Space.margin)
             } else {
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 0) {
                         if let marker = data.marker(row.id) {
-                            GuidePinRow(data: data, marker: marker, id: row.id, ids: [row.id], origin: nil, district: row.context)
+                            GuidePinRow(data: data, marker: marker, id: row.id, ids: focused ? pins : [row.id],
+                                        origin: nil, district: row.context, guided: focused && inMission)
                         } else if let route = row.route {
                             Button { router.open(route) } label: {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    if row.id == play.profile.activeMissionID {
+                                    if focused && !inMission {
+                                        Label("Trip destination", systemImage: "flag.checkered").font(.footnote.weight(.bold)).foregroundStyle(.go)
+                                    } else if row.id == play.profile.activeMissionID {
                                         Label("Active mission", systemImage: "play.fill").font(.footnote.weight(.bold)).foregroundStyle(.go)
                                     }
                                     Text(row.name).font(.headline).foregroundStyle(.ink)

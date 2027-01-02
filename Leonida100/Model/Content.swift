@@ -57,6 +57,7 @@ struct ChecklistCategory: Decodable, Identifiable, Sendable {
     let mandatory: Bool
     let hours: Double
     let unlockChapter: Int?
+    let unlockedBy: String?
     let unlockNote: String
     let trigger: String?
     let beforeContinuing: String?
@@ -128,6 +129,8 @@ struct Item: Decodable, Identifiable, Sendable {
     /// Previous part of the same side-quest chain; this one opens once that is done.
     let after: String?
     let alsoAfter: [String]?
+    /// A separately tracked event, such as a conversation that leads to an invitation.
+    let afterEvent: String?
     var prerequisites: [String] { (after.map { [$0] } ?? []) + (alsoAfter ?? []) }
     let timing: String?
     let requiresDiscovery: Bool?
@@ -201,6 +204,12 @@ struct Mission: Decodable, Identifiable, Sendable {
     /// Corrections to the wording must not change the key used in older saves.
     let hintKeys: [String: String]?
     func hintID(_ text: String) -> String { "todo-\(id)-\(hintKeys?[text] ?? text)" }
+    /// An exact subset of the English hints. Only one-shot opportunities need a final check.
+    struct FinishReminder: Decodable, Sendable {
+        let hint: String
+        let pin: String?
+    }
+    let finishReminders: [FinishReminder]?
     let guidePoints: [String]?
     let guideCodes: [String]?
     let trivia: [String]?

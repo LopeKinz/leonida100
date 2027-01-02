@@ -149,6 +149,11 @@ private struct BackupComparison: View {
                 metric(ui("Safes"), before.map(safeCount), safeCount(after))
                 metric(ui("Saved places"), before?.profile.savedPlaces.count, after.profile.savedPlaces.count)
                 metric(ui("Trip stops left"), before.map { ChapterTrip(play: $0).remaining.count }, ChapterTrip(play: after).remaining.count)
+                if let destination = ChapterTrip(play: after).destination {
+                    LabeledContent("Trip destination", value: destination.name)
+                }
+                LabeledContent("Play goal", value: after.profile.playGoal.title)
+                LabeledContent("Next step", value: after.nextTitle)
                 metric(ui("Personal safe codes"), before?.profile.safeCodes.count, after.profile.safeCodes.count)
                 metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
                 if let guide = after.activeMission?.name ?? after.activeQuest?.title {
@@ -176,6 +181,22 @@ private struct BackupComparison: View {
     }
 
     @ViewBuilder private func difference(_ change: ProgressStore.ImportPreview.Change, _ before: Playthrough, _ after: Playthrough) -> some View {
+        let codes = change.codeChanges, places = change.removedPlaces
+        if codes.replaced + codes.removed > 0 || places > 0 || change.changesTrip {
+            VStack(alignment: .leading, spacing: 5) {
+                Label("Only if you restore the full backup", systemImage: "exclamationmark.triangle.fill")
+                    .fontWeight(.semibold).foregroundStyle(.caution)
+                if codes.replaced + codes.removed > 0 {
+                    Text(ui("Personal codes · %lld replaced · %lld removed", codes.replaced, codes.removed))
+                }
+                if places > 0 { Text(ui("Saved places removed · %lld", places)) }
+                if change.changesTrip {
+                    Text(change.profile.tripIDs.isEmpty ? ui("Your trip ends.") : ui("Your trip changes."))
+                }
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
+        }
         let categories = data.checklist.categories.filter { $0.id != "story" && before.count($0) != after.count($0) }
         let label = ui("Ticks added %lld · Removed %lld", change.added, change.removed)
         if categories.isEmpty {

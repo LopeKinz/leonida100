@@ -205,7 +205,7 @@ struct SearchIndex: Sendable {
             return hits.isEmpty ? [] : [Group(kind: .eggs, hits: hits)]
         }
         var hits = entries.compactMap { entry in entry.rank(phrase, words).map { (rank: $0, hit: entry.hit) } }
-        if hits.isEmpty && !words.contains(where: Profile.validCode) {
+        if hits.isEmpty && !words.contains(where: CodeBook.isClueNumber) {
             hits = entries.compactMap { entry in entry.looseRank(words).map { (rank: $0, hit: entry.hit) } }
         }
         let found = Dictionary(grouping: hits, by: \.hit.kind)

@@ -129,12 +129,20 @@ private struct ChecklistPage: View {
         }
     }
 
-    /// What can be done now first, then by how much of the total an hour brings.
-    private func quickestFirst(_ list: [ChecklistCategory], _ play: Playthrough) -> [ChecklistCategory] {
-        func rank(_ category: ChecklistCategory) -> (Int, Double) {
-            ((category.unlockChapter ?? 0) <= play.chapter ? 0 : 1, -Double(category.weight) / max(category.hours, 0.1))
+    @ViewBuilder private func quickestFirst(_ list: [ChecklistCategory], _ play: Playthrough) -> some View {
+        let ready = Set(list.filter { CategoryLister(play: play, category: $0).canAdvance }.map(\.id))
+        let now = list.filter { ready.contains($0.id) }.sorted {
+            Double($0.weight) / max($0.hours, 0.1) > Double($1.weight) / max($1.hours, 0.1)
         }
-        return list.sorted { rank($0) < rank($1) }
+        let later = list.filter { !ready.contains($0.id) }
+        if !now.isEmpty {
+            ChecklistHeading(title: ui("Open now"), detail: ui("Quickest first"))
+            ForEach(now) { CategoryRow(data: data, category: $0) }
+        }
+        if !later.isEmpty {
+            ChecklistHeading(title: ui("Unlock or check first"), detail: ui("Open a category to see what’s missing."))
+            ForEach(later) { CategoryRow(data: data, category: $0) }
+        }
     }
 
     var body: some View {
@@ -160,8 +168,7 @@ private struct ChecklistPage: View {
         if shown.isEmpty {
             empty.padding(.top, Space.section)
         } else if isFastest {
-            ChecklistHeading(title: ui("Quickest first"), detail: ui("%lld h to go", play.hoursToGo))
-            ForEach(quickestFirst(shown, play)) { CategoryRow(data: data, category: $0) }
+            quickestFirst(shown, play)
         } else {
             ForEach(data.checklist.groups) { group in
                 let list = shown.filter { $0.group == group.id }

@@ -33,8 +33,9 @@ enum MapFocus: Hashable, Codable {
     case place(String)
     /// Exact pins from the guide or search, independent of the player's saved tour.
     case stops([String], selected: String?)
+    case guide([String], selected: String?)
     case trip([String], selected: String?)
-    case tripPreview([String], selected: String?)
+    case tripPreview([String], selected: String?, missionID: String? = nil, goals: [String: String] = [:])
 }
 
 extension GameData {
@@ -82,10 +83,8 @@ extension Playthrough {
         switch nextStep {
         case .guide:
             if let guide = MissionGuide(self) {
-                let open = guide.linked.filter { !isFound($0.point) }
-                let useful = open.first { $0.point.code != nil || $0.layer.key == MapLayerInfo.safes }
-                if let pin = (useful ?? open.first)?.point.id {
-                    return .map(.stops(open.compactMap(\.point.id), selected: pin))
+                if let pin = guide.focus?.point.id {
+                    return .map(.guide(guide.openLinked.compactMap(\.point.id), selected: pin))
                 }
                 if !guide.linked.isEmpty { return .details(.missionGuide) }
             }
@@ -98,6 +97,8 @@ extension Playthrough {
             return task.mapFocus(data).map(Destination.map) ?? .details(task.route)
         case .story(let option):
             return data.mapFocus(option.mission).map(Destination.map) ?? .details(.mission(option.id))
+        case .activity(let target):
+            return target.mapFocus.map(Destination.map) ?? .details(target.route)
         case .checklist(let category):
             let placed = data.items(in: category.id).contains { $0.points?.isEmpty == false }
                 || data.map?.layers.contains { $0.category == category.id } == true

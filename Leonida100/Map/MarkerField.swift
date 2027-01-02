@@ -29,15 +29,17 @@ struct MapMarker: Identifiable, Sendable {
 struct ShownMarkers: Sendable {
     var layers: Set<String> = []
     var single: [String: Set<String>] = [:]
+    private(set) var guide: MapFocus?
 
     init() {}
 
-    init(own: Set<String>, focus: MapFocus?, data: GameData) {
+    init(own: Set<String>, focus: MapFocus?, data: GameData, chapter: Int? = nil) {
+        if case .guide = focus { guide = focus }
         switch focus {
-        case .stops(let ids, _) where ids.count == 1:
+        case .stops(let ids, _) where ids.count == 1, .guide(let ids, _) where ids.count == 1:
             // MapModel draws the one focused pin without clustering it.
             break
-        case .stops(let ids, _), .trip(let ids, _), .tripPreview(let ids, _):
+        case .stops(let ids, _), .guide(let ids, _), .trip(let ids, _), .tripPreview(let ids, _, _, _):
             for id in ids {
                 if let marker = data.marker(id) { single[marker.layer.key, default: []].insert(id) }
             }
@@ -49,6 +51,13 @@ struct ShownMarkers: Sendable {
             if let item = data.item(id) { add(item, data: data) }
         default:
             layers = own
+        }
+        switch focus {
+        case .category, .item:
+            guard let chapter, let homes = single["ogm_safehouses"] else { return }
+            layers.remove("ogm_safehouses")
+            single["ogm_safehouses"] = homes.filter { ChapterPlan.isHome($0, chapter: chapter) }
+        default: break
         }
     }
 
@@ -127,7 +136,7 @@ struct MarkerField: Sendable {
 
     static let empty = MarkerField(play: nil, shown: ShownMarkers(), hideFound: false)
 
-    init(play: Playthrough?, shown: ShownMarkers, hideFound: Bool) {
+    init(play: Playthrough?, shown: ShownMarkers, hideFound: Bool, goals: [String: String] = [:]) {
         var layers: [MapLayerInfo] = [], places: [(layer: Int32, point: Int32)] = [], nodes: [Node] = []
         if let play {
             for layer in play.data.map?.layers ?? [] {
@@ -135,7 +144,7 @@ struct MarkerField: Sendable {
                 guard isWhole || single != nil, let list = play.data.points[layer.key] else { continue }
                 for (i, point) in list.enumerated() {
                     guard isWhole || point.id.map({ single?.contains($0) == true }) == true else { continue }
-                    let outcome = play.outcome(at: point)
+                    let outcome = play.isGuideLocationOnly(point, focus: shown.guide) ? .open : play.outcome(at: point, goals: goals)
                     if hideFound && outcome != .open { continue }
                     let index = Int32(places.count)
                     places.append((Int32(layers.count), Int32(i)))

@@ -38,6 +38,7 @@ private struct MainTabs: View {
                 case .playthroughs: PlaythroughsSheet(data: data)
                 case .backups: RestoreBackupSheet(data: data)
                 case .ask: AskSheet(data: data)
+                case .goal: PlayGoalSheet(data: data)
                 case .position: StartPositionSheet(data: data)
                 case .recap(let chapter): ChapterRecapSheet(data: data, chapter: chapter)
                 }

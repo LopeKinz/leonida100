@@ -5,18 +5,30 @@ struct CategoryGuide: View {
     let data: GameData
     let category: ChecklistCategory
     @Environment(ProgressStore.self) private var progress
-
-    private var isLocked: Bool { (category.unlockChapter ?? 0) > progress.currentChapter }
+    @Environment(Router.self) private var router
 
     private var facts: [(title: String, text: String)] {
-        let all: [(String, String?)] = [(ui("Start"), category.trigger), (ui("Unlock"), isLocked ? nil : category.unlockNote), (ui("Bring"), category.tools),
+        let all: [(String, String?)] = [(ui("Start"), category.trigger), (ui("Unlock"), category.unlockNote), (ui("Bring"), category.tools),
                                         (ui("Where the game counts it"), category.tracking), (ui("Good to know"), category.notes)]
         return all.compactMap { title, text in text.flatMap { $0.isEmpty ? nil : (title, $0) } }
     }
 
     var body: some View {
+        let play = progress.play(data)
         VStack(alignment: .leading, spacing: 14) {
-            if isLocked { line(category.unlockNote, symbol: "lock.fill", meaning: ui("Not open yet")) }
+            if let step = CategoryLister(play: play, category: category).blocker {
+                if let route = step.route {
+                    FactLink(label: ui("Unlock or check first"), symbol: "lock.fill", text: step.text) { router.open(route) }
+                } else {
+                    line(step.text, symbol: "info.circle.fill", meaning: ui("Unlock or check first"))
+                }
+            }
+            if let trophy = data.trophies.trophies.first(where: { $0.autoEarn?.category == category.id }) {
+                let state = play.state(of: trophy)
+                if !state.isSpoiler, !state.isEarned, let goal = state.goal {
+                    FactLink(label: trophy.name, symbol: "trophy.fill", text: goal.line) { router.open(.trophy(trophy.id)) }
+                }
+            }
             if !category.tip.isEmpty { TipLine(text: category.tip) }
             if let warning = category.beforeContinuing { line(warning, symbol: "exclamationmark.triangle.fill", meaning: ui("Before you continue the story")) }
         }

@@ -193,8 +193,8 @@ private struct AnswerView: View {
                     .padding(.top, 8)
             }
             ForEach(entries) { fact in
-                if let id = fact.markerID {
-                    Button { router.showOnMap(.stops([id], selected: id)) } label: { row(fact) }
+                if let focus = fact.mapFocus {
+                    Button { router.showOnMap(focus) } label: { row(fact) }
                         .buttonStyle(.row)
                 } else if let tab = fact.tab {
                     Button {

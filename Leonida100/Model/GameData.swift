@@ -37,6 +37,7 @@ final class GameData: Sendable {
     private let missionByID: [String: Mission]
     private let missableByID: [String: Missable]
     private let pickupByPin: [String: Missable]
+    let hintByPin: [String: String]
     private let trophyByID: [String: Trophy]
     private let layerByKey: [String: MapLayerInfo]
     private let missionsByChapter: [Int: [Mission]]
@@ -185,6 +186,16 @@ final class GameData: Sendable {
         placesByID = position
         itemByPoint = owner
         itemsByPoint = owners.filter { owner[$0.key] == nil }
+        var hints: [String: String] = [:]
+        for mission in missions {
+            for reminder in mission.finishReminders ?? [] {
+                guard let pin = reminder.pin, mission.guidePoints?.contains(pin) == true,
+                      mission.missables?.contains(reminder.hint) == true,
+                      owners[pin] == nil, pickupByPin[pin] == nil else { continue }
+                hints[pin] = mission.hintID(reminder.hint)
+            }
+        }
+        hintByPin = hints
         let whole = allItems.filter { $0.layers?.count == 1 && ($0.points ?? []).isEmpty }
         albumByLayer = Dictionary(grouping: whole, by: { $0.layers?.first ?? "" }).compactMapValues { $0.count == 1 ? $0[0] : nil }
     }
@@ -255,6 +266,7 @@ final class GameData: Sendable {
     func isFound(_ point: MapPoint, checked: Set<String>) -> Bool {
         guard let id = point.id else { return false }
         if let m = pickupByPin[id], checked.contains(m.id) { return true }
+        if let hint = hintByPin[id], checked.contains(hint) { return true }
         if let item = itemByPoint[id] { return checked.contains(item) }
         return itemsByPoint[id]?.allSatisfy(checked.contains) ?? checked.contains(id)
     }

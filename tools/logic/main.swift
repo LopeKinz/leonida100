@@ -124,6 +124,7 @@ let file = sandbox.appendingPathComponent("progress.json")
     store.reset(); let sunset = data.mission("m83-sunset") ?? data.missions(in: 4).first(where: play.endsChapter)!
     store.catchUp(play.path(to: data.mission(before: sunset)!), data: data)
     let party = data.missable("miss-eddie-party")!
+    store.toggle(data.missable("miss-pool-day")!, data: data)
     check(!play.isGone(party) && play.lost(byStarting: sunset).contains { $0.id == party.quests![0] }, "Eddie's party ends with \(sunset.name)")
     store.toggle(sunset, data: data)
     check(play.isGone(party) && store.currentChapter == 4 && !play.deadlines.contains { $0.id == party.quests![0] }, "and is gone after it, in the same chapter")
@@ -304,6 +305,12 @@ let file = sandbox.appendingPathComponent("progress.json")
     print("language change during a mission")
     let de = try GameData(directory: dir, language: .de) { try Data(contentsOf: dir.appendingPathComponent($0)) }
     try testChapters(data, german: de, in: sandbox)
+    try testPlayerGoals(data, german: de, in: sandbox)
+    testAsk(data, german: de)
+    testCodeContext(data, german: de)
+    testProgressGoals(data, german: de)
+    try testMissionFocus(data, german: de, in: sandbox)
+    checkTripDestination(data) { check($0, $1) }
     testGuidePaths(data, german: de)
     let german = Playthrough(data: de, profile: store.active)
     check(de.category("story")?.name == "Storyfortschritt", "German categories loaded")

@@ -16,6 +16,7 @@ struct MapScreen: View {
         let layers: Set<String>
         let focus: MapFocus?
         let hideFound: Bool
+        let goals: [String: String]
         let checked: Set<String>
         let missed: Set<String>
         let chapter: Int
@@ -65,30 +66,38 @@ struct MapScreen: View {
             guard let focus else { return }
             router.mapFocus = nil
             isChoosing = false
-            model.show(focus, data: data)
+            model.show(focus, play: progress.play(data))
         }
         // A trip or a draft always belongs to a single chapter and profile.
         .onChange(of: progress.activeID) { model.clearStops() }
         .onChange(of: profile.currentChapter) { model.clearStops() }
+        .onChange(of: model.tripEnd(progress.play(data))?.id) { model.refreshTripEnd(progress.play(data)) }
         .onChange(of: profile.tripIDs) { previous, ids in
             guard case .trip(let shown, _) = model.focus, shown == previous.filter({ data.marker($0) != nil }) else { return }
             if ids.isEmpty { model.leaveFocus() }
             else {
                 let trip = ChapterTrip(play: progress.play(data))
-                model.show(.trip(trip.ids, selected: trip.remaining.first), data: data)
+                model.show(.trip(trip.ids, selected: trip.remaining.first), play: progress.play(data))
+            }
+        }
+        .onChange(of: progress.active.currentChapter) {
+            if case .item(let id) = model.focus, data.category(ofItem: id)?.id == "videogames" {
+                model.show(.item(id), play: progress.play(data))
             }
         }
         .onChange(of: ObjectIdentifier(data)) {
             if let focus = model.focus {
                 let selected = model.selection?.id
                 switch focus {
-                case .stops(let ids, _): model.show(.stops(ids, selected: selected), data: data)
+                case .stops(let ids, _): model.show(.stops(ids, selected: selected), play: progress.play(data))
+                case .guide(let ids, _): model.show(.guide(ids, selected: selected), play: progress.play(data))
                 case .trip:
                     let trip = ChapterTrip(play: progress.play(data))
                     if trip.ids.isEmpty { model.leaveFocus() }
-                    else { model.show(.trip(trip.ids, selected: selected), data: data) }
-                case .tripPreview(let ids, _): model.show(.tripPreview(ids, selected: selected), data: data)
-                default: model.show(focus, data: data)
+                    else { model.show(.trip(trip.ids, selected: selected), play: progress.play(data)) }
+                case .tripPreview(let ids, _, let missionID, let goals):
+                    model.show(.tripPreview(ids, selected: selected, missionID: missionID, goals: goals), play: progress.play(data))
+                default: model.show(focus, play: progress.play(data))
                 }
             } else if let id = model.selection?.id {
                 model.selection = data.marker(id).map { MapMarker($0.point, layer: $0.layer) }
@@ -96,7 +105,7 @@ struct MapScreen: View {
         }
         .onChange(of: router.scrollToTop[.map]) { model.showWholeState() }
         .task(id: FieldKey(data: ObjectIdentifier(data), layers: model.layers(data), focus: model.focus, hideFound: model.hideFound,
-                           checked: profile.checked, missed: profile.missed, chapter: profile.currentChapter)) {
+                           goals: profile.tripGoals, checked: profile.checked, missed: profile.missed, chapter: profile.currentChapter)) {
             await model.load(Playthrough(data: data, profile: profile))
         }
         .task(id: SpawnKey(data: ObjectIdentifier(data), layers: animals, loaded: store.spawns.count)) {
@@ -128,7 +137,7 @@ struct MapScreen: View {
                             .buttonStyle(.primary)
                             .padding(.horizontal, Space.margin)
                     } else {
-                        TripStartButton(play: play, ids: draft.remaining)
+                        TripStartButton(play: play, ids: draft.remaining, missionID: draft.destination?.id, goals: draft.goals)
                             .accessibilityIdentifier("preview.start")
                             .frame(maxWidth: 520)
                             .padding(.horizontal, Space.margin)
@@ -159,6 +168,7 @@ private struct MapControls: View {
         case .mission(let id): return data.mission(id)?.name ?? ui("Mission")
         case .missable(let id): return data.missable(id)?.title ?? ui("Entry")
         case .place(let name): return name
+        case .guide: return ui("Mission locations")
         case .trip: return ui("Active trip")
         case .tripPreview: return ui("Trip preview")
         case .stops(let ids, _):
@@ -214,7 +224,7 @@ private struct MapControls: View {
                 Spacer(minLength: 0)
                 Button {
                     switch progress.play(data).nextDestination {
-                    case .map(let focus): model.show(focus, data: data)
+                    case .map(let focus): model.show(focus, play: progress.play(data))
                     case .details(let route): router.open(route)
                     }
                 } label: {
