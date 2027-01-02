@@ -45,10 +45,34 @@ func testGlitches(_ data: GameData, german: GameData) throws {
               && immediate.contains { $0.id == "glitch-checking-out-missing-jason" }
               && !immediate.contains { $0.id == "glitch-starlet-rent" },
               "warn about the motel card before the chase and keep the later return trip separate")
-        check(mosesPlay.firstGlitchWarning(for: moses.id) == nil
+        check(mosesPlay.firstGlitchWarning(for: moses.id)?.id == "glitch-moses-boat-lockout"
               && !mosesPlay.relevantGlitches.contains { $0.id == "glitch-ridgway-registration" },
-              "a disputed vehicle shortcut never displaces the story action")
+              "warn about the unusable boat, never recommend the disputed vehicle shortcut")
     }
+    if let randy = data.mission("m49-steal-the-zorrusso-for-randy-clonin-keys-makin-g"),
+       let tip = data.glitch("glitch-randy-cloner-garage") {
+        let now = start.projectedPosition(data.path(to: randy), starting: randy)
+        check(!now.covers(tip) && now.relevantGlitches.contains { $0.id == tip.id },
+              "Randy's garage tip is available while getting the cloner before the wish list opens")
+    } else { check(false, "Randy's garage and mission are available") }
+    let catalogue = start.glitchSuggestions
+    for scope in [GlitchScope.latest, .loot, .vehicles, .equipment] {
+        let choices = scope.ordered(catalogue.filter { scope.accepts($0, mark: nil) })
+        let dates = choices.map { $0.note.reportedOn ?? "" }
+        check(!choices.isEmpty && dates == dates.sorted(by: >) && choices.allSatisfy {
+            $0.note.isActionableTrick && !scope.accepts($0, mark: .failed)
+                && (scope != .latest || $0.note.reportedOn != nil)
+        }, "useful tips in \(scope) show recent reports first and skip failed methods")
+    }
+    check(data.glitch("glitch-peacock-fleeca-cards")?.isLootTrick == false
+          && data.glitch("glitch-scooter-bros-two-garages")?.isVehicleTrick == true
+          && data.glitch("glitch-scooter-bros-two-garages")?.isLootTrick == true
+          && data.glitch("glitch-marthas-vamos-empty-garage")?.isEquipmentTrick == true
+          && data.glitch("glitch-marthas-vamos-empty-garage")?.isVehicleTrick == true,
+          "topics follow the reward including weapons in a vehicle and collectible cards in a bank")
+    check(data.glitch("glitch-legendary-customization")?.datedLabel.contains("2027-01-02") == true
+          && german.glitch("glitch-legendary-customization")?.datedLabel.contains("02.01.2027") == true,
+          "the latest weapons tip includes a localised source date")
     let active = start.projectedPosition(data.path(to: mission), starting: mission)
     var profile = active.profile
     profile.tripIDs = [door]

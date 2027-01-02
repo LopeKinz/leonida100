@@ -16,10 +16,10 @@ struct GlitchesScreen: View {
     var body: some View {
         let play = progress.play(data)
         let matching = index?.matches(query)
-        let rows = play.glitchSuggestions.filter { row in
+        let rows = scope.ordered(play.glitchSuggestions.filter { row in
             scope.accepts(row, mark: play.profile.glitchMarks[row.id]) && (matching?.contains(row.id) ?? true)
                 && (!onlyUpdated || store.changedGlitches.contains(row.id))
-        }
+        })
         let visible = rows.filter { !$0.covered }
         let hidden = rows.filter(\.covered)
         let pins = Array(Set(visible.flatMap(\.note.pins))).sorted()
@@ -96,6 +96,10 @@ struct GlitchesScreen: View {
             }
             .padding(.leading, 14).padding(.trailing, 4)
             .frame(minHeight: 48).background(.surface, in: RoundedRectangle(cornerRadius: 16))
+            HStack(spacing: 8) {
+                shortcut(.current, title: ui("For me"), icon: "person.fill", id: "glitches.current")
+                shortcut(.latest, title: ui("Latest tricks"), icon: "clock", id: "glitches.latest")
+            }
             HStack {
                 Menu {
                     Picker("Filter", selection: $scope) {
@@ -128,6 +132,24 @@ struct GlitchesScreen: View {
         }
         .padding(.horizontal, Space.margin)
         .padding(.top, 8)
+    }
+
+    private func shortcut(_ value: GlitchScope, title: String, icon: String, id: String) -> some View {
+        let selected = scope == value
+        return Button { scope = selected ? .all : value } label: {
+            Label(title, systemImage: selected ? "checkmark" : icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? Color.go : Color.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(selected ? Color.go.opacity(0.12) : Color.surface,
+                            in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.row)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private var empty: some View {
@@ -175,7 +197,7 @@ private struct GlitchRow: View {
                         Text(reason).font(.footnote.weight(.semibold)).foregroundStyle(.go)
                     }
                     Text(title).font(.headline).foregroundStyle(.ink)
-                    Text(row.covered ? ui("Open to reveal") : note.label)
+                    Text(row.covered ? ui("Open to reveal") : note.datedLabel)
                         .font(.subheadline).foregroundStyle(.inkSecondary)
                     if let mark, !row.covered {
                         Label(mark.title, systemImage: mark.symbol)

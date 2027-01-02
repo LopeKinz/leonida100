@@ -381,16 +381,59 @@ struct AskFacts: Sendable {
     }
 
     private static let glitchTerms: Set<String> = [
-        "glitch", "glitches", "geldglitch", "geldglitches", "moneyglitch", "exploit", "exploits",
-        "bug", "bugs", "fehler", "wetterbug", "trick", "tricks", "geldtrick",
+        "glitch", "glitches", "exploit", "exploits", "bug", "bugs", "fehler", "trick", "tricks",
         "patch", "patches", "gepatcht", "behoben", "patched", "fixed", "fixes", "unpatched", "ungepatcht"
     ]
+    private static let recentTerms: Set<String> = [
+        "aktuell", "aktuelle", "aktuelles", "aktueller", "aktuellen", "heute", "jetzt", "derzeit", "momentan",
+        "neu", "neue", "neuen", "neuste", "neusten", "neueste", "neuesten", "neuester", "neuster",
+        "new", "newest", "latest", "recent", "current", "currently", "today", "now"
+    ]
+    private static let helpfulTerms: Set<String> = [
+        "hilfreich", "hilfreiche", "hilfreichen", "hilfreicher", "nützlich", "nützliche", "nützlichen",
+        "nuetzlich", "nuetzliche", "nuetzlichen", "nutzlich", "nutzliche", "nutzlichen", "lohnende",
+        "gute", "guten", "beste", "besten", "empfohlen", "empfehlenswert", "praktische", "sinnvolle",
+        "funktioniert", "funktionieren", "funktionierende", "funktionierenden", "klappt", "klappen", "gehen",
+        "helpful", "useful", "good", "best", "working", "work", "works", "recommended", "worth", "trying"
+    ]
+    private static let lootTerms: Set<String> = ["geld", "money", "cash", "loot", "beute", "kohle"]
+    private static let vehicleTerms: Set<String> = [
+        "auto", "autos", "wagen", "fahrzeug", "fahrzeuge", "fahrzeugen", "car", "cars", "vehicle", "vehicles"
+    ]
+    private static let equipmentTerms: Set<String> = [
+        "waffe", "waffen", "ausrüstung", "ausruestung", "gun", "guns", "weapon", "weapons", "equipment"
+    ]
+
+    private static let compoundSubjects = lootTerms.union(vehicleTerms).union(equipmentTerms)
+        .union(["wetter", "hotdog", "leiter"])
+
+    /// Use the same one-letter correction as search, restricted to the glitch noun.
+    /// A typo in a normal mission name must not change its lookup.
+    private static func glitchTokens(_ tokens: [String]) -> [String] {
+        var result: [String] = []
+        for token in tokens {
+            let prefix = compoundSubjects.filter { token.hasPrefix($0) && token.count >= $0.count + 3 }
+                .max { $0.count < $1.count }
+            let suffix = String(token.dropFirst(prefix?.count ?? 0))
+            if ["bug", "bugs", "trick", "tricks"].contains(suffix) {
+                if let prefix { result.append(prefix) }
+                result.append(suffix)
+            } else if suffix.hasPrefix("g") && (SearchIndex.isTypo(suffix, of: "glitch")
+                        || SearchIndex.isTypo(suffix, of: "glitches") || ["glitchs", "glitsches", "glichts"].contains(suffix)) {
+                if let prefix { result.append(prefix) }
+                result.append("glitch")
+            } else {
+                result.append(token)
+            }
+        }
+        return result
+    }
 
     /// Keep a mission question tied to its own entries and guide pins, even if none are known.
     private func glitchFacts(_ tokens: [String], target: String?) -> [AskFact] {
         let query = Set(tokens)
-        let current = !query.isDisjoint(with: ["current", "active", "this", "my", "dieser", "diese", "aktuelle",
-                                              "aktuellen", "aktive", "aktiven", "meine", "meiner", "laufenden"])
+        let current = !query.isDisjoint(with: ["current", "active", "this", "my", "dieser", "diese", "aktuell",
+                                              "aktuelle", "aktuellen", "aktive", "aktiven", "meine", "meiner", "laufenden"])
             && !query.isDisjoint(with: ["mission", "quest", "nebenmission", "aufgabe", "guide"])
         let id = target ?? (current ? (play.activeMission?.id ?? play.activeQuest?.id) : nil)
         let kind = ui("Glitches & fixes")
@@ -403,40 +446,71 @@ struct AskFacts: Sendable {
             .flatMap { Int(tokens[$0 + 1]) }
         let patchQuery = !query.isDisjoint(with: ["patch", "patches", "gepatcht", "behoben", "patched", "fixed", "fixes"])
         let unpatched = !query.isDisjoint(with: ["unpatched", "ungepatcht"]) || (patchQuery && !query.isDisjoint(with: ["not", "nicht"]))
-        let patched = patchQuery && !unpatched
-        let bugs = !query.isDisjoint(with: ["bug", "bugs", "fehler", "wetterbug"])
-        let tricks = !query.isDisjoint(with: ["trick", "tricks", "geldtrick", "exploit", "exploits"])
-        let money = !query.isDisjoint(with: ["geld", "geldglitch", "geldglitches", "geldtrick", "money", "moneyglitch", "cash"])
+        let bugs = !query.isDisjoint(with: ["bug", "bugs", "fehler"])
+        let tricks = !query.isDisjoint(with: ["trick", "tricks", "exploit", "exploits"])
         let marked = !query.isDisjoint(with: ["gespeichert", "gemerkt", "gemerkte", "gemerkten", "markiert", "markierte", "saved", "bookmarked", "marked"])
-        let personalResult = !query.isDisjoint(with: ["funktioniert", "geklappt", "worked", "work", "failed"])
-            && !query.isDisjoint(with: ["mir", "me", "failed"])
-        let failed = !query.isDisjoint(with: ["nicht", "not", "failed"])
+        let failure = !query.isDisjoint(with: ["failed", "fehlgeschlagen", "fehlgeschlagene", "fehlgeschlagenen"])
+        let personalResult = failure || (!query.isDisjoint(with: ["funktioniert", "geklappt", "worked", "work"])
+            && !query.isDisjoint(with: ["mir", "me"]))
+        let failed = failure || !query.isDisjoint(with: ["nicht", "not", "didn"])
+        let latest = !query.isDisjoint(with: Self.recentTerms) && (!current ||
+            !query.isDisjoint(with: ["latest", "newest", "recent", "neueste", "neuesten", "neuste", "neusten"]))
+        let helpful = !query.isDisjoint(with: Self.helpfulTerms)
+        let recommend = (latest || helpful || unpatched) && !(patchQuery && !unpatched) && !personalResult
+        let money = !query.isDisjoint(with: Self.lootTerms)
+        let byCategory = !bugs && !patchQuery
+        let vehicles = byCategory && !query.isDisjoint(with: Self.vehicleTerms)
+        let equipment = byCategory && !query.isDisjoint(with: Self.equipmentTerms)
         let ignored: Set<String> = ["wurde", "wurden", "schon", "bereits", "gibt", "zeige", "zeig", "mir", "alle", "bekannte",
                                     "nicht", "not", "yet", "mich", "mit", "known", "any", "show", "list", "tell", "some",
-                                    "know", "geld", "money", "cash", "verdienen", "make", "earn"]
-        var terms = Self.words(query.subtracting(Self.glitchTerms).subtracting(ignored).joined(separator: " "))
+                                    "know", "verdienen", "make", "earn", "auch", "denn", "aus", "derzeit", "gerade", "ein",
+                                    "eine", "nach", "seit", "after", "right", "please", "bitte", "really", "wirklich",
+                                    "noch", "still", "gta", "fürs", "fur", "fuer", "immer", "denen", "most", "aktiven", "der", "sich"]
+        var subjects = query.subtracting(Self.glitchTerms).subtracting(Self.recentTerms)
+            .subtracting(Self.helpfulTerms).subtracting(Self.lootTerms).subtracting(ignored)
+        if vehicles { subjects.subtract(Self.vehicleTerms) }
+        if equipment { subjects.subtract(Self.equipmentTerms) }
+        if query.contains("gta") { subjects.remove("6") }
+        var terms = Self.words(subjects.joined(separator: " "))
         if marked || personalResult { terms = [] }
         if let chapter { terms.remove(String(chapter)) }
-        if query.contains("wetterbug") { terms.insert("wetter") }
+        // A named status check needs the actual report even when no fix has been published.
+        let statusCheck = !terms.isEmpty && patchQuery && !unpatched && !bugs
+        let patched = patchQuery && !unpatched && !statusCheck
         var matches = play.glitchSuggestions.filter { row in
             let note = row.note
             let mark = play.profile.glitchMarks[note.id]
             if marked && mark == nil { return false }
             if personalResult && mark != (failed ? GlitchMark.failed : .worked) { return false }
-            if id == nil, !marked && !personalResult && terms.isEmpty && !patched {
-                if note.isDisputedTrick || (note.kind == .trick && mark == .failed) { return false }
-            }
             if let chapter, note.chapter != chapter { return false }
             if patched && note.status != .patched { return false }
-            if unpatched && note.status == .patched { return false }
             if bugs && !tricks && note.kind != .bug && note.status != .patched { return false }
             if tricks && !bugs && note.kind != .trick { return false }
             if money {
-                let loot = note.targets.contains { $0.hasPrefix("bankjobs") || $0.hasPrefix("vaults") || $0.hasPrefix("fence-") }
-                guard loot || !Self.words(note.searchText).isDisjoint(with: ["money", "cash", "geld", "buckme"]) else { return false }
-                if !bugs && !patched && note.kind != .trick { return false }
+                if byCategory && (terms.isEmpty || recommend) {
+                    guard note.isLootTrick else { return false }
+                } else {
+                    let loot = note.targets.contains { $0.hasPrefix("bankjobs") || $0.hasPrefix("vaults") || $0.hasPrefix("fence-") }
+                    guard loot || !Self.words(note.searchText).isDisjoint(with: ["money", "cash", "geld", "buckme"]) else { return false }
+                    if byCategory && note.kind != .trick { return false }
+                }
             }
-            if let id { return note.targets.contains(id) || note.afterMission == id || !pins.isDisjoint(with: note.pins) }
+            if vehicles && !note.isVehicleTrick { return false }
+            if equipment && !note.isEquipmentTrick { return false }
+            let direct = id.map { note.targets.contains($0) || !pins.isDisjoint(with: note.pins) } ?? false
+            if let id, !direct && note.afterMission != id { return false }
+            if recommend {
+                if latest && id == nil && terms.isEmpty && note.reportedOn == nil { return false }
+                guard mark != .failed, note.status != .patched, note.status != .disputed else { return false }
+                // A mission-specific workaround is useful even if the underlying issue is a bug.
+                if (direct || bugs) && !tricks && note.kind != .trick {
+                    return note.steps != nil || note.remedy != nil
+                }
+                return note.isActionableTrick
+            }
+            if id == nil, !marked && !personalResult && terms.isEmpty && !patched {
+                if note.isDisputedTrick || (note.kind == .trick && mark == .failed) { return false }
+            }
             return true
         }
         if id == nil, !terms.isEmpty {
@@ -444,6 +518,7 @@ struct AskFacts: Sendable {
             let best = max(1, scores.max() ?? 0)
             matches = zip(matches, scores).compactMap { $1 == best ? $0 : nil }
         }
+        if latest { matches = GlitchScope.latest.ordered(matches) }
         let visible = matches.filter { !$0.covered }
         if visible.isEmpty {
             if let first = matches.first {
@@ -456,8 +531,9 @@ struct AskFacts: Sendable {
         }
         return visible.prefix(isCompact ? 3 : 6).map { row in
             let note = row.note
-            let label = note.label + (note.isWarning ? " · " + note.risk.title : "")
-            let lines = [label, note.summary, visible.count == 1 && note.status != .patched ? note.steps : nil, note.remedy]
+            let label = note.datedLabel + (note.isWarning ? " · " + note.risk.title : "")
+            let showSteps = visible.count == 1 && note.status != .patched && !note.isDisputedTrick && !statusCheck
+            let lines = [label, note.summary, showSteps ? note.steps : nil, note.remedy]
             return AskFact(id: note.id, kind: kind, title: note.title, detail: lines.compactMap { $0 }.joined(separator: "\n"),
                            route: .glitch(note.id), exactText: true)
         }
@@ -490,7 +566,8 @@ struct AskFacts: Sendable {
         if let number, !data.missions.contains(where: { $0.number == number }) { return [] }
         // Some titles are also districts. A local safe search for Ocean Beach should
         // not be answered with a plot summary for the mission named Ocean Beach.
-        let glitches = !Self.glitchTerms.isDisjoint(with: explicit)
+        let glitchQuery = Self.glitchTokens(explicit)
+        let glitches = !Self.glitchTerms.isDisjoint(with: glitchQuery)
         let wantsPlace = (codes || eggs || glitches) && !explicit.contains("mission") && !explicit.contains("story")
         let mission = data.missions.first { $0.number == number } ?? data.missions
             .filter { m in
@@ -500,7 +577,7 @@ struct AskFacts: Sendable {
         let job = data.items(in: "optional").filter { identifies($0.title) }.max { $0.title.count < $1.title.count }
         if glitches {
             let story = number != nil || (mission?.name.count ?? 0) >= (job?.title.count ?? 0)
-            return glitchFacts(explicit, target: story ? mission?.id : job?.id)
+            return glitchFacts(glitchQuery, target: story ? mission?.id : job?.id)
         }
         let trophiesRequested = !asked.isDisjoint(with: ["trophy", "trophie", "trophäe", "trophäen", "trophae", "trophaen", "achievement", "erfolg", "erfolge", "platin", "platinum"])
         if number == nil, trophiesRequested || (mission == nil && job == nil) {
