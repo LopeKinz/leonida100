@@ -17,6 +17,8 @@ struct MissableScreen: View {
                              trophyName: missable.trophyRisk, isPast: play.isClosed(missable))
                     .padding(.top, 20)
             }
+            let ids = [missable.id] + quests.map(\.id) + [missable.missionPickup].compactMap { $0 }
+            GlitchLinks(play: play, ids: ids, isCurrent: outcome == .open && !play.isClosed(missable))
             facts
             if !quests.isEmpty {
                 PageSection(!play.isSideQuest(missable) ? ui("On the checklist") : quests.count == 1 ? ui("Side quest") : ui("Side quests")) {

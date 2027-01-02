@@ -20,6 +20,8 @@ enum Route: Hashable, Codable {
     case planFrom(String)
     case missionGuide
     case codeBook(String)
+    case glitches
+    case glitch(String)
     case flowchart(chapter: Int)
 }
 

@@ -16,6 +16,9 @@ final class GameData: Sendable {
     /// The finale does not depend on every branch. Build its path once for checklist rows and map filters.
     let finalePath: [Mission]
     let codeReports: [CodeReport]
+    let glitches: [GameGlitch]
+    private let glitchByID: [String: GameGlitch]
+    private let glitchesByTarget: [String: [GameGlitch]]
     let missables: [Missable]
     let trophies: TrophiesFile
     let choices: ChoicesFile
@@ -93,6 +96,24 @@ final class GameData: Sendable {
         let story = try load(MissionsFile.self, "missions.json")
         missions = story.missions.sorted { $0.number < $1.number }
         codeReports = story.codeReports ?? []
+        // Both texts travel with each report so a new update is never half translated.
+        // Older offline bundles and caches need no migration.
+        if manifest.files.contains("glitches.json") {
+            do {
+                let file = try JSONDecoder().decode(GlitchesFile.self, from: readFile("glitches.json"))
+                glitches = file.glitches.map { $0.localized(language) }
+            } catch { throw LoadError.broken(file: "glitches.json", underlying: error) }
+        } else {
+            glitches = []
+        }
+        glitchByID = Self.index(glitches, by: \.id)
+        var reports: [String: [GameGlitch]] = [:]
+        for note in glitches {
+            var linked = Set(note.targets + note.pins)
+            if let gate = note.afterMission { linked.insert(gate) }
+            for id in linked { reports[id, default: []].append(note) }
+        }
+        glitchesByTarget = reports
         missables = try load(MissablesFile.self, "missables.json").missables
         trophies = try load(TrophiesFile.self, "trophies.json")
         choices = try load(ChoicesFile.self, "choices.json")
@@ -211,6 +232,8 @@ final class GameData: Sendable {
     func item(_ id: String) -> Item? { itemByID[id] }
     func category(ofItem id: String) -> ChecklistCategory? { category(itemCategory[id]) }
     func mission(_ id: String?) -> Mission? { id.flatMap { missionByID[$0] } }
+    func glitch(_ id: String) -> GameGlitch? { glitchByID[id] }
+    func glitches(for id: String) -> [GameGlitch] { glitchesByTarget[id] ?? [] }
     func missable(_ id: String) -> Missable? { missableByID[id] }
     func missionPickup(at id: String) -> Missable? { pickupByPin[id] }
     /// The missable that describes what happens if this side quest is not done in time.

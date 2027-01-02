@@ -155,6 +155,9 @@ struct HitRow: View {
         if let decision = hit.decision {
             return play.hasReached(decision) ? nil : data.mission(decision.missionId).map { ui("Choice in “%@”", $0.name) } ?? ui("Choice in chapter %lld", decision.chapter)
         }
+        if case .glitch(let id) = hit.route, let note = data.glitch(id) {
+            return play.covers(note) ? ui("Hidden glitch report") : nil
+        }
         guard case .trophy(let id) = hit.route else { return nil }
         return data.trophy(id).map { play.state(of: $0).isSpoiler } == true ? ui("Hidden trophy") : nil
     }
@@ -204,6 +207,7 @@ struct HitRow: View {
         case .trophy: disc("trophy.fill")
         case .missable: disc("hourglass")
         case .codeBook: disc("lock.fill")
+        case .glitches, .glitch: disc("ladybug.fill")
         case .flowchart, .roadmap, .chapterPlan, .chapterList, .planFrom, .missionGuide: disc("arrow.triangle.branch")
         case nil: disc(hit.kind == .eggs ? "sparkles" : hit.markerID == nil ? "mappin" : "lock.fill")
         }

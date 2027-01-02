@@ -55,6 +55,7 @@
 "%lld h to go" = "%lld h to go";
 "%lld hidden" = "%lld hidden";
 "%lld in one spot" = "%lld in one spot";
+"%lld later reports hidden" = "%lld later reports hidden";
 "%lld left" = "%lld left";
 "%lld linked places still open" = "%lld linked places still open";
 "%lld m" = "%lld m";
@@ -63,6 +64,7 @@
 "%lld missions finished" = "%lld missions finished";
 "%lld missions to go" = "%lld missions to go";
 "%lld more decisions are still ahead of you. They give away parts of the story." = "%lld more decisions are still ahead of you. They give away parts of the story.";
+"%lld new or updated reports" = "%lld new or updated reports";
 "%lld new ticks · %lld removed" = "%lld new ticks · %lld removed";
 "%lld of %lld" = "%lld of %lld";
 "%lld of %lld are spare" = "%lld of %lld are spare";
@@ -126,6 +128,7 @@
 "About" = "About";
 "About %lld %@ in %lld %@." = "About %lld %@ in %lld %@.";
 "About %lld h left" = "About %lld h left";
+"About these reports" = "About these reports";
 "About, sources and privacy" = "About, sources and privacy";
 "Access" = "Access";
 "Active afterwards\n%@ · %@ · %lld%%\n" = "Active afterwards\n%@ · %@ · %lld%%\n";
@@ -135,6 +138,7 @@
 "Add " = "Add ";
 "Add my safe code" = "Add my safe code";
 "Add them when you report a problem. They contain nothing but the lines above." = "Add them when you report a problem. They contain nothing but the lines above.";
+"After mission %lld" = "After mission %lld";
 "Afterwards" = "Afterwards";
 "All" = "All";
 "All %lld trophies are yours too." = "All %lld trophies are yours too.";
@@ -144,6 +148,7 @@
 "All other trophies earned" = "All other trophies earned";
 "All playthroughs are saved in the backup history on this iPhone." = "All playthroughs are saved in the backup history on this iPhone.";
 "All playthroughs are saved under Automatic backups." = "All playthroughs are saved under Automatic backups.";
+"All reports" = "All reports";
 "All stops" = "All stops";
 "Already playing?" = "Already playing?";
 "Already ticked" = "Already ticked";
@@ -176,6 +181,9 @@
 "Auto · " = "Auto · ";
 "Automatic" = "Automatic";
 "Automatic backups" = "Automatic backups";
+"Automatically added from the linked source" = "Automatically added from the linked source";
+"Available mission" = "Available mission";
+"Available side quest" = "Available side quest";
 "Back to my layers" = "Back to my layers";
 "Back up now" = "Back up now";
 "Backup" = "Backup";
@@ -201,6 +209,8 @@
 "Bring" = "Bring";
 "Bronze" = "Bronze";
 "Browse" = "Browse";
+"Bug" = "Bug";
+"Bugs" = "Bugs";
 "Buyers and sources" = "Buyers and sources";
 "Can be missed" = "Can be missed";
 "Can be started now." = "Can be started now.";
@@ -250,6 +260,7 @@
 "Choose your current mission. Only its prerequisites are ticked. Your mission stays open in the guide." = "Choose your current mission. Only its prerequisites are ticked. Your mission stays open in the guide.";
 "City" = "City";
 "Clear" = "Clear";
+"Clear my mark" = "Clear my mark";
 "Clear recent searches" = "Clear recent searches";
 "Clear saved map areas" = "Clear saved map areas";
 "Clear saved map areas?" = "Clear saved map areas?";
@@ -270,6 +281,7 @@
 "Complete first · %@" = "Complete first · %@";
 "Complete mission" = "Complete mission";
 "Complete side quest" = "Complete side quest";
+"Conflicting reports" = "Conflicting reports";
 "Continue" = "Continue";
 "Continue checklist" = "Continue checklist";
 "Continue guide" = "Continue guide";
@@ -290,6 +302,7 @@
 "Criminal profiles" = "Criminal profiles";
 "Current chapter: %@. Overall progress: %lld%%. " = "Current chapter: %@. Overall progress: %lld%%. ";
 "Current codes" = "Current codes";
+"Current mission" = "Current mission";
 "Current one: chapter %lld, %@" = "Current one: chapter %lld, %@";
 "Current playthrough" = "Current playthrough";
 "Customize trip" = "Customize trip";
@@ -305,10 +318,12 @@
 "Destination" = "Destination";
 "Details" = "Details";
 "Device: %@, iOS %@" = "Device: %@, iOS %@";
+"Did not work for me" = "Did not work for me";
 "Did you know?" = "Did you know?";
 "District" = "District";
 "Do not miss" = "Do not miss";
 "Do this first" = "Do this first";
+"Documented" = "Documented";
 "Done" = "Done";
 "Done, %@" = "Done, %@";
 "Done." = "Done.";
@@ -319,6 +334,7 @@
 "During the mission" = "During the mission";
 "During the mission: %@" = "During the mission: %@";
 "During “%@”" = "During “%@”";
+"Each playthrough has its own progress, saved glitches and test results." = "Each playthrough has its own progress, saved glitches and test results.";
 "Each playthrough has its own ticks, counters and chapter." = "Each playthrough has its own ticks, counters and chapter.";
 "Earlier chapter" = "Earlier chapter";
 "Earned" = "Earned";
@@ -348,6 +364,7 @@
 "Fastest order" = "Fastest order";
 "Feedback" = "Feedback";
 "Fewest losses first, then the most new checklist entries. Some still need a call, equipment or a visit." = "Fewest losses first, then the most new checklist entries. Some still need a call, equipment or a visit.";
+"Filter" = "Filter";
 "Filters" = "Filters";
 "Find videos on YouTube" = "Find videos on YouTube";
 "Finds open stops around this place" = "Finds open stops around this place";
@@ -357,6 +374,7 @@
 "Finish with open tasks?" = "Finish with open tasks?";
 "Finish your open tasks in %@ and save in a new slot before starting." = "Finish your open tasks in %@ and save in a new slot before starting.";
 "First step towards “%@”." = "First step towards “%@”.";
+"Fix dated %@" = "Fix dated %@";
 "Fixed combinations" = "Fixed combinations";
 "Flowchart" = "Flowchart";
 "Flowchart of this chapter" = "Flowchart of this chapter";
@@ -364,6 +382,7 @@
 "Follow the story" = "Follow the story";
 "For 100%" = "For 100%";
 "For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress." = "For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress.";
+"For this playthrough" = "For this playthrough";
 "Found" = "Found";
 "Free" = "Free";
 "Free roam" = "Free roam";
@@ -377,6 +396,10 @@
 "Game data: %@, format %lld" = "Game data: %@, format %lld";
 "Gang" = "Gang";
 "Get the new app version" = "Get the new app version";
+"Glitch mark removed" = "Glitch mark removed";
+"Glitch marks · %lld changed · %lld removed" = "Glitch marks · %lld changed · %lld removed";
+"Glitch saved" = "Glitch saved";
+"Glitches & fixes" = "Glitches & fixes";
 "Go to mission" = "Go to mission";
 "Goal" = "Goal";
 "Goal · %@" = "Goal · %@";
@@ -393,6 +416,9 @@
 "Guides disagree about this one." = "Guides disagree about this one.";
 "Hidden because it tells you what happens and what your choice leads to." = "Hidden because it tells you what happens and what your choice leads to.";
 "Hidden because it tells you what happens." = "Hidden because it tells you what happens.";
+"Hidden glitch report" = "Hidden glitch report";
+"Hidden report for mission %lld" = "Hidden report for mission %lld";
+"Hidden report · %@" = "Hidden report · %@";
 "Hidden trophy" = "Hidden trophy";
 "Hide all" = "Hide all";
 "Hide found" = "Hide found";
@@ -408,6 +434,7 @@
 "How to start" = "How to start";
 "I am at the very beginning" = "I am at the very beginning";
 "I have a Leonida backup" = "I have a Leonida backup";
+"If you get stuck" = "If you get stuck";
 "Import" = "Import";
 "Import a backup" = "Import a backup";
 "Import this backup?" = "Import this backup?";
@@ -449,6 +476,7 @@
 "Looking at your progress" = "Looking at your progress";
 "Looks only" = "Looks only";
 "Loot & finds" = "Loot & finds";
+"Low known risk" = "Low known risk";
 "Lowers it" = "Lowers it";
 "Made by the app" = "Made by the app";
 "Make the most of this chapter" = "Make the most of this chapter";
@@ -478,6 +506,7 @@
 "Mark everything up to the end of this chapter" = "Mark everything up to the end of this chapter";
 "Mark them as done too if you have played up to here." = "Mark them as done too if you have played up to here.";
 "Marked by you" = "Marked by you";
+"Marked glitches" = "Marked glitches";
 "Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first." = "Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first.";
 "Max detour" = "Max detour";
 "Max stops" = "Max stops";
@@ -502,6 +531,7 @@
 "Mission that earns it" = "Mission that earns it";
 "Mission tips" = "Mission tips";
 "Mission, place or trophy" = "Mission, place or trophy";
+"Mission, problem or trick" = "Mission, problem or trick";
 "Missions" = "Missions";
 "Missions and choices" = "Missions and choices";
 "Missions before this one are still open" = "Missions before this one are still open";
@@ -520,6 +550,7 @@
 "My goal" = "My goal";
 "My layers" = "My layers";
 "My places and codes" = "My places and codes";
+"My reports" = "My reports";
 "My safe code" = "My safe code";
 "My safe codes" = "My safe codes";
 "Name" = "Name";
@@ -564,6 +595,7 @@
 "No matching codes" = "No matching codes";
 "No matching missions" = "No matching missions";
 "No matching open places within 300 m of %@." = "No matching open places within 300 m of %@.";
+"No matching report" = "No matching report";
 "No more needed" = "No more needed";
 "No open codes left" = "No open codes left";
 "No open deadline is linked to this mission." = "No open deadline is linked to this mission.";
@@ -608,6 +640,8 @@
 "Old progress file could not be read" = "Old progress file could not be read";
 "On" = "On";
 "On the checklist" = "On the checklist";
+"On the map" = "On the map";
+"On your trip" = "On your trip";
 "One less" = "One less";
 "One linked place left" = "One linked place left";
 "One more" = "One more";
@@ -620,17 +654,22 @@
 "Only this one" = "Only this one";
 "Only “%@” is cleared. Other playthroughs stay as they are." = "Only “%@” is cleared. Other playthroughs stay as they are.";
 "Open" = "Open";
+"Open GTA 6 Map · fbritoferreira · CC BY 4.0" = "Open GTA 6 Map · fbritoferreira · CC BY 4.0";
 "Open GTAVIMap" = "Open GTAVIMap";
+"Open Glitches & fixes to browse all reports." = "Open Glitches & fixes to browse all reports.";
+"Open Story and start a guide to check this mission." = "Open Story and start a guide to check this mission.";
 "Open a category to see what’s missing." = "Open a category to see what’s missing.";
 "Open a copy to keep all your current playthroughs. Arrows show the change from your current progress to the backup." = "Open a copy to keep all your current playthroughs. Arrows show the change from your current progress to the backup.";
 "Open a mission or side quest to start a guide." = "Open a mission or side quest to start a guide.";
 "Open a place on the map and tap Save place to plan a trip there." = "Open a place on the map and tap Save place to plan a trip there.";
+"Open a report to save it or record whether it worked for you." = "Open a report to save it or record whether it worked for you.";
 "Open as a copy" = "Open as a copy";
 "Open deadlines" = "Open deadlines";
 "Open now" = "Open now";
 "Open only" = "Open only";
 "Open search" = "Open search";
 "Open tasks with a deadline may be marked as missed." = "Open tasks with a deadline may be marked as missed.";
+"Open to reveal" = "Open to reveal";
 "Opens " = "Opens ";
 "Opens %lld entries without closing any open tasks." = "Opens %lld entries without closing any open tasks.";
 "Opens a form on GitHub. You need a free GitHub account to send it." = "Opens a form on GitHub. You need a free GitHub account to send it.";
@@ -657,6 +696,8 @@
 "Overall progress" = "Overall progress";
 "Overview" = "Overview";
 "Part of the story" = "Part of the story";
+"Past fixes · %lld" = "Past fixes · %lld";
+"Patched" = "Patched";
 "Pay $%@ into Family Savings." = "Pay $%@ into Family Savings.";
 "Personal codes · %lld replaced · %lld removed" = "Personal codes · %lld replaced · %lld removed";
 "Personal safe codes" = "Personal safe codes";
@@ -682,6 +723,7 @@
 "Platinum" = "Platinum";
 "Play as %@" = "Play as %@";
 "Play goal" = "Play goal";
+"Player report. Results may differ on your game version." = "Player report. Results may differ on your game version.";
 "Playing now" = "Playing now";
 "Playthrough" = "Playthrough";
 "Playthrough %lld" = "Playthrough %lld";
@@ -699,6 +741,7 @@
 "Prioritize timed jobs, their prerequisites and side quests you can do now." = "Prioritize timed jobs, their prerequisites and side quests you can do now.";
 "Privacy" = "Privacy";
 "Progress" = "Progress";
+"Progress can stall" = "Progress can stall";
 "Prologue" = "Prologue";
 "Questions in Ask are answered by Apple's model on this iPhone and are not sent anywhere. Links to sources and videos open outside the app." = "Questions in Ask are answered by Apple's model on this iPhone and are not sent anywhere. Links to sources and videos open outside the app.";
 "Quick progress · %@ left for “%@”." = "Quick progress · %@ left for “%@”.";
@@ -709,6 +752,7 @@
 "Rarity" = "Rarity";
 "Reach 100%" = "Reach 100%";
 "Recent" = "Recent";
+"Related entries" = "Related entries";
 "Related places and finds" = "Related places and finds";
 "Relationship down" = "Relationship down";
 "Relationship levels" = "Relationship levels";
@@ -718,10 +762,13 @@
 "Rename playthrough" = "Rename playthrough";
 "Replace your current trip?" = "Replace your current trip?";
 "Report a mistake" = "Report a mistake";
+"Report dated %@" = "Report dated %@";
 "Report missing data" = "Report missing data";
+"Reported" = "Reported";
 "Reported code · may vary" = "Reported code · may vary";
 "Reported codes" = "Reported codes";
 "Reported · no exact pin" = "Reported · no exact pin";
+"Reports refresh with the map data. Rockstar fixes are labelled separately. The app cannot detect your game version. Your marks stay in this playthrough and its backups." = "Reports refresh with the map data. Rockstar fixes are labelled separately. The app cannot detect your game version. Your marks stay in this playthrough and its backups.";
 "Reset" = "Reset";
 "Reset this playthrough" = "Reset this playthrough";
 "Reset “%@”?" = "Reset “%@”?";
@@ -732,11 +779,15 @@
 "Restoring all playthroughs activates “%@” and replaces matching playthroughs. A recovery copy is saved first." = "Restoring all playthroughs activates “%@” and replaces matching playthroughs. A recovery copy is saved first.";
 "Restoring the full backup activates “%@”. Open just one copy to keep all your current saves." = "Restoring the full backup activates “%@”. Open just one copy to keep all your current saves.";
 "Restrained profile" = "Restrained profile";
+"Result saved" = "Result saved";
 "Resume on the map" = "Resume on the map";
 "Resume trip" = "Resume trip";
+"Reveal this report" = "Reveal this report";
 "Review backup" = "Review backup";
 "Reviewed · %lld" = "Reviewed · %lld";
 "Reward" = "Reward";
+"Risk of losing progress" = "Risk of losing progress";
+"Rockstar lists this as fixed. If it still happens, check for a game update." = "Rockstar lists this as fixed. If it still happens, check for a game update.";
 "Ruthless profile" = "Ruthless profile";
 "Safe" = "Safe";
 "Safe code" = "Safe code";
@@ -751,11 +802,14 @@
 "Save before starting" = "Save before starting";
 "Save in a new slot before you start. Something is lost for good." = "Save in a new slot before you start. Something is lost for good.";
 "Save in a new slot first." = "Save in a new slot first.";
+"Save in a separate slot in GTA VI first. A Leonida backup only restores your companion data." = "Save in a separate slot in GTA VI first. A Leonida backup only restores your companion data.";
+"Save or record result" = "Save or record result";
 "Save place" = "Save place";
 "Save problem: %@" = "Save problem: %@";
 "Saved" = "Saved";
 "Saved by you" = "Saved by you";
 "Saved map areas" = "Saved map areas";
+"Saved place" = "Saved place";
 "Saved places" = "Saved places";
 "Saved places removed · %lld" = "Saved places removed · %lld";
 "Search" = "Search";
@@ -818,7 +872,11 @@
 "Skip stop" = "Skip stop";
 "Some German guide titles are editorial translations. Search also understands the original names." = "Some German guide titles are editorial translations. Search also understands the original names.";
 "Something was missed" = "Something was missed";
+"Sources disagree. Check your game version and keep your original save." = "Sources disagree. Check your game version and keep your original save.";
 "Spare" = "Spare";
+"Special case" = "Special case";
+"Special cases" = "Special cases";
+"Spoiler hidden" = "Spoiler hidden";
 "Start" = "Start";
 "Start a guide from Now or an open side quest." = "Start a guide from Home or an open side quest.";
 "Start mission guide" = "Start mission guide";
@@ -900,14 +958,18 @@
 "This clears %@ and all counters and goes back to the Prologue. A copy is kept under Automatic backups." = "This clears %@ and all counters and goes back to the Prologue. A copy is kept under Automatic backups.";
 "This completes “%@” for 100%%." = "This completes “%@” for 100%%.";
 "This deletes the playthrough, including its personal safe codes and saved places. A backup is made first." = "This deletes the playthrough, including its personal safe codes and saved places. A backup is made first.";
+"This deletes the playthrough, including safe codes, saved places and glitch marks. A backup is made first." = "This deletes the playthrough, including safe codes, saved places and glitch marks. A backup is made first.";
 "This entry was removed or renamed in an update." = "This entry was removed or renamed in an update.";
 "This includes earlier chapters. Open tasks with a deadline may be marked as missed." = "This includes earlier chapters. Open tasks with a deadline may be marked as missed.";
 "This is not a backup from this app, or a newer version of the app made it." = "This is not a backup from this app, or a newer version of the app made it.";
 "This mission ended %@." = "This mission ended %@.";
 "This mission ends %@. Save in a new slot first." = "This mission ends %@. Save in a new slot first.";
+"This opportunity can be missed" = "This opportunity can be missed";
 "This page gives away the ending" = "This page gives away the ending";
 "This playthrough is already past that mission. Use another playthrough to start there." = "This playthrough is already past that mission. Use another playthrough to start there.";
 "This removes %@. A copy is kept under Automatic backups." = "This removes %@. A copy is kept under Automatic backups.";
+"This report concerns a later part of the game. Revealing it does not change your progress." = "This report concerns a later part of the game. Revealing it does not change your progress.";
+"This report is ahead of your save. Open it to choose whether to see the details." = "This report is ahead of your save. Open it to choose whether to see the details.";
 "This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first." = "This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first.";
 "This saved place still counts towards “%@”." = "This saved place still counts towards “%@”.";
 "Tick %@" = "Tick %@";
@@ -918,8 +980,11 @@
 "Time-limited stops first, then nearby places. Check access in the game." = "Time-limited stops first, then nearby places. Check access in the game.";
 "Timed" = "Timed";
 "Tip" = "Tip";
+"Tips and issues · %lld" = "Tips and issues · %lld";
 "To %@ · %@ extra" = "To %@ · %@ extra";
 "Town" = "Town";
+"Trick" = "Trick";
+"Tricks" = "Tricks";
 "Trip complete" = "Trip complete";
 "Trip destination" = "Trip destination";
 "Trip ended" = "Trip ended";
@@ -941,6 +1006,7 @@
 "Unfound places within 300 m of %@. These are optional and may only be accessible in free roam." = "Unfound places within 300 m of %@. These are optional and may only be accessible in free roam.";
 "Unlock" = "Unlock";
 "Unlock or check first" = "Unlock or check first";
+"Unlocked this chapter" = "Unlocked this chapter";
 "Unlocks one more activity without closing any open tasks." = "Unlocks one more activity without closing any open tasks.";
 "Unofficial fan project" = "Unofficial fan project";
 "Up next · %@" = "Up next · %@";
@@ -974,11 +1040,14 @@
 "Where is your backup?" = "Where is your backup?";
 "Where the game counts it" = "Where the game counts it";
 "Which activity is closest to done?" = "Which activity is closest to done?";
+"Which glitches and fixes should I know about?" = "Which glitches and fixes should I know about?";
+"Which glitches should I know about?" = "Which glitches should I know about?";
 "Which side quests are open?" = "Which side quests are open?";
 "Which story mission should I do first?" = "Which story mission should I do first?";
 "Which trophies are left?" = "Which trophies are left?";
 "Why it can be missed" = "Why it can be missed";
 "Within reach" = "Within reach";
+"Worked for me" = "Worked for me";
 "Wrong data: %@" = "Wrong data: %@";
 "Yes" = "Yes";
 "You are at %lld%% of the full list. Home shows what is left." = "You are at %lld%% of the full list. Home shows what is left.";
@@ -986,6 +1055,7 @@
 "You are not there yet. These decisions give away parts of the story." = "You are not there yet. These decisions give away parts of the story.";
 "You can still reach 100% without it." = "You can still reach 100% without it.";
 "You can still skip up to %lld for 100%%." = "You can still skip up to %lld for 100%%.";
+"You could lose items or money" = "You could lose items or money";
 "You could miss this when you start “%@”." = "You could miss this when you start “%@”.";
 "You get" = "You get";
 "You get it on the way to 100% completion." = "You get it on the way to 100% completion.";
@@ -1008,6 +1078,7 @@
 "Your trip changes." = "Your trip changes.";
 "Your trip ends." = "Your trip ends.";
 "You’ll need an internet connection to reload these areas. Your progress and saved places stay." = "You’ll need an internet connection to reload these areas. Your progress and saved places stay.";
+"You’ll restart at the Prologue. This clears progress, saved places, the trip, safe codes and glitch marks for this playthrough. A backup is made first." = "You’ll restart at the Prologue. This clears progress, saved places, the trip, safe codes and glitch marks for this playthrough. A backup is made first.";
 "Zoom in" = "Zoom in";
 "Zoom out" = "Zoom out";
 "Zooms in" = "Zooms in";

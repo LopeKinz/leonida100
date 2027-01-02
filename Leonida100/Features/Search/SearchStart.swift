@@ -18,6 +18,9 @@ struct SearchStart: View {
                 HomeLink(title: ui("Safe codes"), icon: "key.fill", id: "search.codes") { router.open(.codeBook("")) }
             }
             HomeLink(title: ui("Easter eggs"), icon: "sparkles", id: "search.eggs") { search(ui("Easter eggs")) }
+            if !data.glitches.isEmpty {
+                HomeLink(title: ui("Glitches & fixes"), icon: "ladybug.fill", id: "search.glitches") { router.open(.glitches) }
+            }
             HomeLink(title: ui("Ask about your playthrough"), icon: "bubble.left.fill", id: "search.ask") { router.sheet = .ask }
         }
         .padding(.horizontal, Space.margin)

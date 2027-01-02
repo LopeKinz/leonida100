@@ -39,6 +39,7 @@ struct CategoryScreen: View {
                 // With only a few placed entries the card would point past all the others.
                 if placedCount * 2 >= max(entryCount, 1) { CategoryNearestCard(data: data, category: category).id(progress.activeID) }
                 CategoryGuide(data: data, category: category)
+                GlitchLinks(play: progress.play(data), ids: [category.id])
                 if category.isMoney { CategoryFences(data: data, category: category) }
                 if entryCount > 0 { list }
                 SourceFooter(sources: category.sources, video: category.video)

@@ -2,7 +2,7 @@ import Foundation
 
 /// A question the app can prepare the right facts for.
 enum AskTopic: Hashable {
-    case guide, nearby, plan
+    case guide, nearby, plan, glitches
     case next, compareMissions
     /// What starting this mission takes away.
     case leaving(String)
@@ -67,6 +67,9 @@ struct AskFacts: Sendable {
             list.append(.init(topic: .leaving(last.id), text: ui("What do I lose when I start “%@”?", last.name), symbol: "nosign"))
         }
         if !play.deadlines.isEmpty { list.append(.init(topic: .missable, text: ui("What can I still miss in this chapter?"), symbol: "clock.badge.exclamationmark.fill")) }
+        if !data.glitches.isEmpty {
+            list.append(.init(topic: .glitches, text: ui("Which glitches should I know about?"), symbol: "ladybug"))
+        }
         if !play.openSideQuests.isEmpty { list.append(.init(topic: .sideQuests, text: ui("Which side quests are open?"), symbol: "questionmark")) }
         if !play.openActivities.isEmpty { list.append(.init(topic: .closest, text: ui("Which activity is closest to done?"), symbol: "chart.pie.fill")) }
         if play.earnedTrophies < data.trophies.trophies.count { list.append(.init(topic: .trophies, text: ui("Which trophies are left?"), symbol: "trophy.fill")) }
@@ -91,6 +94,7 @@ struct AskFacts: Sendable {
         case .guide: found = guideFacts()
         case .nearby: found = nearby(eggs: false, codes: false, loot: false)
         case .plan: found = urgent() + tripFacts() + deadlines(2)
+        case .glitches: found = glitchFacts([], target: nil)
         case .next: found = nextStep()
         case .compareMissions: found = compareMissions()
         case .leaving(let id): found = data.mission(id).map(leaving) ?? []
@@ -202,6 +206,8 @@ struct AskFacts: Sendable {
     private func guideFacts() -> [AskFact] {
         guard let guide = MissionGuide(play) else { return [] }
         var lines = guide.pickup.map { [ui("During the mission: %@", $0.title)] } ?? []
+        let warning = (play.activeMission?.id ?? play.activeQuest?.id).flatMap(play.firstGlitchWarning(for:))
+        if let warning { lines.insert([warning.status.title, warning.title, warning.summary].joined(separator: " · "), at: 0) }
         let pins = [guide.focus].compactMap { $0 } + guide.openLinked.filter { $0.point.id != guide.focus?.point.id }
         let places = pins.compactMap(guidePinFact)
         for place in places {
@@ -213,7 +219,7 @@ struct AskFacts: Sendable {
         if lines.isEmpty { lines.append(ui("Continue guide")) }
         return [AskFact(id: "guide", kind: ui("Active mission"), title: guide.name,
                         detail: clip(lines.joined(separator: " "), isCompact ? 480 : 1100), route: .missionGuide,
-                        privateCode: places.contains(where: \.privateCode), exactText: !guide.codes.isEmpty || !places.isEmpty)]
+                        privateCode: places.contains(where: \.privateCode), exactText: warning != nil || !guide.codes.isEmpty || !places.isEmpty)]
     }
 
     /// Only the guide's unvisited places, never an inferred player position or a mission requirement.
@@ -374,6 +380,89 @@ struct AskFacts: Sendable {
         return result.sorted { $0.0 > $1.0 }.prefix(isCompact ? 3 : 7).compactMap { pinFact($0.1) }
     }
 
+    private static let glitchTerms: Set<String> = [
+        "glitch", "glitches", "geldglitch", "geldglitches", "moneyglitch", "exploit", "exploits",
+        "bug", "bugs", "fehler", "wetterbug", "trick", "tricks", "geldtrick",
+        "patch", "patches", "gepatcht", "behoben", "patched", "fixed", "fixes", "unpatched", "ungepatcht"
+    ]
+
+    /// Keep a mission question tied to its own entries and guide pins, even if none are known.
+    private func glitchFacts(_ tokens: [String], target: String?) -> [AskFact] {
+        let query = Set(tokens)
+        let current = !query.isDisjoint(with: ["current", "active", "this", "my", "dieser", "diese", "aktuelle",
+                                              "aktuellen", "aktive", "aktiven", "meine", "meiner", "laufenden"])
+            && !query.isDisjoint(with: ["mission", "quest", "nebenmission", "aufgabe", "guide"])
+        let id = target ?? (current ? (play.activeMission?.id ?? play.activeQuest?.id) : nil)
+        let kind = ui("Glitches & fixes")
+        if current && id == nil {
+            return [AskFact(id: "glitches-inactive", kind: kind, title: ui("No active mission"),
+                            detail: ui("Open Story and start a guide to check this mission."), route: nil, tab: .story, exactText: true)]
+        }
+        let pins = Set(data.mission(id)?.guidePoints ?? id.flatMap(data.item)?.guidePoints ?? [])
+        let chapter = tokens.indices.dropLast().first { ["chapter", "kapitel"].contains(tokens[$0]) }
+            .flatMap { Int(tokens[$0 + 1]) }
+        let patchQuery = !query.isDisjoint(with: ["patch", "patches", "gepatcht", "behoben", "patched", "fixed", "fixes"])
+        let unpatched = !query.isDisjoint(with: ["unpatched", "ungepatcht"]) || (patchQuery && !query.isDisjoint(with: ["not", "nicht"]))
+        let patched = patchQuery && !unpatched
+        let bugs = !query.isDisjoint(with: ["bug", "bugs", "fehler", "wetterbug"])
+        let tricks = !query.isDisjoint(with: ["trick", "tricks", "geldtrick", "exploit", "exploits"])
+        let money = !query.isDisjoint(with: ["geld", "geldglitch", "geldglitches", "geldtrick", "money", "moneyglitch", "cash"])
+        let marked = !query.isDisjoint(with: ["gespeichert", "gemerkt", "gemerkte", "gemerkten", "markiert", "markierte", "saved", "bookmarked", "marked"])
+        let personalResult = !query.isDisjoint(with: ["funktioniert", "geklappt", "worked", "work", "failed"])
+            && !query.isDisjoint(with: ["mir", "me", "failed"])
+        let failed = !query.isDisjoint(with: ["nicht", "not", "failed"])
+        let ignored: Set<String> = ["wurde", "wurden", "schon", "bereits", "gibt", "zeige", "zeig", "mir", "alle", "bekannte",
+                                    "nicht", "not", "yet", "mich", "mit", "known", "any", "show", "list", "tell", "some",
+                                    "know", "geld", "money", "cash", "verdienen", "make", "earn"]
+        var terms = Self.words(query.subtracting(Self.glitchTerms).subtracting(ignored).joined(separator: " "))
+        if marked || personalResult { terms = [] }
+        if let chapter { terms.remove(String(chapter)) }
+        if query.contains("wetterbug") { terms.insert("wetter") }
+        var matches = play.glitchSuggestions.filter { row in
+            let note = row.note
+            let mark = play.profile.glitchMarks[note.id]
+            if marked && mark == nil { return false }
+            if personalResult && mark != (failed ? GlitchMark.failed : .worked) { return false }
+            if id == nil, !marked && !personalResult && terms.isEmpty && !patched {
+                if note.isDisputedTrick || (note.kind == .trick && mark == .failed) { return false }
+            }
+            if let chapter, note.chapter != chapter { return false }
+            if patched && note.status != .patched { return false }
+            if unpatched && note.status == .patched { return false }
+            if bugs && !tricks && note.kind != .bug && note.status != .patched { return false }
+            if tricks && !bugs && note.kind != .trick { return false }
+            if money {
+                let loot = note.targets.contains { $0.hasPrefix("bankjobs") || $0.hasPrefix("vaults") || $0.hasPrefix("fence-") }
+                guard loot || !Self.words(note.searchText).isDisjoint(with: ["money", "cash", "geld", "buckme"]) else { return false }
+                if !bugs && !patched && note.kind != .trick { return false }
+            }
+            if let id { return note.targets.contains(id) || note.afterMission == id || !pins.isDisjoint(with: note.pins) }
+            return true
+        }
+        if id == nil, !terms.isEmpty {
+            let scores = matches.map { terms.intersection(Self.words($0.note.keywords(in: data) + " " + $0.note.searchText)).count }
+            let best = max(1, scores.max() ?? 0)
+            matches = zip(matches, scores).compactMap { $1 == best ? $0 : nil }
+        }
+        let visible = matches.filter { !$0.covered }
+        if visible.isEmpty {
+            if let first = matches.first {
+                return [AskFact(id: "glitches-covered", kind: kind, title: ui("Spoiler hidden"),
+                                detail: ui("This report is ahead of your save. Open it to choose whether to see the details."),
+                                route: .glitch(first.id), exactText: true)]
+            }
+            return [AskFact(id: "glitches-none", kind: kind, title: ui("No matching report"),
+                            detail: ui("Open Glitches & fixes to browse all reports."), route: .glitches, exactText: true)]
+        }
+        return visible.prefix(isCompact ? 3 : 6).map { row in
+            let note = row.note
+            let label = note.label + (note.isWarning ? " · " + note.risk.title : "")
+            let lines = [label, note.summary, visible.count == 1 && note.status != .patched ? note.steps : nil, note.remedy]
+            return AskFact(id: note.id, kind: kind, title: note.title, detail: lines.compactMap { $0 }.joined(separator: "\n"),
+                           route: .glitch(note.id), exactText: true)
+        }
+    }
+
     /// Exact entry names, their English aliases and the mission number outrank generic keywords.
     private func answers(to question: String) -> [AskFact] {
         let asked = Self.words(question)
@@ -401,13 +490,18 @@ struct AskFacts: Sendable {
         if let number, !data.missions.contains(where: { $0.number == number }) { return [] }
         // Some titles are also districts. A local safe search for Ocean Beach should
         // not be answered with a plot summary for the mission named Ocean Beach.
-        let wantsPlace = (codes || eggs) && !explicit.contains("mission") && !explicit.contains("story")
+        let glitches = !Self.glitchTerms.isDisjoint(with: explicit)
+        let wantsPlace = (codes || eggs || glitches) && !explicit.contains("mission") && !explicit.contains("story")
         let mission = data.missions.first { $0.number == number } ?? data.missions
             .filter { m in
                 guard identifies(m.name) else { return false }
                 return !wantsPlace || !data.mapPlaces.contains { $0.name == m.name }
             }.max { $0.name.count < $1.name.count }
         let job = data.items(in: "optional").filter { identifies($0.title) }.max { $0.title.count < $1.title.count }
+        if glitches {
+            let story = number != nil || (mission?.name.count ?? 0) >= (job?.title.count ?? 0)
+            return glitchFacts(explicit, target: story ? mission?.id : job?.id)
+        }
         let trophiesRequested = !asked.isDisjoint(with: ["trophy", "trophie", "trophäe", "trophäen", "trophae", "trophaen", "achievement", "erfolg", "erfolge", "platin", "platinum"])
         if number == nil, trophiesRequested || (mission == nil && job == nil) {
             if let trophy = data.trophies.trophies.first(where: { identifies($0.name) }) {

@@ -112,6 +112,14 @@ struct MarkerCard: View {
 
     private var isSafe: Bool { marker.layer?.key == MapLayerInfo.safes }
 
+    private var glitchTargets: [String] {
+        if let id = marker.point.id { return [id] }
+        switch marker.route {
+        case .mission(let id), .missable(let id), .item(let id): return [id]
+        default: return []
+        }
+    }
+
     /// A mission can send you to a store without asking you to rob it.
     private var locationOnly: Bool {
         progress.play(data).isGuideLocationOnly(marker.point, focus: model.focus)
@@ -132,6 +140,9 @@ struct MarkerCard: View {
                 Label("Mission location only. Other tasks here are tracked separately.", systemImage: "mappin.circle")
                     .font(.subheadline).foregroundStyle(.inkSecondary)
             } else if outcome == .missed { MissedLabel() }
+            GlitchLinks(play: progress.play(data), ids: glitchTargets,
+                        isCurrent: outcome == .open && !glitchTargets.contains(where: progress.active.checked.contains), onMap: true)
+                .id(marker.id)
             if !hosted.isEmpty && !locationOnly {
                 HostedEntries(data: data, items: hosted, asked: asked, spot: marker.position, checked: progress.active.checked)
                     .id("\(marker.id) \(asked ?? "") \(progress.activeID) \(ObjectIdentifier(data))")

@@ -20,6 +20,9 @@ struct ActiveGuidePanel: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            if let id = play.activeMission?.id ?? play.activeQuest?.id {
+                NowGlitchWarning(play: play, target: id)
+            }
             if let pin = guide.focus, let id = pin.point.id {
                 let coded = pin.point.code != nil || pin.layer.key == MapLayerInfo.safes
                 Button { router.showOnMap(.guide(linked.compactMap(\.point.id), selected: id)) } label: {
@@ -63,6 +66,25 @@ struct ActiveGuidePanel: View {
             Button { router.open(.missionGuide) } label: { Label("Continue guide", systemImage: "book.fill") }
                 .buttonStyle(.primary)
                 .accessibilityIdentifier("now.resume")
+        }
+    }
+}
+
+struct NowGlitchWarning: View {
+    let play: Playthrough
+    let target: String
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        if let note = play.firstGlitchWarning(for: target) {
+            Button { router.open(.glitch(note.id)) } label: {
+                Label(note.status.title + " · " + note.title, systemImage: note.symbol)
+                    .font(.callout.weight(.semibold)).foregroundStyle(.caution)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .buttonStyle(.row)
+            .accessibilityIdentifier("now.glitch.\(note.id)")
         }
     }
 }
