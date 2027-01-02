@@ -33,6 +33,7 @@ final class GameData: Sendable {
     private let itemCategory: [String: String]
     private let missionByID: [String: Mission]
     private let missableByID: [String: Missable]
+    private let pickupByPin: [String: Missable]
     private let trophyByID: [String: Trophy]
     private let layerByKey: [String: MapLayerInfo]
     private let missionsByChapter: [Int: [Mission]]
@@ -147,6 +148,7 @@ final class GameData: Sendable {
         categoryByID = Self.index(checklist.categories, by: \.id)
         missionByID = Self.index(missions, by: \.id)
         missableByID = Self.index(missables, by: \.id)
+        pickupByPin = Dictionary(missables.compactMap { m in m.missionPickup.map { ($0, m) } }, uniquingKeysWith: { first, _ in first })
         trophyByID = Self.index(trophies.trophies, by: \.id)
         let layerByKey = Self.index(map?.layers ?? [], by: \.key)
         self.layerByKey = layerByKey
@@ -192,6 +194,7 @@ final class GameData: Sendable {
     func category(ofItem id: String) -> ChecklistCategory? { category(itemCategory[id]) }
     func mission(_ id: String?) -> Mission? { id.flatMap { missionByID[$0] } }
     func missable(_ id: String) -> Missable? { missableByID[id] }
+    func missionPickup(at id: String) -> Missable? { pickupByPin[id] }
     /// The missable that describes what happens if this side quest is not done in time.
     func missable(quest id: String) -> Missable? { missableByQuest[id] }
     func trophy(_ id: String) -> Trophy? { trophyByID[id] }
@@ -228,6 +231,7 @@ final class GameData: Sendable {
     /// Ticked through its entry, once all of its entries are, or as the marker it is.
     func isFound(_ point: MapPoint, checked: Set<String>) -> Bool {
         guard let id = point.id else { return false }
+        if let m = pickupByPin[id], checked.contains(m.id) { return true }
         if let item = itemByPoint[id] { return checked.contains(item) }
         return itemsByPoint[id]?.allSatisfy(checked.contains) ?? checked.contains(id)
     }

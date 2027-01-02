@@ -23,6 +23,7 @@ struct RootPage<Content: View>: View {
             }
             .ignoresSafeArea(edges: hasHero ? .top : [])
             .pageBackground()
+            .safeAreaInset(edge: .bottom, spacing: 0) { UndoToast() }
             .calmMotion()
             // Without a navigation bar the text would scroll through the clock.
             .overlay(alignment: .top) {
@@ -73,6 +74,7 @@ struct DetailPage<Header: View, Content: View, Actions: View, Tools: View>: View
         .ignoresSafeArea(edges: hasHero ? .top : [])
         .pageBackground()
         .calmMotion()
+        .safeAreaInset(edge: .bottom, spacing: 0) { UndoToast() }
         .safeAreaInset(edge: .bottom, spacing: 0) { if hasActions { ActionBar { actions } } }
         .toolbar(hasActions ? .hidden : .automatic, for: .tabBar)
         .navigationTitle(title)

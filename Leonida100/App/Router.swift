@@ -30,9 +30,13 @@ final class Router {
         tab = .map
     }
 
-    /// Tapping the current tab again goes back to its first page, then to the top of it.
+    /// Home is always a way out, even after jumping from a guide to the map.
     func select(_ new: AppTab) {
-        if new != tab {
+        if new == .now {
+            paths[new] = []
+            tab = new
+            scrollToTop[new, default: 0] += 1
+        } else if new != tab {
             tab = new
         } else if paths[new]?.isEmpty == false {
             paths[new] = []

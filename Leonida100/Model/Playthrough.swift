@@ -219,6 +219,7 @@ struct Playthrough {
 
     func isDone(_ missable: Missable) -> Bool {
         if let step = missable.resolvedBy, isDone(step) { return true }
+        if let pickup = missable.missionPickup, isDone(pickup) { return true }
         if let quests = missable.quests, !quests.isEmpty { return quests.allSatisfy(isDone) }
         return isDone(missable.id)
     }
@@ -235,6 +236,11 @@ struct Playthrough {
 
     /// Something that will be lost: a missable or a side quest with an end.
     enum Deadline: Identifiable, Sendable {
+        var isDuringMission: Bool {
+            if case .missable(let warning) = self { return warning.missionPickup != nil }
+            return false
+        }
+
         var title: String {
             switch self {
             case .missable(let m): return m.title
@@ -270,7 +276,7 @@ struct Playthrough {
         return all.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
     }
 
-    /// Everything that can only be done before this mission starts, ticked or not.
+    /// Deadlines attached to the mission, including pickups inside it.
     func endings(with mission: Mission) -> [Deadline] {
         let missables = data.missables.filter {
             $0.before == mission.id || $0.alsoBefore?.contains(mission.id) == true
@@ -292,7 +298,7 @@ struct Playthrough {
         return missables.map(Deadline.missable) + quests.map(Deadline.quest)
     }
 
-    /// What is still open and gone for good once this mission starts.
+    /// What will be lost if the player goes through this mission without collecting it.
     func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { outcome($0) == .open } }
 
     /// Only recommend a backup in which the activity was actually available to this profile.
@@ -368,7 +374,10 @@ struct Playthrough {
     }
 
     func isFound(_ point: MapPoint) -> Bool { data.isFound(point, checked: profile.checked) }
-    func outcome(at point: MapPoint) -> Outcome { isFound(point) ? .done : data.item(of: point).map(isGone) == true ? .missed : .open }
+    func outcome(at point: MapPoint) -> Outcome {
+        if let id = point.id, let pickup = data.missionPickup(at: id) { return outcome(pickup) }
+        return isFound(point) ? .done : data.item(of: point).map(isGone) == true ? .missed : .open
+    }
 
     /// Open markers around a place that still count: nothing the checklist has enough of or that opens in a later chapter.
     func openSpots(near place: MapSpot, within metres: Double = 250) -> Int {

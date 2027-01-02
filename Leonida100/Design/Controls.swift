@@ -90,7 +90,7 @@ extension Playthrough.Outcome {
     }
 }
 
-/// One line, or two at accessibility sizes, where no shrinking would make the words fit.
+/// Allow long translations and large text to wrap before shrinking them.
 private struct ButtonText: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -98,8 +98,10 @@ private struct ButtonText: ViewModifier {
         content
             .font(.headline)
             .multilineTextAlignment(.center)
-            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 0.8)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            .minimumScaleFactor(0.9)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 6)
     }
 }
 
@@ -117,9 +119,9 @@ struct PrimaryButtonStyle: ButtonStyle {
                 .foregroundStyle(isEnabled ? Color.inkOnColor : .inkSecondary)
                 .padding(.horizontal, 18)
                 .frame(maxWidth: .infinity, minHeight: 54)
-                .background(isEnabled ? Color.go : .surface, in: Capsule())
+                .background(isEnabled ? Color.go : .surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 .opacity(configuration.isPressed ? 0.75 : 1)
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
         }
     }
 }
@@ -133,11 +135,11 @@ struct SecondaryButtonStyle: ButtonStyle {
             .modifier(ButtonText())
             .foregroundStyle(.ink)
             .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(fill, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.inkSecondary.opacity(0.3), lineWidth: 1.5))
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(fill, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.inkSecondary.opacity(0.38)))
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
     }
 }
 
@@ -184,7 +186,7 @@ struct SegmentedSwitch<Value: Hashable>: View {
                         .foregroundStyle(selected ? Color.inkOnColor : .inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background {
-                            if selected { Capsule().fill(.ink).matchedGeometryEffect(id: "thumb", in: thumb) }
+                            if selected { RoundedRectangle(cornerRadius: 11).fill(.ink).matchedGeometryEffect(id: "thumb", in: thumb) }
                         }
                         .padding(.vertical, 3)
                         .contentShape(Rectangle())
@@ -194,7 +196,7 @@ struct SegmentedSwitch<Value: Hashable>: View {
             }
         }
         .padding(.horizontal, 3)
-        .background(.well, in: Capsule())
+        .background(.well, in: RoundedRectangle(cornerRadius: 14))
         .sensoryFeedback(.selection, trigger: selection)
         // The buttons themselves, not a stand-in: Voice Control and UI tests tap what they find here.
         .accessibilityElement(children: .contain)
@@ -306,12 +308,9 @@ struct ActionBar<Content: View>: View {
     var body: some View {
         HStack(spacing: 12) { content }
             .padding(.horizontal, Space.margin)
-            .padding(.top, 28)
+            .padding(.top, 10)
             .padding(.bottom, 6)
-            .background {
-                LinearGradient(colors: [.page.opacity(0), .page.opacity(0.94), .page], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+            .background(Color.page.ignoresSafeArea())
+            .overlay(alignment: .top) { Hairline() }
     }
 }

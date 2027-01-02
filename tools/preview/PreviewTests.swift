@@ -80,6 +80,54 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "now", textSize: "UICTContentSizeCategoryAccessibilityL"); try pictures("now-large-text", pages: 4)
     }
 
+    func testHomeFlow() throws {
+        try open(nil, tab: "now", language: "de")
+        try picture("welcome-de")
+        try reveal("now.position").tap()
+        XCTAssertTrue(app.buttons["position.confirm"].firstMatch.waitForExistence(timeout: 8))
+        try picture("position-de")
+        try open("chapter1", tab: "now", language: "de")
+        try picture("home-de")
+        XCTAssertTrue(app.buttons["now.task"].firstMatch.exists)
+        try reveal("now.secondary").tap()
+        let missed = app.buttons["Verpasst"].firstMatch
+        XCTAssertTrue(missed.waitForExistence(timeout: 6))
+        if missed.exists { missed.tap() }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 6))
+        if undo.exists {
+            try picture("home-undo-de")
+            undo.tap()
+        }
+        try reveal("now.deadlines").tap()
+        sleep(2)
+        try picture("deadlines-de")
+        try open("ready", tab: "now", language: "de")
+        try picture("next-de")
+        try reveal("now.start").tap()
+        XCTAssertTrue(app.buttons["Guide beenden"].firstMatch.waitForExistence(timeout: 8))
+        try picture("started-de")
+    }
+
+    func testNavigation() throws {
+        try open("chapter1", tab: "story", language: "de")
+        try picture("story-de")
+        try open("chapter1", tab: "progress", language: "de")
+        try picture("progress-de")
+        try open("chapter1", tab: "now", language: "de")
+        tap("Spielstand")
+        try picture("settings-de")
+        try open("chapter1", tab: "map", language: "de")
+        try picture("map-de")
+        try reveal("map.filters").tap()
+        let safes = try reveal("layers.safes")
+        try picture("filters-de")
+        safes.tap()
+        try reveal("layers.apply").tap()
+        XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 8))
+        try picture("filtered-de")
+    }
+
     func testActiveGuide() throws {
         try open("active", tab: "now", language: "de")
         let resume = app.buttons["now.resume"].firstMatch
@@ -159,8 +207,9 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Kapitelplan"].firstMatch.waitForExistence(timeout: 10))
         try picture("kapitelplan")
         try open("chapter1", tab: "search", language: "de")
-        XCTAssertTrue(app.buttons["Safe-Codes"].firstMatch.waitForExistence(timeout: 10))
-        tap("Safe-Codes")
+        XCTAssertTrue(app.buttons["search.codes"].firstMatch.waitForExistence(timeout: 10))
+        try picture("search-de")
+        tap("search.codes")
         XCTAssertTrue(app.buttons["codes.scope"].firstMatch.waitForExistence(timeout: 15))
         try picture("safe-codes-de")
     }
@@ -169,7 +218,7 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]]); try pictures("chapter-plan", pages: 2)
         try open("chapter1", tab: "story", [["mission": ["_0": "m20-tourist-trap"]]])
         tap("Start mission guide"); try pictures("mission-guide", pages: 2)
-        try open("chapter1", tab: "search"); tap("Safe codes"); try picture("safe-codes")
+        try open("chapter1", tab: "search"); tap("search.codes"); try picture("safe-codes")
     }
 
     func testMap() throws {
@@ -229,6 +278,7 @@ final class PreviewTests: XCTestCase {
         XCTAssert(app.descendants(matching: .any)["Best ending: family reunited"].firstMatch.exists, "opened on request")
         // Now names the options of the next mission, but not what comes of them.
         try open("chapter4", tab: "now")
+        try reveal("now.branches").tap()
         let outcomes = app.buttons["Show the outcomes of Making Gainz"].firstMatch
         for _ in 0..<10 where !(outcomes.exists && outcomes.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
         try picture("now-choice")
@@ -260,6 +310,7 @@ final class PreviewTests: XCTestCase {
     /// The ring of something that can be missed asks which of the two it was; its page has a button for each.
     func testMissed() throws {
         try open("chapter1", tab: "now")
+        try reveal("now.deadlines").tap()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read the magazines'")).firstMatch
         for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
         guard row.exists else { return XCTFail("nothing left to miss on Now") }
@@ -289,7 +340,7 @@ final class PreviewTests: XCTestCase {
         tap("Playthrough"); try pictures("settings", pages: 4); audit("settings")
         try open("chapter1", tab: "now"); tap("Ask"); try picture("ask")
         try open(nil, tab: "now")
-        let offer = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'position' OR label CONTAINS[c] 'Already playing'")).firstMatch
+        let offer = app.buttons["now.position"].firstMatch
         if offer.waitForExistence(timeout: 5) { offer.tap(); sleep(2); try pictures("position", pages: 2) }
     }
 }

@@ -5,73 +5,112 @@ struct MissionGuideScreen: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @State private var asksToStop = false
+    @State private var showsNearby = false
 
     var body: some View {
         let play = progress.play(data)
         if let guide = MissionGuide(play) {
             DetailPage(title: guide.name) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(ui("In progress · ") + play.profile.name, systemImage: "play.fill")
-                        .font(.subheadline.weight(.bold)).foregroundStyle(.go)
-                    Text(guide.name).signFont(40).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                    if let m = play.activeMission {
-                        Text(m.character + " · " + m.region).foregroundStyle(.inkSecondary)
-                        if let needs = m.needs { Fact(label: ui("You need"), symbol: "backpack.fill", text: needs) }
-                    } else if let quest = play.activeQuest {
-                        StatusNote(status: quest.status)
-                        if let timing = quest.timing { Label(timing, systemImage: "hourglass").foregroundStyle(.caution) }
-                        if let goal = quest.goal { Text(goal).foregroundStyle(.ink) }
-                        if let tip = quest.tip { Text(tip).foregroundStyle(.inkSecondary) }
-                    }
-                    if let start = guide.start {
-                        Button {
-                            if let mission = play.activeMission { router.showOnMap(.mission(mission.id)) }
-                            else if let quest = play.activeQuest { router.showOnMap(.item(quest.id)) }
-                        } label: { Label(start.label, systemImage: "mappin.circle.fill").frame(minHeight: 44) }
-                        .buttonStyle(.row).foregroundStyle(.go)
-                    }
-                }
-                .padding(.horizontal, Space.margin).padding(.top, 12)
+                header(guide, play)
             } content: {
                 details(guide, play)
             } actions: {
-                Button("Mark done") {
-                    if let m = play.activeMission { progress.tick(m, data: data) }
-                    else if let quest = play.activeQuest { progress.tick(quest, data: data) }
-                    if progress.active.activeMissionID == nil { dismiss() }
+                if let mission = play.activeMission {
+                    MissionFinishButton(data: data, mission: mission, title: ui("Complete mission"))
+                        .buttonStyle(.primary)
+                } else if let quest = play.activeQuest {
+                    Button("Complete side quest", systemImage: "checkmark") {
+                        progress.tick(quest, data: data)
+                        router.returnAfterCompleting(quest.id, progress: progress)
+                    }
+                    .buttonStyle(.primary)
                 }
-                .buttonStyle(.primary)
             } tools: {
-                Button("Stop guide") {
-                    progress.undoable(ui("Guide stopped")) { progress.stopMission() }
-                    dismiss()
-                }
+                Button("Stop guide") { asksToStop = true }
                     .accessibilityHint("Leaves this mission unfinished")
+                    .confirmationDialog("Stop this guide?", isPresented: $asksToStop, titleVisibility: .visible) {
+                        Button("Stop guide") {
+                            progress.undoable(ui("Guide stopped")) { progress.stopMission() }
+                            dismiss()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("The mission stays open. Your checks are saved.")
+                    }
             }
         } else {
-            EmptyHint(title: ui("No active mission"), text: ui("Start a guide from Now or an open side quest."), symbol: "flag")
+            EmptyHint(title: ui("No active mission"), text: ui("Open a mission or side quest to start a guide."), symbol: "flag")
                 .padding(Space.margin).pageBackground()
+                .navigationTitle("Mission guide")
         }
     }
 
-    @ViewBuilder private func details(_ guide: MissionGuide, _ play: Playthrough) -> some View {
-        if !guide.codes.isEmpty {
-            PageSection(ui("Mission codes")) {
-                ForEach(guide.codes, id: \.self) { code in
-                    Label(code, systemImage: "key.fill")
-                        .font(.headline.monospacedDigit()).foregroundStyle(.go).textSelection(.enabled)
-                        .padding(.horizontal, Space.margin)
+    private func header(_ guide: MissionGuide, _ play: Playthrough) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(ui("Guide active") + " · " + play.profile.displayName, systemImage: "play.fill")
+                .font(.subheadline.weight(.bold)).foregroundStyle(.go)
+            Text(guide.name).signFont(guide.name.count > 23 ? 28 : 34).foregroundStyle(.ink)
+                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            if let m = play.activeMission {
+                let chapter = data.chapter(m.chapter)?.shortLabel
+                Text([chapter, ui("Mission %lld", m.number), m.character, m.region].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
+            } else if let quest = play.activeQuest {
+                Text([ui("Side quest"), quest.character, quest.region].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
+                StatusNote(status: quest.status)
+            }
+            if let start = guide.start {
+                Button {
+                    if let m = play.activeMission { router.showOnMap(.mission(m.id)) }
+                    else if let quest = play.activeQuest { router.showOnMap(.item(quest.id)) }
+                } label: {
+                    Label(start.label, systemImage: "mappin.circle.fill")
+                        .font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).frame(minHeight: 44)
                 }
+                .buttonStyle(.row).foregroundStyle(.go)
+                .accessibilityHint("Opens the map")
             }
         }
+        .padding(.horizontal, Space.margin).padding(.top, 12)
+    }
+
+    @ViewBuilder private func details(_ guide: MissionGuide, _ play: Playthrough) -> some View {
+        if let m = play.activeMission {
+            if play.endsChapter(m) || m.loses?.isEmpty == false {
+                NoReturnBand(mission: m, chapter: data.chapter(m.chapter), isDone: false).padding(.top, 12)
+            }
+            if let needs = m.needs {
+                Fact(label: ui("You need"), symbol: "backpack.fill", text: needs).padding(.horizontal, Space.margin)
+            }
+            PreparationSection(data: data, mission: m)
+        } else if let quest = play.activeQuest {
+            VStack(alignment: .leading, spacing: 8) {
+                if let timing = quest.timing { Label(timing, systemImage: "hourglass").foregroundStyle(.caution) }
+                if let goal = quest.goal { Text(goal).foregroundStyle(.ink) }
+                if let tip = quest.tip { Text(tip).foregroundStyle(.inkSecondary) }
+            }
+            .padding(.horizontal, Space.margin)
+        }
+        GuideCodes(codes: guide.codes)
         if !guide.linked.isEmpty {
             let done = guide.linked.filter { play.isFound($0.point) }.count
             PageSection(ui("Mission locations"), detail: ui("%lld of %lld", done, guide.linked.count)) {
                 GuidePins(data: data, markers: guide.linked)
             }
         }
+        if let trigger = play.activeMission?.trigger ?? play.activeQuest?.trigger {
+            DisclosureGroup {
+                Text(trigger).font(.callout).foregroundStyle(.inkSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                Label("How to start", systemImage: "flag.fill").font(.subheadline.bold()).foregroundStyle(.ink)
+                    .frame(minHeight: 44)
+            }
+            .tint(.go).padding(.horizontal, Space.margin).padding(.top, 8)
+        }
         if let m = play.activeMission {
-            PreparationSection(data: data, mission: m)
             if let text = m.description {
                 PageSection(ui("What you do")) {
                     Text(text).font(.body).lineSpacing(3).foregroundStyle(.ink)
@@ -81,19 +120,9 @@ struct MissionGuideScreen: View {
             ChoicesAhead(data: data, missions: [m])
         }
         if !guide.facts.isEmpty {
-            PageSection(ui("Did you know?")) {
+            PageSection(ui("Mission tips")) {
                 ForEach(guide.facts, id: \.self) { fact in
                     FactRow(symbol: "lightbulb.fill") { Text(fact).foregroundStyle(.ink) }.padding(.horizontal, Space.margin)
-                }
-            }
-        }
-        if let origin = guide.start, !guide.nearby.isEmpty {
-            PageSection(ui("Around the start")) {
-                Text("Unfound places within 300 m of \(origin.label). These are optional and may only be accessible in free roam.")
-                    .font(.subheadline).foregroundStyle(.inkSecondary).padding(.horizontal, Space.margin)
-                ForEach(guide.nearby) { group in
-                    SectionHeader(ui(group.id), detail: "\(group.markers.count)")
-                    GuidePins(data: data, markers: group.markers, origin: origin)
                 }
             }
         }
@@ -102,8 +131,52 @@ struct MissionGuideScreen: View {
         } else if let reward = play.activeQuest?.reward {
             PageSection(ui("Reward")) { Text(reward).foregroundStyle(.ink).padding(.horizontal, Space.margin) }
         }
+        if let origin = guide.start, !guide.nearby.isEmpty {
+            nearby(guide, origin: origin)
+        }
         SourceFooter(sources: play.activeMission?.sources ?? play.activeQuest?.sources ?? [])
             .padding(.horizontal, Space.margin).padding(.top, 14)
+    }
+
+    @ViewBuilder private func nearby(_ guide: MissionGuide, origin: MapSpot) -> some View {
+        let count = guide.nearby.reduce(0) { $0 + $1.markers.count }
+        Button { showsNearby.toggle() } label: {
+            HStack(spacing: 10) {
+                Label("Around the start", systemImage: "map.fill")
+                Spacer(minLength: 0)
+                Text("\(count)").monospacedDigit()
+                Image(systemName: showsNearby ? "chevron.up" : "chevron.down").font(.caption.bold())
+            }
+            .font(.headline).foregroundStyle(.go).frame(minHeight: 48)
+        }
+        .buttonStyle(.row)
+        .accessibilityValue(showsNearby ? ui("Expanded") : ui("Collapsed"))
+        .padding(.horizontal, Space.margin).padding(.top, Space.section)
+        if showsNearby {
+            Text("Unfound places within 300 m of \(origin.label). These are optional and may only be accessible in free roam.")
+                .font(.subheadline).foregroundStyle(.inkSecondary).padding(.horizontal, Space.margin)
+            ForEach(guide.nearby) { group in
+                PageSection(ui(group.id), detail: "\(group.markers.count)") {
+                    GuidePins(data: data, markers: group.markers, origin: origin)
+                }
+            }
+        }
+    }
+}
+
+struct GuideCodes: View {
+    let codes: [String]
+
+    var body: some View {
+        if !codes.isEmpty {
+            PageSection(ui("Mission codes")) {
+                ForEach(codes, id: \.self) { code in
+                    Label(code, systemImage: "key.fill")
+                        .font(.headline.monospacedDigit()).foregroundStyle(.go).textSelection(.enabled)
+                        .padding(.horizontal, Space.margin)
+                }
+            }
+        }
     }
 }
 

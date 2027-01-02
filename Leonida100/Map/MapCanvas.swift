@@ -52,7 +52,7 @@ private struct MarkerCanvas: View {
     var body: some View {
         let camera = model.camera, field = model.field, spawns = model.spawns, selection = model.selection, focused = model.focusMarkers
         let play = progress.play(data), revision = symbols.revision
-        let trip = model.itinerary(play)
+        let trip = model.itinerary(play) ?? model.preview(play)
         Canvas { context, size in
             _ = revision
             drawSpawns(context, size, camera, spawns)
@@ -99,7 +99,7 @@ private struct MarkerCanvas: View {
             guard !labels.contains(where: { hypot($0.x - at.x, $0.y - at.y) < 24 }) else { continue }
             labels.append(at)
             context.fill(MapArt.circle(at, 12), with: .color(.well))
-            context.fill(MapArt.circle(at, 10), with: .color(index == 0 ? .caution : .go))
+            context.fill(MapArt.circle(at, 10), with: .color(id == trip.remaining.first ? .caution : .go))
             context.draw(Text(String(index + 1)).font(.system(size: 12, weight: .heavy)).foregroundStyle(Color.inkOnColor), at: at)
         }
     }

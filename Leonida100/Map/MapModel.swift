@@ -53,9 +53,40 @@ final class MapModel {
     // MARK: - Content
 
     func itinerary(_ play: Playthrough) -> ChapterTrip? {
-        guard case .stops(let ids, _) = focus, !play.profile.tripIDs.isEmpty else { return nil }
+        guard case .trip(let ids, _) = focus, !play.profile.tripIDs.isEmpty else { return nil }
         let trip = ChapterTrip(play: play)
         return trip.ids == ids ? trip : nil
+    }
+
+    /// Evaluate a draft against the same open stops as a saved trip, without changing the profile.
+    func preview(_ play: Playthrough) -> ChapterTrip? {
+        guard case .tripPreview(let ids, _) = focus else { return nil }
+        var draft = play.profile
+        draft.tripIDs = ids
+        return ChapterTrip(play: Playthrough(data: play.data, profile: draft))
+    }
+
+    /// Keep a trip separate from search and guide pins, even when they have the same IDs.
+    var isTripMap: Bool {
+        switch focus {
+        case .trip, .tripPreview: return true
+        default: return false
+        }
+    }
+
+    func clearStops() {
+        switch focus {
+        case .stops, .trip, .tripPreview: leaveFocus()
+        default: break
+        }
+    }
+
+    func overview(_ data: GameData) {
+        switch focus {
+        case .trip(let ids, _): show(.trip(ids, selected: nil), data: data)
+        case .tripPreview(let ids, _): show(.tripPreview(ids, selected: nil), data: data)
+        default: selection = nil
+        }
     }
 
     func layers(_ data: GameData) -> Set<String> { ownLayers ?? data.map?.defaultLayers ?? [] }
@@ -66,7 +97,7 @@ final class MapModel {
         if let layers { UserDefaults.standard.set(layers.sorted(), forKey: "mapLayers") } else { UserDefaults.standard.removeObject(forKey: "mapLayers") }
         // A category hides the own layers; whoever changes them wants to see them.
         switch focus {
-        case .category, .stops: leaveFocus()
+        case .category, .stops, .trip, .tripPreview: leaveFocus()
         default: break
         }
     }
@@ -137,7 +168,7 @@ final class MapModel {
             } else {
                 focusMarkers = (missable.quests ?? []).compactMap(data.item).flatMap(data.markers).map { MapMarker($0.point, layer: $0.layer) }
             }
-        case .stops(let ids, let selected):
+        case .stops(let ids, let selected), .trip(let ids, let selected), .tripPreview(let ids, let selected):
             let stops = ids.compactMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
             if let selected, let target = stops.first(where: { $0.id == selected }) {
                 selection = target
@@ -145,7 +176,7 @@ final class MapModel {
             } else {
                 places = stops.map(\.position)
             }
-            if ids.count == 1 { focusMarkers = stops }
+            if ids.count == 1 && !isTripMap { focusMarkers = stops }
         case .place: break
         }
         if places.isEmpty { places = focusMarkers.map(\.position) }
@@ -154,7 +185,10 @@ final class MapModel {
     }
 
     func leaveFocus() {
-        if case .stops = focus { selection = nil }
+        switch focus {
+        case .stops, .trip, .tripPreview: selection = nil
+        default: break
+        }
         focus = nil
         focusMarkers = []
         if selection?.layer == nil { selection = nil }
@@ -181,7 +215,8 @@ final class MapModel {
 
     /// Part of the screen that neither controls nor card cover.
     private var free: CGRect {
-        let top = safeArea.top + 64, bottom = size.height - safeArea.bottom - (selection == nil ? 44 : cardHeight + 10)
+        let notes: CGFloat = isTripMap ? 112 : 44
+        let top = safeArea.top + 64, bottom = size.height - safeArea.bottom - (selection == nil ? notes : cardHeight + 10)
         return CGRect(x: 0, y: top, width: size.width, height: max(80, bottom - top))
     }
 

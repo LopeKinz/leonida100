@@ -6,32 +6,51 @@ struct PlaythroughsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appLanguage") private var language = AppLanguage.preferred
     @AppStorage("keepAwake") private var keepAwake = false
-    /// The name being typed.
-    @State private var draft = ""
-    @State private var renaming: Profile?
-    @State private var deleting: Profile?
+    @Environment(DataStore.self) private var store
+    @Environment(ProgressStore.self) private var progress
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
             Form {
                 Group {
                     SaveProblems()
-                    PlaythroughsSection(data: data, draft: $draft, renaming: $renaming, deleting: $deleting)
-                    StorySection(data: data)
                     Section {
-                        Picker("Language", selection: $language) {
-                            ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) }
+                        if typeSize.isAccessibilitySize {
+                            Picker("Language", selection: $language) {
+                                ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) }
+                            }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
+                        } else {
+                            SegmentedSwitch(title: ui("Language"), options: AppLanguage.allCases.map { ($0, $0.name) }, selection: $language)
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
                         }
-                        Toggle("Keep screen on", isOn: $keepAwake)
-                    } footer: {
-                        if language == .de {
-                            SettingsNote(ui("Some German guide titles are editorial translations. Search also understands the original names."))
-                        }
-                        SettingsNote(ui("The phone stays awake next to your TV while the app is open."))
+                    } header: {
+                        SettingsHeader(ui("Language"))
+                    }
+                    Section {
+                        NavigationLink { ManagePlaythroughs(data: data) } label: { currentPlaythrough }
+                    } header: {
+                        SettingsHeader(ui("Current playthrough"))
                     }
                     BackupSection(data: data)
-                    GameDataSection(data: data)
-                    StorageSection()
+                    Section {
+                        Toggle(isOn: $keepAwake) { Label("Keep screen on", systemImage: "sun.max") }
+                            .accessibilityHint("The phone stays awake next to your TV while the app is open.")
+                        NavigationLink { GameDataSettings(data: data) } label: {
+                            if store.needsNewerApp || store.problem != nil {
+                                Label("Game data and storage", systemImage: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(.caution)
+                            } else {
+                                Label("Game data and storage", systemImage: "externaldrive")
+                            }
+                        }
+                        NavigationLink { AboutScreen(data: data) } label: { Label("About, sources and privacy", systemImage: "info.circle") }
+                    } header: {
+                        SettingsHeader(ui("App"))
+                    }
                     Section {
                         Link(destination: Feedback.feature) { Label("Suggest a feature", systemImage: "lightbulb") }
                         Link(destination: Feedback.missingData) { Label("Report missing data", systemImage: "exclamationmark.bubble") }
@@ -40,22 +59,55 @@ struct PlaythroughsSheet: View {
                     } footer: {
                         SettingsNote(ui("Opens a form on GitHub. You need a free GitHub account to send it."))
                     }
-                    Section {
-                        NavigationLink { AboutScreen(data: data) } label: { Label("About, sources and privacy", systemImage: "info.circle") }
-                    }
-                    ResetSection()
                 }
                 .listRowBackground(Color.surface)
                 .listRowSeparatorTint(.hairline)
             }
             .foregroundStyle(.ink)
             .pageBackground()
-            // Not on a row: rows outside the screen do not exist and could not show a dialog.
-            .background { PlaythroughDialogs(draft: $draft, renaming: $renaming, deleting: $deleting) }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.foregroundStyle(.ink) } }
         }
+    }
+
+    private var currentPlaythrough: some View {
+        let play = progress.play(data)
+        let chapter = data.chapter(play.chapter)?.shortLabel ?? ui("Chapter %lld", play.chapter)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(play.profile.displayName).font(.headline)
+            Text(ui("%@, %lld%%", chapter, play.percentDone)).font(.subheadline).monospacedDigit().foregroundStyle(.inkSecondary)
+            Text("Manage playthroughs").font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Keep switching, editing and resetting saves separate from everyday settings.
+private struct ManagePlaythroughs: View {
+    let data: GameData
+    @State private var draft = ""
+    @State private var renaming: Profile?
+    @State private var deleting: Profile?
+
+    var body: some View {
+        Form {
+            Group {
+                SaveProblems(showRecovery: false)
+                PlaythroughsSection(data: data, draft: $draft, renaming: $renaming, deleting: $deleting)
+                StorySection(data: data)
+                ResetSection()
+            }
+            .listRowBackground(Color.surface)
+            .listRowSeparatorTint(.hairline)
+        }
+        .foregroundStyle(.ink)
+        .pageBackground()
+        // Rows outside the screen do not exist and could not show a dialog.
+        .background { PlaythroughDialogs(draft: $draft, renaming: $renaming, deleting: $deleting) }
+        .navigationTitle("Playthroughs")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -72,11 +124,12 @@ struct SettingsNote: View {
     let text: String
     init(_ text: String) { self.text = text }
 
-    var body: some View { Text(text).font(.footnote).foregroundStyle(.inkTertiary) }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(.inkSecondary) }
 }
 
 /// Something is wrong with the progress file: first thing on the page.
 private struct SaveProblems: View {
+    var showRecovery = true
     @Environment(ProgressStore.self) private var progress
 
     var body: some View {
@@ -86,7 +139,7 @@ private struct SaveProblems: View {
         if let error = progress.saveError {
             warning(ui("Your progress is not being saved"), text: ui("%@ Free some space on the iPhone, then tick something to save again.", error))
         }
-        if let file = progress.rescuedFile {
+        if showRecovery, let file = progress.rescuedFile {
             warning(ui("Your old progress could not be read"),
                     text: ui("The app started a new playthrough. The old file is kept in this app's folder in the Files app as “%@”. If there is an automatic backup below, restore it.", file))
         }
@@ -121,7 +174,7 @@ private struct PlaythroughsSection: View {
                 PlaythroughRow(data: data, profile: profile, isActive: profile.id == progress.activeID, canDelete: progress.profiles.count > 1) {
                     withAnimation(.snappy) { progress.select(profile.id) }
                 } rename: {
-                    draft = profile.name
+                    draft = profile.displayName
                     renaming = profile
                 } delete: {
                     deleting = profile
@@ -143,7 +196,7 @@ private struct PlaythroughsSection: View {
                 Text("It starts at the Prologue with nothing ticked.")
             }
         } header: {
-            SettingsHeader(ui("Playthroughs"))
+            SettingsHeader(ui("Choose a playthrough"))
         } footer: {
             SettingsNote(ui("Each playthrough has its own ticks, counters and chapter."))
         }
@@ -162,13 +215,14 @@ private struct PlaythroughDialogs: View {
             Color.clear.alert("Rename playthrough", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { profile in
                 TextField("Name", text: $draft)
                 Button("Save") { progress.rename(profile.id, to: draft) }
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("Cancel", role: .cancel) {}
             }
-            Color.clear.alert("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { profile in
+            Color.clear.alert("Delete “\(deleting?.displayName ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { profile in
                 Button("Delete", role: .destructive) { withAnimation(.snappy) { progress.delete(profile.id) } }
                 Button("Cancel", role: .cancel) {}
-            } message: { profile in
-                Text("This removes \(tickCount(profile.checked.count)). A copy is kept under Automatic backups.")
+            } message: { _ in
+                Text("This deletes the playthrough, including its personal safe codes and saved places. A backup is made first.")
             }
         }
     }
@@ -198,7 +252,7 @@ private struct PlaythroughRow: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(isActive ? Color.go : .road)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.name).font(.body.weight(.semibold)).foregroundStyle(.ink)
+                        Text(profile.displayName).font(.body.weight(.semibold)).foregroundStyle(.ink)
                         Text(chapter).font(.subheadline).foregroundStyle(.inkSecondary)
                         if typeSize.isAccessibilitySize { number }
                     }
@@ -211,7 +265,7 @@ private struct PlaythroughRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(profile.name)
+            .accessibilityLabel(profile.displayName)
             .accessibilityValue("\(chapter), \(percent)%")
             .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(.default, select)
@@ -223,7 +277,7 @@ private struct PlaythroughRow: View {
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Options for \(profile.name)")
+            .accessibilityLabel("Options for \(profile.displayName)")
         }
         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6))
     }
@@ -233,19 +287,40 @@ private struct StorySection: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
+    @State private var pendingChapter: Int?
 
     var body: some View {
         Section {
             Button { router.sheet = .position } label: { Label("Set your position in the story", systemImage: "location.north.fill") }
                 .foregroundStyle(.go)
-            Picker("Chapter", selection: Binding(get: { progress.currentChapter }, set: { progress.currentChapter = $0 })) {
-                ForEach(data.chapters) { Text($0.number == 0 ? $0.name : "\($0.number) \($0.name)").tag($0.number) }
+            Menu {
+                Picker("Chapter", selection: Binding(get: { progress.currentChapter }, set: chooseChapter)) {
+                    ForEach(data.chapters) { Text($0.label).tag($0.number) }
+                }
+            } label: {
+                Label("Change chapter", systemImage: "book").foregroundStyle(.go)
             }
-            .tint(.inkSecondary)
+            .alert("Change chapter?", isPresented: Binding(get: { pendingChapter != nil }, set: { if !$0 { pendingChapter = nil } }),
+                   presenting: pendingChapter) { chapter in
+                Button("Change chapter") { progress.currentChapter = chapter }
+                Button("Cancel", role: .cancel) {}
+            } message: { chapter in
+                let name = data.chapter(chapter)?.shortLabel ?? ui("Chapter %lld", chapter)
+                Text(ui("Switching to %@ can end the current trip or close the mission guide. Your ticks and saved places stay.", name))
+            }
         } header: {
             SettingsHeader(ui("Story"))
         } footer: {
-            SettingsNote(ui("Setting your position ticks the missions before it. Changing only the chapter ticks nothing. The app moves on by itself when you finish a chapter."))
+            SettingsNote(ui("Setting your position marks earlier missions as done. Choosing a chapter leaves your ticks unchanged."))
+        }
+    }
+
+    private func chooseChapter(_ number: Int) {
+        guard number != progress.currentChapter else { return }
+        if !progress.active.tripIDs.isEmpty || progress.active.activeMissionID != nil {
+            pendingChapter = number
+        } else {
+            progress.currentChapter = number
         }
     }
 }
@@ -256,19 +331,20 @@ private struct ResetSection: View {
 
     var body: some View {
         let profile = progress.active
-        let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
+        let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.tripIDs.isEmpty
+            && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }
                 .foregroundStyle(isUntouched ? Color.inkTertiary : .caution)
                 .disabled(isUntouched)
-                .alert("Reset “\(profile.name)”?", isPresented: $isAsking) {
+                .alert("Reset “\(profile.displayName)”?", isPresented: $isAsking) {
                     Button("Reset", role: .destructive) { progress.reset() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("This clears \(tickCount(profile.checked.count)) and all counters and goes back to the Prologue. A copy is kept under Automatic backups.")
+                    Text("This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first.")
                 }
         } footer: {
-            SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", profile.name))
+            SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", profile.displayName))
         }
     }
 }

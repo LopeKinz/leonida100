@@ -48,8 +48,8 @@ struct AskFacts: Sendable {
         if play.activeMission != nil || play.activeQuest != nil {
             list.append(.init(topic: .guide, text: ui("What should I look for in my current mission?"), symbol: "play.fill"))
         }
+        list.append(.init(topic: .next, text: ui("What should I do next?"), symbol: "location.north.fill"))
         if play.canRoam { list.append(.init(topic: .plan, text: ui("What can I do in one trip?"), symbol: "map.fill")) }
-        if !next.isEmpty { list.append(.init(topic: .next, text: ui("What should I do next?"), symbol: "location.north.fill")) }
         if let last = next.first(where: play.endsChapter) {
             list.append(.init(topic: .leaving(last.id), text: ui("What do I lose when I start “%@”?", last.name), symbol: "nosign"))
         }
@@ -77,7 +77,7 @@ struct AskFacts: Sendable {
         switch topic {
         case .guide: found = guideFacts()
         case .plan: found = urgent() + tripFacts() + deadlines(2)
-        case .next: found = guideFacts() + urgent() + next(3) + deadlines(3)
+        case .next: found = nextStep()
         case .leaving(let id): found = data.mission(id).map(leaving) ?? []
         case .missable: found = deadlines(8)
         case .sideQuests: found = sideQuests(10)
@@ -95,11 +95,31 @@ struct AskFacts: Sendable {
 
     // MARK: - Lists
 
-    private func next(_ count: Int) -> [AskFact] {
-        play.missionOptions.prefix(isCompact ? 1 : count).map { option in
-            let row = fact(option.mission, kind: ui("Next story mission"))
-            return AskFact(id: row.id, kind: row.kind, title: row.title,
-                           detail: option.explanation + " " + row.detail, route: row.route)
+    private func nextStep() -> [AskFact] {
+        switch play.nextStep {
+        case .guide: return guideFacts()
+        case .trip: return tripFacts()
+        case .before(let task, let mission):
+            let row: AskFact
+            switch task {
+            case .missable(let warning): row = fact(warning)
+            case .quest(let quest): row = fact(quest)
+            }
+            return [AskFact(id: row.id, kind: ui("Do this first"), title: row.title,
+                            detail: ui("Before “%@”", mission.name) + " · " + row.detail, route: row.route)]
+        case .story(let option):
+            let mission = option.mission
+            let tip = play.lost(byStarting: mission).first { $0.isDuringMission }
+            let reason = tip.map { ui("During the mission: %@", $0.title) }
+                ?? (play.endsChapter(mission) ? ui("Save in a new slot first.") : option.explanation)
+            return [AskFact(id: mission.id, kind: ui("Next story mission"), title: mission.name,
+                            detail: reason + " " + mission.trigger, route: .mission(mission.id))]
+        case .checklist(let category): return [fact(category)]
+        case .trophies:
+            return [AskFact(id: "roadmap", kind: ui("Trophies"), title: ui("The way to platinum"),
+                            detail: ui("%lld of %lld trophies earned.", play.earnedTrophies, data.trophies.trophies.count), route: .roadmap)]
+        case .complete:
+            return [AskFact(id: "complete", kind: ui("Progress"), title: "100%", detail: ui("Everything on the list is done."), route: nil)]
         }
     }
 
@@ -340,7 +360,7 @@ struct AskFacts: Sendable {
             return self.urgent() + deadlines(8)
         }
         if !codes && !details && (!asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"]) || explicit.contains("next")) {
-            return guideFacts() + self.urgent() + next(3) + deadlines(2)
+            return nextStep()
         }
         if let guide = MissionGuide(play), !asked.isEmpty && numbers.isEmpty && (current || asked.isSubset(of: ["code", "safe", "tresor", "tresore", "tresorcode", "safecode", "türcode", "tuercode", "beute", "easteregg", "egg", "easter", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp"])) {
             if codes {

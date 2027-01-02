@@ -5,6 +5,7 @@ struct CodeBookScreen: View {
     @State private var book: CodeBook?
     @State private var scope = CodeBook.Scope.safes
     @State private var hideFound = false
+    @State private var help = false
     @State private var query: String
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
@@ -19,7 +20,7 @@ struct CodeBookScreen: View {
         let rows = book?.results(scope: scope, query: query, play: play, hideFound: hideFound) ?? []
         DetailPage(title: ui("Safe codes"), isLong: true) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Safe codes").signFont(40).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                Text("Safe codes").signFont(34).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.inkSecondary)
                     TextField("Search all codes and clues", text: $query, prompt: Text("Search all codes and clues").foregroundColor(.inkSecondary))
@@ -45,8 +46,11 @@ struct CodeBookScreen: View {
                             }
                         }
                     } label: {
-                        Label(ui(query.isEmpty ? scope.rawValue : CodeBook.Scope.all.rawValue), systemImage: "line.3.horizontal.decrease.circle")
-                            .multilineTextAlignment(.leading).font(.headline).foregroundStyle(.go).frame(minHeight: 44)
+                        HStack(spacing: 8) {
+                            Text(ui(query.isEmpty ? scope.rawValue : CodeBook.Scope.all.rawValue))
+                            Image(systemName: "chevron.down").font(.footnote.bold())
+                        }
+                        .multilineTextAlignment(.leading).font(.headline).foregroundStyle(.go).frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("codes.scope")
                     Spacer(minLength: 4)
@@ -55,10 +59,7 @@ struct CodeBookScreen: View {
                 if scope != .mission || !query.isEmpty {
                     Toggle("Hide found", isOn: $hideFound).tint(.go).foregroundStyle(.ink).frame(minHeight: 44)
                 }
-                if scope == .safes && query.isEmpty {
-                    Text("Keep leading zeros. If a number varies, check the scene and save your own combination under place actions.")
-                        .font(.subheadline).foregroundStyle(.inkSecondary)
-                }
+                Hairline()
             }
             .padding(.horizontal, Space.margin).padding(.vertical, 12)
         } content: {
@@ -102,7 +103,14 @@ struct CodeBookScreen: View {
                     .padding(.horizontal, Space.margin)
                 }
             }
-        } tools: { EmptyView() }
+        } tools: {
+            Button { help = true } label: { Label("Code tips", systemImage: "info.circle") }
+                .alert("Code tips", isPresented: $help) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Keep leading zeros. If a number varies, check the scene and save your own combination under place actions.")
+                }
+        }
         .scrollDismissesKeyboard(.immediately)
         .task(id: ObjectIdentifier(data)) {
             let fresh = await Task.detached(priority: .userInitiated) { [data] in CodeBook(data: data) }.value

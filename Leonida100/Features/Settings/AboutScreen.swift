@@ -9,7 +9,7 @@ struct AboutScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Leonida 100%").signFont(52).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                    Text("Leonida 100%").signFont(34).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                     Text("A free companion for one full playthrough of Grand Theft Auto VI: what to do next, what you can still lose, and where everything is.")
                 }
                 .padding(.horizontal, Space.margin)
@@ -41,6 +41,9 @@ struct AboutScreen: View {
                 AboutLink(title: ui("Visit Open GTA 6 Map"), symbol: "map", url: URL(string: "https://github.com/fbritoferreira/gta6")!)
             }
             Text("Missions, side quests, trophies and tips are put together from public guides. Every entry lists its sources. Guides can be wrong: report a mistake from the menu at the top of an entry.")
+            if AppLanguage.current == .de {
+                SettingsNote(ui("Some German guide titles are editorial translations. Search also understands the original names."))
+            }
             AboutLink(title: ui("Game data on GitHub"), symbol: "doc.text", url: URL(string: Feedback.dataRepo)!)
         }
     }

@@ -26,6 +26,19 @@ import Foundation
     check(watch.points?.count == 4 && watch.points!.allSatisfy { data.entry(ofMarker: $0)?.id == watch.id }, "all four VR houses share one watch")
     store.toggle(data.marker(watch.points![0])!.point, layer: data.marker(watch.points![0])!.layer, data: data)
     check(play.count(data.category("styles")!) == 1 && watch.points!.allSatisfy { play.isFound(data.marker($0)!.point) }, "all four watch pins count once")
+    for (number, warning) in [(18, "miss-donnie-revolver"), (82, "miss-francisco-lmg")] {
+        go(number - 1)
+        let pickup = data.missable(warning)!, pin = data.marker(pickup.missionPickup!)!
+        check(play.lost(byStarting: m(number)).contains { $0.id == warning && $0.isDuringMission },
+              "mission pickup is clearly separated from preparation #\(number)")
+        if case .before(let task, _) = play.nextStep { check(task.id != warning, "never collect a weapon before its mission") }
+        store.toggle(pin.point, layer: pin.layer, data: data)
+        check(play.isDone(pickup) && !play.lost(byStarting: m(number)).contains { $0.id == warning }, "a map find clears the mission warning #\(number)")
+        store.toggle(pickup, data: data)
+        check(!play.isFound(pin.point) && !play.isDone(pickup), "reopening the pickup also reopens its map pin #\(number)")
+        store.toggle(warning)
+        check(play.isFound(pin.point), "old playthroughs with only the former reminder checked retain the find")
+    }
     go(22)
     check(!play.canRoam && play.openActivities.isEmpty, "no detours between Discharge Time and the automatic next mission")
     tick(23)
@@ -45,6 +58,12 @@ import Foundation
     let pool = data.missable("miss-pool-day")!
     check(!play.isDone(m(46).id) && !play.nextMissions.contains { $0.number == 46 }, "the old side branch is neither checked nor suggested")
     check(play.deadlines.contains { $0.id == pool.id }, "balcony invite appears after the flashback")
+    if case .before(let task, let gate) = play.nextStep {
+        check(task.id == pool.id && [62, 63].contains(gate.number), "Home prioritises an open deadline before either branch closes it")
+        let answers = AskFacts(play: play)
+        check(answers.facts(topic: .next, question: "").map(\.id) == [task.id]
+            && answers.facts(topic: nil, question: "Was mache ich als Nächstes?").map(\.id) == [task.id], "Home and Ask have one consistent next step")
+    } else { check(false, "Pool Day is the first step") }
     for number in [62, 63] {
         check(play.lost(byStarting: m(number)).contains { $0.id == pool.id }, "both story branches explain the invite")
         store.undoable("test") { tick(number) }
@@ -232,6 +251,10 @@ import Foundation
     check(route.count == 4 && route.allSatisfy { store.active.savedPlaces.contains($0) || $0 == personal }, "saved trip contains only personal destinations")
     store.startTrip(route + route + ["map-invalid"], data: data)
     check(ChapterTrip(play: play).ids == route, "unknown and duplicate trip pins ignored")
+    check(AskFacts(play: play).facts(topic: .next, question: "").map(\.id) == ["trip"], "a running trip takes priority over a new suggestion")
+    store.startMission(play.nextMissions.first!, data: data)
+    check(AskFacts(play: play).facts(topic: .next, question: "").map(\.id) == ["guide"], "the current guide takes priority over the trip")
+    store.stopMission()
     let firstPin = data.marker(route[0])!
     store.toggle(firstPin.point, layer: firstPin.layer, data: data)
     let remaining = ChapterTrip(play: play)

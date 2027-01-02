@@ -225,6 +225,8 @@ struct Missable: Decodable, Identifiable, Sendable {
     let deadline: String
     /// Story mission that ends the chance; nil when it is not tied to one.
     let before: String?
+    /// A pickup inside this mission, available until it ends.
+    let missionPickup: String?
     let alsoBefore: [String]?
     let unlockedBy: String?
     let resolvedBy: String?

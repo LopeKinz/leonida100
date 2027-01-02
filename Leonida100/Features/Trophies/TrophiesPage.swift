@@ -54,7 +54,7 @@ struct TrophiesPage: View {
             return [Block(title: ui("Can be missed"), rows: states.filter { $0.risk != nil })].filter { !$0.rows.isEmpty }
         case .earned, .all:
             return Grade.allCases
-                .map { grade in Block(title: grade.rawValue, rows: states.filter { $0.grade == grade && (filter == .all || $0.isEarned) }) }
+                .map { grade in Block(title: ui(grade.rawValue), rows: states.filter { $0.grade == grade && (filter == .all || $0.isEarned) }) }
                 .filter { !$0.rows.isEmpty }
         }
     }

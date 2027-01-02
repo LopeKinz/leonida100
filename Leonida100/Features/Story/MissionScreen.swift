@@ -9,25 +9,25 @@ struct MissionScreen: View {
     var body: some View {
         let play = progress.play(data), isDone = play.isDone(mission.id), isReady = play.isReady(mission)
         let spot = data.map == nil ? nil : mission.location
+        let canGuide = !isDone && isReady && mission.chapter >= play.chapter
         DetailPage(title: mission.name, hasHero: spot != nil) {
             VStack(alignment: .leading, spacing: 0) {
                 if let spot { MissionHero(data: data, mission: mission, spot: spot) }
                 MissionTitle(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone)
                     .padding(.top, spot == nil ? 12 : -34)
-                MissionFacts(mission: mission, needsSave: !isDone && !play.endsChapter(mission) && play.deservesBackupSave(mission))
-                    .padding(.top, 14)
             }
         } content: {
+            MissionFacts(data: data, mission: mission, canGuide: canGuide,
+                         needsSave: !isDone && !play.endsChapter(mission) && play.deservesBackupSave(mission))
+                .padding(.top, 12)
             if !isDone && !isReady { PrerequisiteSection(play: play, mission: mission) }
             if play.endsChapter(mission) || mission.loses?.isEmpty == false {
-                NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 26)
-            }
-            if !isDone && isReady && mission.chapter >= play.chapter {
-                MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
-                    .padding(.horizontal, Space.margin)
-                    .padding(.top, 16)
+                NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 16)
             }
             PreparationSection(data: data, mission: mission)
+            if play.hasReached(mission) || showsSpoilers {
+                GuideCodes(codes: codes(play))
+            }
             MissionStorySection(mission: mission, decisions: data.decisions(in: mission), isOpen: play.hasReached(mission), isRevealed: $showsSpoilers)
             AfterwardsSection(data: data, mission: mission)
             NeighbourButtons(previous: data.mission(before: mission), next: data.mission(after: mission))
@@ -35,10 +35,18 @@ struct MissionScreen: View {
                 .padding(.horizontal, Space.margin)
                 .padding(.top, 14)
         } actions: {
-            MissionActions(data: data, mission: mission)
+            MissionActions(data: data, mission: mission, canGuide: canGuide)
         } tools: {
             ReportMenu(name: mission.name, id: mission.id)
         }
+    }
+
+    /// Some combinations are attached to a door or safe rather than the mission text.
+    private func codes(_ play: Playthrough) -> [String] {
+        let linked = (mission.guidePoints ?? []).compactMap(data.marker).filter {
+            $0.point.code != nil || $0.layer.key == MapLayerInfo.safes
+        }
+        return distinct((mission.guideCodes ?? []) + linked.map { play.codeText(for: $0) })
     }
 
     private var sources: [String] {
@@ -51,17 +59,86 @@ struct MissionGuideButton: View {
     let start: () -> Void
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
+    @State private var replacing = false
 
     var body: some View {
-        let isActive = progress.active.activeMissionID == id
+        let active = progress.active.activeMissionID
+        let isActive = active == id
         Button {
-            start()
-            if progress.active.activeMissionID == id { router.open(.missionGuide) }
+            if active != nil && !isActive { replacing = true } else { openGuide() }
         } label: {
-            Label(isActive ? ui("Mission guide") : ui("Start mission guide"), systemImage: isActive ? "book.fill" : "play.fill")
+            Label(isActive ? ui("Continue guide") : ui("Start mission guide"), systemImage: isActive ? "book.fill" : "play.fill")
         }
-        .buttonStyle(.secondary)
-        .accessibilityHint(isActive ? ui("Opens the current guide") : ui("Pins this mission to Now and opens the guide"))
+        .buttonStyle(.primary)
+        .accessibilityHint(isActive ? ui("Opens the current guide") : ui("Opens the guide without marking the mission as done"))
+        .confirmationDialog("Switch guides?", isPresented: $replacing, titleVisibility: .visible) {
+            Button("Switch guides") { openGuide() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your previous mission stays open. Your checks are saved.")
+        }
+    }
+
+    private func openGuide() {
+        if progress.active.activeMissionID != id { start() }
+        guard progress.active.activeMissionID == id else { return }
+        // A decision in the guide can open the same mission's details.
+        if let path = router.paths[router.tab], path.dropLast().last == .missionGuide {
+            router.paths[router.tab] = Array(path.dropLast())
+        } else {
+            router.open(.missionGuide)
+        }
+    }
+}
+
+extension Router {
+    /// Return to the list or page that opened the guide. Keep the current screen if the backup failed.
+    func returnAfterCompleting(_ id: String, progress: ProgressStore) {
+        guard progress.active.checked.contains(id), var path = paths[tab] else { return }
+        while let last = path.last, last == .mission(id) || last == .item(id) || (last == .missionGuide && progress.active.activeMissionID == nil) {
+            path.removeLast()
+        }
+        paths[tab] = path
+    }
+}
+
+/// Completing a mission can close unfinished side jobs. Never do that silently.
+struct MissionFinishButton: View {
+    let data: GameData
+    let mission: Mission
+    let title: String
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+    @State private var confirms = false
+
+    private var openTasks: [String] {
+        let play = progress.play(data)
+        return play.endings(with: mission).filter { play.outcome($0) == .open }.map(\.title)
+    }
+
+    private var warning: String {
+        let names = openTasks
+        let examples = names.count > 2 ? ui("%@, %@, plus %lld more", names[0], names[1], names.count - 2) : names.joined(separator: ui(" and "))
+        return ui("Open tasks with a deadline may be marked as missed.") + "\n\n" + examples
+    }
+
+    private func finish() {
+        progress.tick(mission, data: data)
+        router.returnAfterCompleting(mission.id, progress: progress)
+    }
+
+    var body: some View {
+        Button {
+            if openTasks.isEmpty { finish() } else { confirms = true }
+        } label: {
+            Label(title, systemImage: "checkmark").frame(minHeight: 44)
+        }
+        .confirmationDialog("Finish with open tasks?", isPresented: $confirms, titleVisibility: .visible) {
+            Button("Complete mission") { finish() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(warning)
+        }
     }
 }
 
@@ -72,9 +149,9 @@ private struct MissionHero: View {
     let spot: MapSpot
     @Environment(Router.self) private var router
 
-    private let height: CGFloat = 330
+    private let height: CGFloat = 230
     /// Taller than what is visible, so that the pin sits below the navigation bar.
-    private let mapHeight: CGFloat = 398
+    private let mapHeight: CGFloat = 280
 
     var body: some View {
         Button { router.showOnMap(.mission(mission.id)) } label: {
@@ -118,7 +195,7 @@ private struct MissionTitle: View {
     /// Names run from "VC Baby" to 54 characters; a word must never break in the middle.
     private var size: CGFloat {
         let longestWord = mission.name.split(separator: " ").map(\.count).max() ?? 0
-        let size = min(mission.name.count <= 14 ? 56 : mission.name.count <= 26 ? 44 : 34, 500 / CGFloat(max(longestWord, 1)))
+        let size = min(mission.name.count <= 14 ? 40 : mission.name.count <= 26 ? 34 : 29, 410 / CGFloat(max(longestWord, 1)))
         return typeSize.isAccessibilitySize ? size * 0.7 : size
     }
 
@@ -127,7 +204,7 @@ private struct MissionTitle: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14))
         VStack(alignment: .leading, spacing: 8) {
             layout {
-                MissionShield(number: mission.number)
+                MissionShield(number: mission.number, size: 28)
                 Text(mission.name).signFont(size).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -138,16 +215,18 @@ private struct MissionTitle: View {
         .padding(.horizontal, Space.margin)
     }
 
-    private func chapterLine(_ chapter: Chapter) -> Text {
-        let name = Text(chapter.name).font(.system(.title3, design: .serif).italic().weight(.medium)).foregroundStyle(Color.ink)
-        return chapter.number == 0 ? name : Text("\(chapter.shortLabel), ").font(.callout.weight(.medium)).foregroundStyle(Color.inkSecondary) + name
+    private func chapterLine(_ chapter: Chapter) -> some View {
+        Text(chapter.label).font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
     }
 }
 
 /// Who, where, how it starts and what it takes.
 private struct MissionFacts: View {
+    let data: GameData
     let mission: Mission
+    let canGuide: Bool
     let needsSave: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var who: String { mission.character.replacingOccurrences(of: " & ", with: ui(" and ")) }
 
@@ -168,13 +247,22 @@ private struct MissionFacts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                CharacterDots(character: mission.character)
-                Text(who).font(.body.weight(.semibold)).foregroundStyle(.ink)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                HStack(spacing: 8) {
+                    CharacterDots(character: mission.character, size: 24)
+                    Text(who).font(.body.weight(.semibold)).foregroundStyle(.ink)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("You play \(who)")
+                if canGuide {
+                    MissionFinishButton(data: data, mission: mission, title: ui("Mark done"))
+                        .buttonStyle(.row)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.go)
+                }
             }
-            .frame(minHeight: 46)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("You play \(who)")
             row("mappin.and.ellipse") { Text(place).placeFont(.body) }
             row(startSymbol) { Text(mission.trigger) }
             if let wait = mission.wait { row("hourglass") { Text(wait) } }
@@ -207,6 +295,7 @@ private struct MissionFacts: View {
 private struct MissionActions: View {
     let data: GameData
     let mission: Mission
+    let canGuide: Bool
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var asksForPath = false
@@ -219,23 +308,33 @@ private struct MissionActions: View {
                     Label("Mark as open", systemImage: "arrow.uturn.backward")
                 }
                 .buttonStyle(.secondary)
+            } else if canGuide {
+                MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
             } else {
-                Button { if play.isReady(mission) { progress.tick(mission, data: data) } else { asksForPath = true } } label: {
+                Button { asksForPath = true } label: {
                     Label("Mark done", systemImage: "checkmark")
                 }
-                .buttonStyle(.primary)
+                .buttonStyle(.secondary)
             }
             if let focus = data.mapFocus(mission) {
                 GlassButton(title: mission.location == nil ? ui("Show the area on the map") : ui("Show on map"), symbol: "map.fill", size: 54) { router.showOnMap(focus) }
             }
         }
-        .confirmationDialog("Missions before this one are still open", isPresented: $asksForPath, titleVisibility: .visible) {
+        .confirmationDialog(mission.name, isPresented: $asksForPath, titleVisibility: .visible) {
             let path = play.path(to: mission), open = path.filter { !play.isDone($0.id) }.count
-            Button("Mark all \(open) up to here") { progress.markDone(path, data: data) }
-            Button("Only this one") { progress.tick(mission, data: data) }
+            if open > 1 {
+                Button("Mark all \(open) up to here") {
+                    progress.markDone(path, data: data)
+                    router.returnAfterCompleting(mission.id, progress: progress)
+                }
+            }
+            Button(open > 1 ? ui("Only this one") : ui("Mark done")) {
+                progress.tick(mission, data: data)
+                router.returnAfterCompleting(mission.id, progress: progress)
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Mark them as done too if you have played up to here.")
+            Text("Open tasks with a deadline may be marked as missed.")
         }
     }
 }

@@ -6,6 +6,7 @@ struct MapScreen: View {
     @Environment(Router.self) private var router
     @Environment(DataStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSize
     @State private var model = MapModel()
     @State private var isChoosing = false
 
@@ -53,6 +54,7 @@ struct MapScreen: View {
             bottom(hasAnimals: !animals.isEmpty)
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { model.safeAreaChanged(to: $0) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { UndoToast() }
         .toolbar(.hidden, for: .navigationBar)
         .modifier(OpaqueTabBar())
         .sensoryFeedback(.selection, trigger: model.selection?.id) { $1 != nil }
@@ -65,22 +67,29 @@ struct MapScreen: View {
             isChoosing = false
             model.show(focus, data: data)
         }
-        // The way out to the whole state without a second finger.
-        .onChange(of: progress.activeID) { if case .stops = model.focus { model.leaveFocus() } }
-        .onChange(of: profile.currentChapter) { if case .stops = model.focus { model.leaveFocus() } }
+        // A trip or a draft always belongs to a single chapter and profile.
+        .onChange(of: progress.activeID) { model.clearStops() }
+        .onChange(of: profile.currentChapter) { model.clearStops() }
         .onChange(of: profile.tripIDs) { previous, ids in
-            guard case .stops(let shown, _) = model.focus, shown == previous else { return }
+            guard case .trip(let shown, _) = model.focus, shown == previous.filter({ data.marker($0) != nil }) else { return }
             if ids.isEmpty { model.leaveFocus() }
             else {
                 let trip = ChapterTrip(play: progress.play(data))
-                model.show(.stops(trip.ids, selected: trip.remaining.first), data: data)
+                model.show(.trip(trip.ids, selected: trip.remaining.first), data: data)
             }
         }
         .onChange(of: ObjectIdentifier(data)) {
             if let focus = model.focus {
-                if case .stops(let ids, _) = focus {
-                    model.show(.stops(ids, selected: model.selection?.id), data: data)
-                } else { model.show(focus, data: data) }
+                let selected = model.selection?.id
+                switch focus {
+                case .stops(let ids, _): model.show(.stops(ids, selected: selected), data: data)
+                case .trip:
+                    let trip = ChapterTrip(play: progress.play(data))
+                    if trip.ids.isEmpty { model.leaveFocus() }
+                    else { model.show(.trip(trip.ids, selected: selected), data: data) }
+                case .tripPreview(let ids, _): model.show(.tripPreview(ids, selected: selected), data: data)
+                default: model.show(focus, data: data)
+                }
             } else if let id = model.selection?.id, let pin = data.marker(id) {
                 model.selection = MapMarker(pin.point, layer: pin.layer)
             }
@@ -98,7 +107,7 @@ struct MapScreen: View {
 
     private func bottom(hasAnimals: Bool) -> some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 190)
+            Spacer(minLength: verticalSize == .compact ? 112 : (progress.undo == nil ? 166 : 136))
             if let marker = model.selection {
                 MarkerCard(data: data, model: model, marker: marker)
                     .frame(maxWidth: 520)
@@ -108,19 +117,22 @@ struct MapScreen: View {
                     .accessibilitySortPriority(1)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else {
-                if let trip = model.itinerary(progress.play(data)) {
-                    Button {
-                        if let id = trip.remaining.first, let pin = data.marker(id) {
-                            model.go(to: MapMarker(pin.point, layer: pin.layer))
-                        } else {
-                            progress.endTrip()
-                            model.leaveFocus()
-                        }
-                    } label: {
-                        Label(trip.progressText, systemImage: trip.remaining.isEmpty ? "checkmark.circle.fill" : "arrow.forward.circle.fill")
+                let play = progress.play(data)
+                if model.itinerary(play) != nil {
+                    TripResume(play: play)
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, 10)
+                } else if let draft = model.preview(play) {
+                    if draft.remaining.isEmpty {
+                        Button("Chapter plan") { router.open(.chapterPlan) }
+                            .buttonStyle(.primary)
+                            .padding(.horizontal, Space.margin)
+                    } else {
+                        TripStartButton(play: play, ids: draft.remaining)
+                            .accessibilityIdentifier("preview.start")
+                            .frame(maxWidth: 520)
+                            .padding(.horizontal, Space.margin)
                     }
-                    .buttonStyle(.primary)
-                    .padding(.horizontal, Space.margin)
                 }
                 MapNotes(data: data, model: model, isEmpty: model.isReady && model.field.isEmpty && model.focusMarkers.isEmpty && !hasAnimals) { isChoosing = true }
                     .transition(.opacity)
@@ -130,86 +142,95 @@ struct MapScreen: View {
     }
 }
 
-/// What is shown (opens the layers) at the left; found markers and day or night at the right.
+/// Keep the map's mode separate from the button for editing the player's own layers.
 private struct MapControls: View {
     let data: GameData
     let model: MapModel
-    @Environment(ProgressStore.self) private var progress
     let isLoading: Bool
     let choose: () -> Void
 
-    private var title: String {
+    private var title: String? {
         switch model.focus {
-        case nil: return model.ownLayers == nil ? ui("Default layers") : ui("My layers")
+        case nil: return nil
         case .category(let id): return data.category(id)?.name ?? ui("Category")
         case .item(let id): return data.item(id)?.title ?? ui("Entry")
         case .mission(let id): return data.mission(id)?.name ?? ui("Mission")
         case .missable(let id): return data.missable(id)?.title ?? ui("Entry")
         case .place(let name): return name
+        case .trip: return ui("Active trip")
+        case .tripPreview: return ui("Trip preview")
         case .stops(let ids, _):
-            if ids == progress.active.tripIDs { return ui("Chapter plan") }
             return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? ui("Place") : ui("%lld places", ids.count)
         }
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            HStack(spacing: 0) {
-                Button(action: choose) {
-                    HStack(spacing: 8) {
-                        if isLoading { ProgressView().tint(.ink).accessibilityLabel("Loading animals") } else { Image(systemName: "square.3.layers.3d").accessibilityHidden(true) }
-                        Text(title).lineLimit(4).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
-                    }
-                    .padding(.leading, 14)
-                    .padding(.trailing, model.focus == nil ? 16 : 4)
-                    .padding(.vertical, 6)
-                    .frame(minHeight: 48)
-                    .contentShape(Rectangle())
+        HStack(spacing: 8) {
+            if let title {
+                Button { model.leaveFocus() } label: {
+                    Label("Map", systemImage: "chevron.left").frame(minHeight: 46)
                 }
-                .accessibilityHint("Opens the map layers")
-                if model.focus != nil {
-                    Button { model.leaveFocus() } label: {
-                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).foregroundStyle(.inkSecondary).frame(width: 46, height: 48).contentShape(Rectangle())
+                .foregroundStyle(.go)
+                .accessibilityLabel("Back to my layers")
+                .accessibilityIdentifier("map.leaveFocus")
+                Text(title)
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("map.focus")
+            }
+            Button(action: choose) {
+                HStack(spacing: 6) {
+                    if isLoading { ProgressView().tint(.ink).accessibilityLabel("Loading animals") }
+                    else { Image(systemName: "line.3.horizontal.decrease.circle.fill").accessibilityHidden(true) }
+                    Text("Filters")
+                    if model.focus == nil, let own = model.ownLayers {
+                        Text(String(own.count))
+                            .font(.caption.weight(.bold)).foregroundStyle(.inkOnColor)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.go, in: Capsule())
                     }
-                    .accessibilityLabel("Back to my layers")
                 }
+                .frame(minHeight: 46)
             }
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(.ink)
-            .buttonStyle(.plain)
-            .floatingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            Spacer(minLength: 0)
-            VStack(spacing: 0) {
-                toggle(ui("Hide found"), symbol: model.hideFound ? "eye.slash.fill" : "eye.fill", isOn: model.hideFound) { model.hideFound.toggle() }
-                toggle(ui("Day map"), symbol: model.isDay ? "sun.max.fill" : "moon.fill", isOn: model.isDay) { model.isDay.toggle() }
+            .foregroundStyle(.go)
+            .accessibilityHint("Opens the map layers")
+            .accessibilityIdentifier("map.filters")
+            if model.focus == nil {
+                Spacer(minLength: 0)
+                Button { model.hideFound.toggle() } label: {
+                    Label("Open only", systemImage: model.hideFound ? "checkmark.circle.fill" : "circle")
+                        .frame(minHeight: 46)
+                }
+                .foregroundStyle(model.hideFound ? Color.go : .ink)
+                .accessibilityLabel("Hide found")
+                .accessibilityValue(model.hideFound ? ui("On") : ui("Off"))
+                .accessibilityAddTraits(.isToggle)
+                Spacer(minLength: 0)
+                Button { model.isDay.toggle() } label: {
+                    Label(model.isDay ? ui("Day") : ui("Night"), systemImage: model.isDay ? "sun.max.fill" : "moon.fill")
+                        .frame(minHeight: 46)
+                }
+                .accessibilityLabel("Day map")
+                .accessibilityValue(model.isDay ? ui("On") : ui("Off"))
+                .accessibilityAddTraits(.isToggle)
             }
-            .buttonStyle(.plain)
-            .floatingGlass(in: Capsule())
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(.horizontal, 16)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.ink)
+        .buttonStyle(.row)
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 14)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: 520)
+        .padding(.horizontal, 10)
         .padding(.top, 8)
-        // Read before the up to 60 markers of the map.
         .accessibilityElement(children: .contain)
         .accessibilitySortPriority(2)
         .frame(maxHeight: .infinity, alignment: .top)
         .sensoryFeedback(.selection, trigger: model.hideFound)
         .sensoryFeedback(.selection, trigger: model.isDay)
-    }
-
-    private func toggle(_ title: String, symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(isOn ? Color.go : .ink)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 48, height: 48)
-                .contentShape(Rectangle())
-        }
-        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-        .accessibilityLabel(title)
-        .accessibilityValue(isOn ? ui("On") : ui("Off"))
-        .accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -253,9 +274,9 @@ private struct MapNotes: View {
                         .font(.footnote)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .foregroundStyle(model.isDay ? Color.ink : .inkSecondary)
-                        .shadow(color: .page, radius: 2)
-                        .shadow(color: .page, radius: 2)
+                        .foregroundStyle(.ink)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color.page.opacity(0.92), in: Capsule())
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }

@@ -46,6 +46,13 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date()
     }
 
+    /// Only the generated name follows the interface language. The saved name is never rewritten.
+    var displayName: String {
+        guard let last = name.split(separator: " ").last, let n = Int(last),
+              ["Playthrough \(n)", "Spieldurchlauf \(n)", "Spielstand \(n)"].contains(name) else { return name }
+        return ui("Playthrough %lld", n)
+    }
+
     static func validCode(_ code: String) -> Bool {
         (4...6).contains(code.utf8.count) && code.utf8.allSatisfy { (48...57).contains($0) }
     }
@@ -361,6 +368,15 @@ final class ProgressStore {
 
     /// Missables that are side quests at the same time tick those.
     func toggle(_ missable: Missable, data: GameData) {
+        if let pin = missable.missionPickup {
+            // Older profiles can contain either tick. Clear both when reopening the pickup.
+            change { profile in
+                let keys = [missable.id, pin]
+                if profile.checked.isDisjoint(with: keys) { profile.checked.formUnion(keys) }
+                else { profile.checked.subtract(keys) }
+            }
+            return
+        }
         let quests = (missable.quests ?? []).compactMap(data.item)
         guard !quests.isEmpty else { return toggle(missable.id) }
         let target = !quests.allSatisfy { active.checked.contains($0.id) }
@@ -370,6 +386,7 @@ final class ProgressStore {
     /// A map marker shares the tick of the checklist entry it stands for. In a set (a card
     /// album) the entry follows once the last marker of its layer is found.
     func toggle(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
+        if let id = point.id, let pickup = data.missionPickup(at: id) { return toggle(pickup, data: data) }
         if let item = data.item(of: point) { return toggle(item, data: data) }
         // One that stands for several entries has no tick of its own.
         guard let id = point.id, data.items(at: point).isEmpty else { return }
@@ -587,8 +604,8 @@ final class ProgressStore {
             let profile: Profile
             let previous: Profile?
             var id: UUID { profile.id }
-            var name: String { profile.name }
-            var previousName: String? { previous?.name }
+            var name: String { profile.displayName }
+            var previousName: String? { previous?.displayName }
             var added: Int { profile.checked.subtracting(previous?.checked ?? []).count }
             var removed: Int { (previous?.checked ?? []).subtracting(profile.checked).count }
         }

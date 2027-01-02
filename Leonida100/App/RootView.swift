@@ -33,7 +33,6 @@ private struct MainTabs: View {
     var body: some View {
         @Bindable var router = router
         tabs
-            .overlay(alignment: .bottom) { UndoToast().padding(.bottom, 92) }
             .sheet(item: $router.sheet) { sheet in
                 switch sheet {
                 case .playthroughs: PlaythroughsSheet(data: data)
@@ -59,19 +58,19 @@ private struct MainTabs: View {
         let selection = Binding(get: { router.tab }, set: { router.select($0) })
         if #available(iOS 18.0, *) {
             TabView(selection: selection) {
-                Tab("Now", systemImage: "location.north.fill", value: AppTab.now) { page(.now) }
+                Tab("Home", systemImage: "house.fill", value: AppTab.now) { page(.now) }
                 Tab("Map", systemImage: "map.fill", value: AppTab.map) { page(.map) }
-                Tab("Progress", systemImage: "chart.pie.fill", value: AppTab.progress) { page(.progress) }
                 Tab("Story", systemImage: "book.fill", value: AppTab.story) { page(.story) }
-                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { page(.search) }
+                Tab("Progress", systemImage: "chart.pie.fill", value: AppTab.progress) { page(.progress) }
+                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) { page(.search) }
             }
-            .shrinkingTabBar(router.tab != .map)
+            .stableTabBar()
         } else {
             TabView(selection: selection) {
-                page(.now).tabItem { Label("Now", systemImage: "location.north.fill") }.tag(AppTab.now)
+                page(.now).tabItem { Label("Home", systemImage: "house.fill") }.tag(AppTab.now)
                 page(.map).tabItem { Label("Map", systemImage: "map.fill") }.tag(AppTab.map)
-                page(.progress).tabItem { Label("Progress", systemImage: "chart.pie.fill") }.tag(AppTab.progress)
                 page(.story).tabItem { Label("Story", systemImage: "book.fill") }.tag(AppTab.story)
+                page(.progress).tabItem { Label("Progress", systemImage: "chart.pie.fill") }.tag(AppTab.progress)
                 page(.search).tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
             }
         }
@@ -89,6 +88,8 @@ private struct MainTabs: View {
                 }
             }
             .navigationDestination(for: Route.self) { RouteScreen(route: $0, data: data) }
+            .toolbarBackground(Color.page, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
         }
     }
 }
@@ -108,6 +109,7 @@ private struct RouteScreen: View {
         case .missionGuide: MissionGuideScreen(data: data)
         case .codeBook(let filter): CodeBookScreen(data: data, filter: filter)
         case .chapterPlan: ChapterPlanScreen(data: data)
+        case .chapterList(let list): ChapterListScreen(data: data, list: list)
         case .planFrom(let id): ChapterPlanScreen(data: data, startID: id)
         case .roadmap: RoadmapScreen(data: data)
         case .flowchart(let chapter): if let chart = data.choices.flowcharts.first(where: { $0.chapter == chapter }) { FlowchartScreen(data: data, chart: chart) } else { gone }
@@ -145,7 +147,7 @@ private struct MarkFeedback: ViewModifier {
 }
 
 /// "Tourist Trap done", with a way back for a few seconds.
-private struct UndoToast: View {
+struct UndoToast: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -168,8 +170,10 @@ private struct UndoToast: View {
                 }
                 .padding(.leading, 18)
                 .padding(.trailing, 6)
-                .floatingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .background(.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.hairline))
                 .padding(.horizontal, Space.margin)
+                .padding(.vertical, 4)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 // The time runs while the notice can be seen: the chapter recap covers it at first.
                 .task(id: router.sheet == nil) {
@@ -187,10 +191,9 @@ private struct UndoToast: View {
 }
 
 private extension View {
-    /// The bar shrinks while scrolling down (iOS 26), but not while moving the map.
-    @ViewBuilder func shrinkingTabBar(_ isOn: Bool) -> some View {
+    @ViewBuilder func stableTabBar() -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { tabBarMinimizeBehavior(isOn ? .onScrollDown : .never) } else { self }
+        if #available(iOS 26.0, *) { tabBarMinimizeBehavior(.never) } else { self }
         #else
         self
         #endif

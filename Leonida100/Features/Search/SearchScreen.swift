@@ -29,12 +29,6 @@ struct SearchScreen: View {
     private var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var recent: [String] { recentText.split(separator: "\n").map(String.init) }
 
-    private var placement: SearchFieldPlacement {
-        // iOS 26 puts the field into the tab bar, in thumb reach.
-        if #available(iOS 26.0, *) { return .automatic }
-        return .navigationBarDrawer(displayMode: .always)
-    }
-
     var body: some View {
         ScrollViewReader { proxy in
             RootPage(tab: .search) {
@@ -52,7 +46,7 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.page, for: .navigationBar)
-        .searchable(text: $query, placement: placement, prompt: "Missions, places, codes")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Missions, places, codes")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember() }
         .onChange(of: progress.activeID) {
@@ -210,7 +204,7 @@ struct HitRow: View {
         case .trophy: disc("trophy.fill")
         case .missable: disc("hourglass")
         case .codeBook: disc("lock.fill")
-        case .flowchart, .roadmap, .chapterPlan, .planFrom, .missionGuide: disc("arrow.triangle.branch")
+        case .flowchart, .roadmap, .chapterPlan, .chapterList, .planFrom, .missionGuide: disc("arrow.triangle.branch")
         case nil: disc(hit.kind == .eggs ? "sparkles" : hit.markerID == nil ? "mappin" : "lock.fill")
         }
     }

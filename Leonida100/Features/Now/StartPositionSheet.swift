@@ -7,7 +7,7 @@ struct StartPositionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
     @State private var chapter = 0
-    @State private var starting = false
+    @State private var starting = true
     @State private var query = ""
     @State private var last: Mission?
     /// What the skipped part of the story has closed: asked once the position is set.
@@ -47,11 +47,7 @@ struct StartPositionSheet: View {
 
     @ViewBuilder private func picker(_ play: Playthrough) -> some View {
         intro
-        Picker("Story position", selection: $starting) {
-            Text("Last finished").tag(false)
-            Text("Playing now").tag(true)
-        }
-        .pickerStyle(.segmented)
+        SegmentedSwitch(title: ui("Story position"), options: [(true, ui("Playing now")), (false, ui("Last finished"))], selection: $starting)
         .padding(.horizontal, Space.margin)
         .padding(.top, 14)
         HStack(spacing: 10) {
@@ -64,12 +60,6 @@ struct StartPositionSheet: View {
         }
         .frame(minHeight: 46).padding(.horizontal, 12).background(.well, in: RoundedRectangle(cornerRadius: 14))
         .padding(.horizontal, Space.margin).padding(.top, 12)
-        if play.storyDone == 0 && !starting && query.isEmpty {
-            Button("I am at the very beginning") { dismiss() }
-                .buttonStyle(SecondaryButtonStyle(fill: .surface))
-                .padding(.horizontal, Space.margin)
-                .padding(.top, 20)
-        }
         if query.isEmpty {
             FilterBar(options: data.chapters.map { (value: $0.number, name: $0.shortLabel, count: nil) }, selection: $chapter)
                 .padding(.top, 16)

@@ -54,8 +54,8 @@ private struct BackupDialogs: View {
                     let count = progress.importFile(preview, copying: id)
                     guard count > 0 else { return false }
                     let message = id == nil
-                        ? ui("%@ loaded. Your previous progress is under Automatic backups.", count == 1 ? ui("1 playthrough was") : ui("%lld playthroughs were", count))
-                        : ui("“%@” is now active. Your other playthroughs are unchanged.", progress.active.name)
+                        ? ui("“%@” is now active. Your previous progress is in the backup history.", progress.active.displayName)
+                        : ui("“%@” is now active. Your other playthroughs are unchanged.", progress.active.displayName)
                     afterDismiss = Outcome(title: id == nil ? ui("Backup restored") : ui("Copy opened"), text: message)
                     review.preview = nil
                     return true
@@ -82,64 +82,33 @@ private struct BackupComparison: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text(ui("Restoring the full backup activates “%@”. Open just one copy to keep all your current saves.", preview.active.name))
-                        .foregroundStyle(.inkSecondary)
-                } header: {
-                    if let date { SettingsHeader(date.formatted(.appDate)) }
-                }
-                ForEach(preview.changes) { change in
-                    let after = Playthrough(data: data, profile: change.profile)
-                    let before = change.previous.map { Playthrough(data: data, profile: $0) }
+                Group {
                     Section {
-                        if let old = change.previousName, old != change.name { LabeledContent("Previous name", value: old) }
-                        metric(ui("Chapter"), before?.chapter, after.chapter)
-                        metric(ui("Progress"), before?.percentDone, after.percentDone, unit: "%")
-                        metric(ui("Missions"), before?.storyDone, after.storyDone)
-                        metric(ui("Trophies"), before?.earnedTrophies, after.earnedTrophies)
-                        metric(ui("Safes"), before.map(safeCount), safeCount(after))
-                        metric(ui("Saved places"), before?.profile.savedPlaces.count, after.profile.savedPlaces.count)
-                        metric(ui("Trip stops left"), before.map { ChapterTrip(play: $0).remaining.count }, ChapterTrip(play: after).remaining.count)
-                        metric(ui("Personal safe codes"), before?.profile.safeCodes.count, after.profile.safeCodes.count)
-                        metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
-                        if let guide = after.activeMission?.name ?? after.activeQuest?.title {
-                            LabeledContent("Active mission", value: guide)
-                        }
-                        if let before {
-                            let opportunities = before.missedSince(change.profile)
-                            if !opportunities.isEmpty {
-                                DisclosureGroup(ui("Missed since this backup · %lld", opportunities.count)) {
-                                    ForEach(opportunities) { entry in
-                                        Label(entry.title, systemImage: "clock.arrow.circlepath")
-                                    }
-                                    Text("Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game.")
-                                        .font(.footnote).foregroundStyle(.inkSecondary)
-                                }
-                                .tint(.go)
-                            }
-                            difference(change, before, after)
-                        }
-                        Button { apply(change.id) } label: { Label("Open as a copy", systemImage: "doc.on.doc") }
-                            .foregroundStyle(.go)
+                        Text("Open a copy to keep all your current playthroughs. Arrows show the change from your current progress to the backup.")
+                            .font(.subheadline)
+                            .foregroundStyle(.inkSecondary)
                     } header: {
-                        SettingsHeader(change.name)
+                        if let date { SettingsHeader(date.formatted(.appDate)) }
+                    }
+                    ForEach(preview.changes) { change in
+                        comparison(change)
+                    }
+                    Section {
+                        Button(role: .destructive) { replacing = true } label: {
+                            Label("Restore full backup", systemImage: "clock.arrow.circlepath")
+                        }
                     } footer: {
-                        if before == nil { SettingsNote(ui("New playthrough on this iPhone.")) }
+                        SettingsNote(ui("Restoring all playthroughs activates “%@” and replaces matching playthroughs. A recovery copy is saved first.", preview.active.displayName))
                     }
                 }
-                Section {
-                    Button(role: .destructive) { replacing = true } label: {
-                        Label("Restore full backup", systemImage: "clock.arrow.circlepath")
-                    }
-                } footer: {
-                    SettingsNote(ui("Matching profiles will be replaced. All other profiles stay. A recovery copy is saved first."))
-                }
+                .listRowBackground(Color.surface)
+                .listRowSeparatorTint(.hairline)
             }
             .listStyle(.insetGrouped)
             .pageBackground()
             .navigationTitle("Review backup")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.foregroundStyle(.ink) } }
             .alert("Restore full backup?", isPresented: $replacing) {
                 Button("Restore", role: .destructive) { apply(nil) }
                 Button("Cancel", role: .cancel) {}
@@ -151,6 +120,49 @@ private struct BackupComparison: View {
             } message: { Text(error ?? "") }
         }
         .presentationBackground(.page)
+    }
+
+    private func comparison(_ change: ProgressStore.ImportPreview.Change) -> some View {
+        let after = Playthrough(data: data, profile: change.profile)
+        let before = change.previous.map { Playthrough(data: data, profile: $0) }
+        return Section {
+            if let old = change.previousName, old != change.name { LabeledContent("Previous name", value: old) }
+            metric(ui("Chapter"), before?.chapter, after.chapter)
+            metric(ui("Progress"), before?.percentDone, after.percentDone, unit: "%")
+            metric(ui("Missions"), before?.storyDone, after.storyDone)
+            if let before {
+                let opportunities = before.missedSince(change.profile)
+                if !opportunities.isEmpty {
+                    DisclosureGroup(ui("Missed since this backup · %lld", opportunities.count)) {
+                        ForEach(opportunities) { entry in
+                            Label(entry.title, systemImage: "clock.arrow.circlepath")
+                        }
+                        Text("Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game.")
+                            .font(.footnote).foregroundStyle(.inkSecondary)
+                    }
+                    .tint(.go)
+                }
+                difference(change, before, after)
+            }
+            DisclosureGroup("More details") {
+                metric(ui("Trophies"), before?.earnedTrophies, after.earnedTrophies)
+                metric(ui("Safes"), before.map(safeCount), safeCount(after))
+                metric(ui("Saved places"), before?.profile.savedPlaces.count, after.profile.savedPlaces.count)
+                metric(ui("Trip stops left"), before.map { ChapterTrip(play: $0).remaining.count }, ChapterTrip(play: after).remaining.count)
+                metric(ui("Personal safe codes"), before?.profile.safeCodes.count, after.profile.safeCodes.count)
+                metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
+                if let guide = after.activeMission?.name ?? after.activeQuest?.title {
+                    LabeledContent("Active mission", value: guide)
+                }
+            }
+            Button { apply(change.id) } label: { Label("Open as a copy", systemImage: "doc.on.doc") }
+                .foregroundStyle(.go)
+                .accessibilityHint(ui("Makes a new, active copy of “%@”.", change.name))
+        } header: {
+            SettingsHeader(change.name)
+        } footer: {
+            if before == nil { SettingsNote(ui("New playthrough on this iPhone.")) }
+        }
     }
 
     private func safeCount(_ play: Playthrough) -> Int {
@@ -167,7 +179,9 @@ private struct BackupComparison: View {
         let categories = data.checklist.categories.filter { $0.id != "story" && before.count($0) != after.count($0) }
         let label = ui("%lld new ticks · %lld removed", change.added, change.removed)
         if categories.isEmpty {
-            Text(label).foregroundStyle(change.removed > 0 ? Color.caution : .inkSecondary)
+            if change.added > 0 || change.removed > 0 {
+                Text(label).foregroundStyle(change.removed > 0 ? Color.caution : .inkSecondary)
+            }
         } else {
             DisclosureGroup(label) {
                 ForEach(categories) { category in
@@ -189,15 +203,26 @@ struct BackupSection: View {
     @Environment(ProgressStore.self) private var progress
     @State private var isImporting = false
     @State private var review = BackupReview()
+    @State private var checkpoint: Outcome?
 
     var body: some View {
         Section {
             Button {
                 if progress.checkpoint() {
-                    review.outcome = Outcome(title: ui("Backup created"), text: ui("All playthroughs are saved under Automatic backups."))
+                    checkpoint = Outcome(title: ui("Backup created"), text: ui("All playthroughs are saved in the backup history on this iPhone."))
+                } else {
+                    checkpoint = Outcome(title: ui("Backup failed"), text: progress.backupError ?? ui("Nothing was changed"))
+                    progress.clearBackupError()
                 }
             } label: { Label("Back up now", systemImage: "internaldrive") }
+            .foregroundStyle(.go)
             .accessibilityIdentifier("backup.create")
+            .alert(checkpoint?.title ?? "", isPresented: Binding(get: { checkpoint != nil }, set: { if !$0 { checkpoint = nil } }),
+                   presenting: checkpoint) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0.text) }
+            NavigationLink { BackupsScreen(data: data) } label: { Label("Backup history", systemImage: "clock.arrow.circlepath") }
+                .accessibilityIdentifier("backup.browse")
             ShareLink(item: BackupFile(progress: progress), preview: SharePreview("Leonida 100% backup")) {
                 Label("Export a backup", systemImage: "square.and.arrow.up")
             }
@@ -209,17 +234,15 @@ struct BackupSection: View {
                     }
                 }
                 .background { BackupDialogs(data: data, review: $review) }
-            NavigationLink { BackupsScreen(data: data) } label: { Label("Automatic backups", systemImage: "clock.arrow.circlepath") }
-                .accessibilityIdentifier("backup.browse")
         } header: {
             SettingsHeader(ui("Backup"))
         } footer: {
-            SettingsNote(ui("A backup holds all playthroughs. Importing one replaces the playthroughs it contains and keeps the others. Export one before you delete or reinstall the app."))
+            SettingsNote(ui("Backups include all playthroughs. Export a file before deleting the app or switching phones. You can review it before importing."))
         }
     }
 }
 
-/// Copies the app made by itself before a big change.
+/// Manual and automatic copies use the same local history.
 private struct BackupsScreen: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
@@ -235,8 +258,10 @@ private struct BackupsScreen: View {
                         Button { review.open(backup.url, date: backup.date, progress: progress) } label: { row(backup) }
                             .accessibilityIdentifier("backup.review")
                     }
+                } header: {
+                    SettingsNote(ui("The app keeps the last 8 manual and automatic backups. Tap one to review it."))
+                        .textCase(nil)
                 } footer: {
-                    SettingsNote(ui("The app keeps the newest 8 copies. Tap one to review it before restoring."))
                     if !opportunities.isEmpty {
                         SettingsNote(ui("For each missed activity, Leonida highlights the latest backup where it was available. You can open a copy without replacing your progress."))
                         SettingsNote(ui("Leonida tracks your progress. To replay a moment in GTA VI, load the corresponding save in the game."))
@@ -248,12 +273,12 @@ private struct BackupsScreen: View {
         }
         .overlay {
             if backups?.isEmpty == true {
-                EmptyHint(title: ui("No automatic backups yet"), text: ui("The app makes one before you reset, delete or import a playthrough or set your position in the story."), symbol: "clock.arrow.circlepath")
+                EmptyHint(title: ui("No backups yet"), text: ui("The app makes one before you reset, delete or import a playthrough or set your position in the story."), symbol: "clock.arrow.circlepath")
             }
         }
         .pageBackground()
         .background { BackupDialogs(data: data, review: $review) { backups = progress.backups() } }
-        .navigationTitle("Automatic backups")
+        .navigationTitle("Backup history")
         .navigationBarTitleDisplayMode(.inline)
         .task { backups = progress.backups() }
         .task(id: backups?.map(\.url)) {

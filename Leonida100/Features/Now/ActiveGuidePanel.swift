@@ -11,11 +11,11 @@ struct ActiveGuidePanel: View {
         let useful = linked.first { $0.point.code != nil || $0.layer.key == MapLayerInfo.safes }
         let warning = play.activeMission.flatMap { play.lost(byStarting: $0).first }
         VStack(alignment: .leading, spacing: 12) {
-            Label("In progress", systemImage: "play.fill")
+            Label("Guide active", systemImage: "play.fill")
                 .font(.subheadline.weight(.bold)).foregroundStyle(.go)
             HStack(spacing: 12) {
-                if let mission = play.activeMission { MissionShield(number: mission.number) }
-                Text(guide.name).signFont(38).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
+                if let mission = play.activeMission { MissionShield(number: mission.number, size: 26) }
+                Text(guide.name).signFont(guide.name.count > 23 ? 28 : 33).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -42,13 +42,13 @@ struct ActiveGuidePanel: View {
             }
             if let warning {
                 Button { router.open(warning.route) } label: {
-                    Label(warning.title, systemImage: "exclamationmark.triangle.fill")
+                    Label(warning.isDuringMission ? ui("During the mission: %@", warning.title) : ui("Check this task: %@", warning.title), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.caution).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.row)
             }
-            if let text = play.activeQuest?.goal ?? guide.facts.first ?? play.activeMission?.trigger {
+            if let text = play.activeQuest?.goal ?? guide.facts.first ?? play.activeMission?.trigger, warning == nil {
                 Text(text).font(.callout).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
             }
             if !linked.isEmpty {
@@ -59,8 +59,6 @@ struct ActiveGuidePanel: View {
                 .buttonStyle(.primary)
                 .accessibilityIdentifier("now.resume")
         }
-        .padding(.horizontal, Space.margin).padding(.vertical, 16)
-        .background(.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
 
