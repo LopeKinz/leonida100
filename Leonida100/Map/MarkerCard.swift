@@ -104,7 +104,15 @@ struct MarkerCard: View {
         .contentShape(Rectangle())
     }
 
-    /// Keep long descriptions, hosted challenges and place tools together in one scrollable area.
+    private var isSafe: Bool { marker.layer?.key == MapLayerInfo.safes }
+
+    @ViewBuilder private var placeTools: some View {
+        if let id = marker.point.id, let placed = data.marker(id) {
+            PlaceTools(data: data, marker: placed, id: id, editingSafe: $editingSafe).id(id)
+        }
+    }
+
+    /// Long directions and hosted challenges can scroll independently of the primary actions.
     private func information(_ outcome: Playthrough.Outcome) -> some View {
         let hosted = data.items(at: marker.point)
         return VStack(alignment: .leading, spacing: 6) {
@@ -114,15 +122,15 @@ struct MarkerCard: View {
                 HostedEntries(data: data, items: hosted, asked: asked, spot: marker.position, checked: progress.active.checked)
                     .id("\(marker.id) \(progress.activeID)")
             }
-            if let id = marker.point.id, let placed = data.marker(id) {
-                PlaceTools(data: data, marker: placed, id: id, editingSafe: $editingSafe).id(id)
-            }
+            if !isSafe { placeTools }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func actions(_ outcome: Playthrough.Outcome) -> some View {
+        // Keep Copy and My code reachable even if the undo banner reduces the space on an SE.
+        if isSafe { placeTools }
         if data.items(at: marker.point).isEmpty { buttons(outcome) }
         if let next {
             Button { model.goOn(to: next) } label: { nextLabel(next) }

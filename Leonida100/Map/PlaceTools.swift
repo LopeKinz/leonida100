@@ -129,7 +129,7 @@ struct SafeCodeEditor: View {
                 .padding(Space.margin)
             }
             .pageBackground()
-            .navigationTitle("My safe code")
+            .navigationTitle("My code")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

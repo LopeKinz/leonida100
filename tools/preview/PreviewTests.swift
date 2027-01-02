@@ -377,7 +377,11 @@ final class PreviewTests: XCTestCase {
         if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { field.tap() }
         field.typeText("0007")
         try reveal("place.saveCode").tap()
-        try reveal("place.copyCode").tap()
+        let copy = app.descendants(matching: .any)["place.copyCode"].firstMatch
+        let ready = NSPredicate(format: "exists == true AND isHittable == true")
+        expectation(for: ready, evaluatedWith: copy)
+        waitForExpectations(timeout: 6)
+        copy.tap()
         let own = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "My code")).firstMatch
         XCTAssertTrue(own.waitForExistence(timeout: 5))
         if own.exists {
@@ -412,6 +416,7 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(mine.waitForExistence(timeout: 4))
         if mine.exists { XCTAssertEqual(mine.label, "Mein Code · 0 0 0 7") }
         XCTAssertTrue(combination.exists, "The player's entry must leave the fixed combination in place")
+        XCTAssertTrue(edit.isHittable)
         try picture("safe-saved-de")
         let undo = app.buttons["Rückgängig"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
