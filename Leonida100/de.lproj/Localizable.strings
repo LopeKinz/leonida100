@@ -76,6 +76,7 @@
 "%lld of %lld stops left" = "%lld von %lld Stopps offen";
 "%lld of %lld trophies" = "%lld von %lld Trophäen";
 "%lld of %lld trophies earned." = "%lld von %lld Trophäen erhalten.";
+"%lld on map" = "%lld auf Karte";
 "%lld open deadlines" = "%lld offene Fristen";
 "%lld open spots for 100%% within 250 m" = "%lld offene Orte für 100 %% im Umkreis von 250 m";
 "%lld open up" = "%lld werden freigeschaltet";
@@ -279,6 +280,7 @@
 "Current chapter: %@. Overall progress: %lld%%. " = "Aktuell spielst du %@. Gesamtfortschritt %lld %%. ";
 "Current one: chapter %lld, %@" = "Aktuell · Kapitel %lld, %@";
 "Current playthrough" = "Aktiver Spielstand";
+"Customize trip" = "Tour anpassen";
 "Data problem: %@" = "Problem mit den Daten · %@";
 "Day" = "Tag";
 "Day map" = "Tagesansicht";
@@ -487,6 +489,7 @@
 "Moves the map there" = "Bewegt die Karte dorthin";
 "My code" = "Mein Code";
 "My code · %@" = "Mein Code · %@";
+"My goal" = "Mein Ziel";
 "My layers" = "Meine Ebenen";
 "My places and codes" = "Meine Orte und Codes";
 "My safe code" = "Mein Safecode";
@@ -535,6 +538,7 @@
 "No open trophy depends on a deadline." = "Keine offene Trophäe hat eine Frist.";
 "No photo" = "Kein Foto";
 "No places are known for this yet." = "Hier sind noch keine Orte bekannt.";
+"No saved places" = "Keine gemerkten Orte";
 "No spares" = "Keine Reserve";
 "No stops in range" = "Keine Stopps in Reichweite";
 "No trophies yet" = "Noch keine Trophäen";
@@ -572,6 +576,7 @@
 "One less" = "Eins weniger";
 "One linked place left" = "Noch ein zugehöriger Ort offen";
 "One more" = "Eins mehr";
+"One stop left" = "Noch ein Stopp";
 "One win per group. Tap a group for a suggested entry." = "Ein Erfolg pro Gruppe reicht. Tippe auf eine Gruppe, um einen passenden Eintrag zu öffnen.";
 "Only as many as you still need, in the quickest order." = "Nur so viele Einträge wie noch nötig, in der schnellsten Reihenfolge.";
 "Only for this game safe in “%@”. Stored in your Leonida save and its backups. Never enter a real PIN." = "Nur für diesen Spielsafe in „%@“. Der Code wird im Leonida-Spielstand und seinen Sicherungen gespeichert. Gib nie eine echte PIN ein.";
@@ -582,6 +587,7 @@
 "Open GTAVIMap" = "GTAVIMap öffnen";
 "Open a copy to keep all your current playthroughs. Arrows show the change from your current progress to the backup." = "Öffne eine Kopie, um alle aktuellen Spielstände zu behalten. Die Pfeile zeigen jeweils vom aktuellen Wert zum Wert im Backup.";
 "Open a mission or side quest to start a guide." = "Öffne eine Mission oder einen Nebenjob, um den Guide zu starten.";
+"Open a place on the map and tap Save place to plan a trip there." = "Öffne einen Ort auf der Karte. Mit „Ort merken“ nimmst du ihn in die Auswahl für deine Tour auf.";
 "Open as a copy" = "Als Kopie öffnen";
 "Open deadlines" = "Offene Fristen";
 "Open now" = "Jetzt verfügbar";
@@ -633,6 +639,7 @@
 "Place: %@." = "Ort · %@.";
 "Places" = "Orte";
 "Plan a trip with up to 12 stops" = "Plane eine Tour mit bis zu 12 Stopps";
+"Plan another trip" = "Weitere Tour planen";
 "Plan from here" = "Ab hier planen";
 "Platinum" = "Platin";
 "Play as %@" = "Spiele als %@";
@@ -694,6 +701,7 @@
 "Safes" = "Safes";
 "Safes & doors" = "Safes und Türen";
 "Safes with codes" = "Tresore mit Code";
+"Safes · %lld" = "Tresore · %lld";
 "Same place" = "Gleicher Ort";
 "Save" = "Speichern";
 "Save and settings" = "Spielstand & Einstellungen";
@@ -752,6 +760,7 @@
 "Show what is still ahead?" = "Kommende Ereignisse anzeigen?";
 "Shows the missions" = "Zeigt die Missionen";
 "Shows the next one" = "Zeigt den nächsten Eintrag";
+"Shows the next step from Home" = "Zeigt das nächste Ziel der Startseite";
 "Side quest" = "Nebenjob";
 "Side quest." = "Nebenjob.";
 "Side quest. Closed when “%@” started." = "Nebenjob. Seit Beginn von „%@“ geschlossen.";

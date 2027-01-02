@@ -58,13 +58,6 @@ struct DeadlineAction: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
 
-    private var focus: MapFocus? {
-        switch task {
-        case .missable(let warning): return warning.location == nil ? nil : .missable(warning.id)
-        case .quest(let quest): return play.data.markers(of: quest).isEmpty ? nil : .item(quest.id)
-        }
-    }
-
     private var hint: String? {
         switch task {
         case .missable(let warning):
@@ -85,7 +78,7 @@ struct DeadlineAction: View {
         }
         Button { router.open(task.route) } label: { Label("View task", systemImage: "arrow.right") }
             .buttonStyle(.primary).accessibilityIdentifier("now.task")
-        HomeActions(title: ui("Update status"), symbol: "checkmark.circle", focus: focus) {
+        HomeActions(title: ui("Update status"), symbol: "checkmark.circle", focus: task.mapFocus(play.data)) {
             changes = true
         }
         .confirmationDialog(task.title, isPresented: $changes, titleVisibility: .visible) {

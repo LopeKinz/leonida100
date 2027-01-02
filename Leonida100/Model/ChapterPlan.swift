@@ -287,7 +287,8 @@ struct ChapterTrip {
     }
 
     var progressText: String {
-        remaining.isEmpty ? ui("Trip complete") : ui("%lld of %lld stops left", remaining.count, ids.count)
+        if remaining.isEmpty { return ui("Trip complete") }
+        return remaining.count == 1 ? ui("One stop left") : ui("%lld of %lld stops left", remaining.count, ids.count)
     }
 
     func next(after id: String?) -> String? {

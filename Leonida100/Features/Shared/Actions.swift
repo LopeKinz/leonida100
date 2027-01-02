@@ -92,34 +92,10 @@ extension ProgressStore {
     }
 }
 
-extension GameData {
-    /// Where the map shows a mission: its start, else the named place around it.
-    func mapFocus(_ mission: Mission) -> MapFocus? {
-        guard map != nil else { return nil }
-        return mission.location == nil ? area(of: mission).map(MapFocus.place) : .mission(mission.id)
-    }
-
-    /// The town or district of a mission as the map calls it. A whole city would be no help.
-    private func area(of mission: Mission) -> String? {
-        let names = mapPlaces.filter { $0.kind != "city" }.map(\.name)
-        if let area = mission.area, names.contains(area) { return area }
-        return names.filter(mission.region.contains).max { $0.count < $1.count }
-    }
-}
-
 extension ChecklistCategory {
     /// Things you find or see are "Found"; quests, jobs, races and games are "Done".
     var isCollected: Bool {
         ["flamingos", "cards", "waink-loc", "underwater", "mags", "playlists", "styles", "kenton", "vehicles", "weapons", "animals"].contains(id)
-    }
-}
-
-extension Playthrough.Deadline {
-    var route: Route {
-        switch self {
-        case .missable(let m): return .missable(m.id)
-        case .quest(let q): return .item(q.id)
-        }
     }
 }
 

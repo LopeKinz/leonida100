@@ -18,6 +18,7 @@ struct CodeBookScreen: View {
     var body: some View {
         let play = progress.play(data)
         let rows = book?.results(scope: scope, query: query, play: play, hideFound: hideFound) ?? []
+        let pins = rows.compactMap { data.marker($0.id) == nil ? nil : $0.id }
         DetailPage(title: ui("Safe codes"), isLong: true) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Safe codes").signFont(34).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
@@ -54,7 +55,17 @@ struct CodeBookScreen: View {
                     }
                     .accessibilityIdentifier("codes.scope")
                     Spacer(minLength: 4)
-                    Text(String(rows.count)).font(.headline.monospacedDigit()).foregroundStyle(.inkSecondary)
+                    if pins.isEmpty {
+                        Text(String(rows.count)).font(.headline.monospacedDigit()).foregroundStyle(.inkSecondary)
+                    } else {
+                        Button { router.showOnMap(.stops(pins, selected: nil)) } label: {
+                            Label(ui("%lld on map", pins.count), systemImage: "map.fill")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.row)
+                        .accessibilityIdentifier("codes.map")
+                    }
                 }
                 if scope != .mission || !query.isEmpty {
                     Toggle("Hide found", isOn: $hideFound).tint(.go).foregroundStyle(.ink).frame(minHeight: 44)

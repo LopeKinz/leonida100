@@ -166,6 +166,15 @@ import Foundation
     player.currentChapter = 1
     player.checked = Set(german.path(to: de.missions[4]).map(\.id)).subtracting([m(5).id])
     player.activeMissionID = m(5).id
+    let activeLab = Playthrough(data: de, profile: player)
+    if case .map(.stops(let doors, let selected)) = activeLab.nextDestination {
+        check(doors.count == 2 && selected.flatMap(de.marker)?.point.code == "0420", "the map opens on the lab door with the first code")
+        var afterLab = player
+        afterLab.checked.insert(selected!)
+        if case .map(.stops(let left, let next)) = Playthrough(data: de, profile: afterLab).nextDestination {
+            check(left.count == 1 && next.flatMap(de.marker)?.point.code == "7700", "the map advances to Brian’s lockup without closing the mission")
+        } else { check(false, "second door is a map destination") }
+    } else { check(false, "the current mission has a map destination") }
     func ask(_ text: String, data: GameData = de) -> [AskFact] {
         AskFacts(play: Playthrough(data: data, profile: player)).facts(topic: nil, question: text)
     }
@@ -208,6 +217,7 @@ import Foundation
     check(ask("Meine Safe-Codes").map(\.markerID) == [personal] && ask("My safe codes", data: data).map(\.markerID) == [personal],
           "direct questions about saved combinations respect the profile")
     check(book(.own).map(\.id) == [personal] && book(.all, code).first?.id == personal, "own combinations are only resolved for the current player")
+    check(book(.safes).count == 63 && book(.safes).first?.id == personal, "the code list includes a personal combination even on a variable safe")
     check(index.search(code, personal: player.safeCodes).first?.hits.first?.markerID == personal, "code search is profile specific")
     check(index.search(code).flatMap(\.hits).allSatisfy { $0.markerID != personal }, "the index stores no private combinations")
     let privateAnswer = ask(code)
@@ -296,4 +306,16 @@ import Foundation
     check(play.isDone(m(46).id) && play.activeMission?.id == during.id, "adding an earlier branch preserves the current guide")
     store.catchUp([during], data: data)
     check(play.activeMission == nil && store.active.activeMissionID == nil, "completing the current mission dismisses its guide")
+
+    let mapLayers = data.map!.defaultLayers
+    let field = MarkerField(play: play, shown: ShownMarkers(own: mapLayers, focus: nil, data: data), hideFound: false)
+    let expected = mapLayers.compactMap { data.points[$0]?.count }.reduce(0, +)
+    for zoom in MapZoom.steps {
+        var total = 0, groups = 0
+        field.forEach(in: CGRect(x: 0, y: 0, width: 1, height: 1), zoom: zoom) { node in
+            groups += 1
+            total += Int(node.count)
+        }
+        check(total == expected && groups > 0, "map clustering at zoom \(zoom) keeps \(total) points in \(groups) groups")
+    }
 }

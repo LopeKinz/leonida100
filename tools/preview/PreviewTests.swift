@@ -131,6 +131,11 @@ final class PreviewTests: XCTestCase {
         try reveal("layers.apply").tap()
         XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 8))
         try picture("filtered-de")
+        try reveal("map.goal").tap()
+        XCTAssertTrue(app.buttons["map.leaveFocus"].firstMatch.waitForExistence(timeout: 8))
+        try picture("my-goal-de")
+        try reveal("map.leaveFocus").tap()
+        XCTAssertTrue(app.buttons["map.goal"].firstMatch.waitForExistence(timeout: 8))
     }
 
     private func selectTab(_ name: String) throws {
@@ -227,6 +232,10 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]], language: "de")
         let start = try reveal("plan.start")
         try picture("trip-start-de")
+        try reveal("plan.customize").tap()
+        XCTAssertTrue(app.buttons["plan.origin"].firstMatch.waitForExistence(timeout: 8))
+        try picture("trip-customize-de")
+        try reveal("plan.customize").tap()
         start.tap()
         let skip = app.buttons["trip.skip"].firstMatch
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
@@ -275,7 +284,14 @@ final class PreviewTests: XCTestCase {
         try picture("search-de")
         tap("search.codes")
         XCTAssertTrue(app.buttons["codes.scope"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["codes.map"].firstMatch.waitForExistence(timeout: 12))
         try picture("safe-codes-de")
+        try reveal("codes.map").tap()
+        XCTAssertTrue(app.buttons["map.leaveFocus"].firstMatch.waitForExistence(timeout: 8))
+        let selected = app.staticTexts["map.focus"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 8))
+        XCTAssertTrue(selected.label.contains("62"))
+        try picture("safe-map-de")
     }
 
     func testChapterGuide() throws {

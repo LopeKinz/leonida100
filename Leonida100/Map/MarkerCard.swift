@@ -197,9 +197,13 @@ struct MarkerCard: View {
             next = trip.next(after: marker.id).flatMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
             return
         }
-        if case .stops(let ids, _) = model.focus, ids.count > 1, let index = ids.firstIndex(of: marker.id) {
+        if case .stops(let ids, _) = model.focus, let index = ids.firstIndex(of: marker.id) {
             let remaining = ids.dropFirst(index + 1) + ids.prefix(index)
-            let stop = remaining.compactMap(data.marker).first { play.outcome(at: $0.point) == .open }
+            let open = remaining.compactMap(data.marker).filter { play.outcome(at: $0.point) == .open }
+            // A filtered safe list has no scripted order. Keep guide doors in mission order.
+            let stop = layer.key == MapLayerInfo.safes ? open.min {
+                StoryRoute.distance(marker.position, $0.position) < StoryRoute.distance(marker.position, $1.position)
+            } : open.first
             next = stop.map { MapMarker($0.point, layer: $0.layer) }
             return
         }

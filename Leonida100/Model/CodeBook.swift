@@ -87,7 +87,7 @@ struct CodeBook: Sendable {
         let hits = rows.filter { row in
             if words.isEmpty {
                 switch scope {
-                case .safes: guard row.knownSafe else { return false }
+                case .safes: guard row.knownSafe || personal[row.id] != nil else { return false }
                 case .own: guard personal[row.id] != nil else { return false }
                 case .all: break
                 default: guard row.scope == scope else { return false }

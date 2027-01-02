@@ -9,10 +9,12 @@ struct ChapterPlanScreen: View {
     @State private var focus = ChapterPlan.Focus.mixed
     @State private var radius = 750
     @State private var limit = 6
+    @State private var adjusting = false
 
     var body: some View {
         let play = progress.play(data)
         let plan = ChapterPlan(play: play, from: area, focus: focus, radius: Double(radius), limit: limit)
+        let running = !ChapterTrip(play: play).remaining.isEmpty
         DetailPage(title: ui("Chapter plan")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Chapter plan").signFont(34).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
@@ -20,7 +22,27 @@ struct ChapterPlanScreen: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary)
                 if play.canRoam {
                     TripResume(play: play)
-                    controls(plan)
+                    Button { adjusting.toggle() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "slider.horizontal.3")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(running ? ui("Plan another trip") : ui("Customize trip")).font(.headline)
+                                if !adjusting && !running, let start = plan.start {
+                                    Text(start.label + " · " + ui(focus.rawValue) + " · " + MapDistance.text(metres: Double(radius)))
+                                        .font(.subheadline).foregroundStyle(.inkSecondary)
+                                }
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: adjusting ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold))
+                        }
+                        .foregroundStyle(.go)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("plan.customize")
+                    if adjusting { controls(plan) }
                 } else {
                     Text("Finish this story sequence to get back to free roam.").foregroundStyle(.inkSecondary)
                 }
@@ -28,12 +50,15 @@ struct ChapterPlanScreen: View {
             .padding(.horizontal, Space.margin)
             .padding(.top, 12)
         } content: {
-            if let start = plan.start {
-                if plan.stops.isEmpty {
-                    EmptyHint(title: ui("No stops in range"), text: ui("Choose another starting point, a wider radius or a different filter."), symbol: "map")
+            if play.canRoam && (!running || adjusting) {
+                if let start = plan.start, !plan.stops.isEmpty {
+                    trip(plan.stops, from: start, distance: MapDistance.text(metres: plan.distance))
+                } else if focus == .saved && play.personalPlaces.isEmpty {
+                    EmptyHint(title: ui("No saved places"), text: ui("Open a place on the map and tap Save place to plan a trip there."), symbol: "bookmark")
                         .padding(Space.margin)
                 } else {
-                    trip(plan.stops, from: start, distance: MapDistance.text(metres: plan.distance))
+                    EmptyHint(title: ui("No stops in range"), text: ui("Choose another starting point, a wider radius or a different filter."), symbol: "map")
+                        .padding(Space.margin)
                 }
             }
             if !play.deadlines.isEmpty || !play.timelyJobs.isEmpty {
@@ -44,6 +69,7 @@ struct ChapterPlanScreen: View {
         .onChange(of: startID, initial: true) {
             guard let startID, let marker = data.marker(startID) else { return }
             area = MapSpot(x: marker.point.x, y: marker.point.y, label: marker.point.displayTitle ?? marker.layer.name)
+            adjusting = running
         }
         .onChange(of: progress.activeID) { area = nil }
         .onChange(of: play.chapter) { area = nil }
@@ -220,7 +246,7 @@ struct TripResume: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Label("Resume trip", systemImage: "arrow.forward.circle.fill")
                                 .font(.headline).foregroundStyle(.go)
-                            Text(trip.progressText + " · " + (pin.point.displayTitle ?? pin.layer.name))
+                            Text(trip.progressText + " · " + (play.data.item(of: pin.point)?.title ?? pin.point.displayTitle ?? pin.layer.name))
                                 .font(.subheadline).foregroundStyle(.ink).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)

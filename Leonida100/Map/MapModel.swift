@@ -103,7 +103,12 @@ final class MapModel {
     }
 
     func load(_ play: Playthrough) async {
-        let own = layers(play.data), focus = focus, hideFound = hideFound
+        let own = layers(play.data), focus = focus
+        // A selected search result already reflects its own "Hide found" switch.
+        // A filter from the free map must not remove places from an explicit list.
+        let hideFound: Bool
+        if case .stops(let ids, _) = focus, ids.count > 1 { hideFound = false }
+        else { hideFound = self.hideFound }
         let field = await Task.detached(priority: .userInitiated) {
             MarkerField(play: play, shown: ShownMarkers(own: own, focus: focus, data: play.data), hideFound: hideFound)
         }.value
@@ -185,6 +190,7 @@ final class MapModel {
     }
 
     func leaveFocus() {
+        if let current = selection, focusMarkers.contains(where: { $0.id == current.id }) { selection = nil }
         switch focus {
         case .stops, .trip, .tripPreview: selection = nil
         default: break

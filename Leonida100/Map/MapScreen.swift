@@ -148,6 +148,8 @@ private struct MapControls: View {
     let model: MapModel
     let isLoading: Bool
     let choose: () -> Void
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
 
     private var title: String? {
         switch model.focus {
@@ -160,6 +162,9 @@ private struct MapControls: View {
         case .trip: return ui("Active trip")
         case .tripPreview: return ui("Trip preview")
         case .stops(let ids, _):
+            if ids.count > 1, ids.allSatisfy({ data.marker($0)?.layer.key == MapLayerInfo.safes }) {
+                return ui("Safes · %lld", ids.count)
+            }
             return ids.count == 1 ? data.marker(ids[0])?.layer.name ?? ui("Place") : ui("%lld places", ids.count)
         }
     }
@@ -207,13 +212,18 @@ private struct MapControls: View {
                 .accessibilityValue(model.hideFound ? ui("On") : ui("Off"))
                 .accessibilityAddTraits(.isToggle)
                 Spacer(minLength: 0)
-                Button { model.isDay.toggle() } label: {
-                    Label(model.isDay ? ui("Day") : ui("Night"), systemImage: model.isDay ? "sun.max.fill" : "moon.fill")
+                Button {
+                    switch progress.play(data).nextDestination {
+                    case .map(let focus): model.show(focus, data: data)
+                    case .details(let route): router.open(route)
+                    }
+                } label: {
+                    Label("My goal", systemImage: "location.north.fill")
                         .frame(minHeight: 46)
                 }
-                .accessibilityLabel("Day map")
-                .accessibilityValue(model.isDay ? ui("On") : ui("Off"))
-                .accessibilityAddTraits(.isToggle)
+                .foregroundStyle(.go)
+                .accessibilityHint("Shows the next step from Home")
+                .accessibilityIdentifier("map.goal")
             }
         }
         .font(.subheadline.weight(.semibold))

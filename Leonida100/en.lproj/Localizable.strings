@@ -76,6 +76,7 @@
 "%lld of %lld stops left" = "%lld of %lld stops left";
 "%lld of %lld trophies" = "%lld of %lld trophies";
 "%lld of %lld trophies earned." = "%lld of %lld trophies earned.";
+"%lld on map" = "%lld on map";
 "%lld open deadlines" = "%lld open deadlines";
 "%lld open spots for 100%% within 250 m" = "%lld open spots for 100%% within 250 m";
 "%lld open up" = "%lld open up";
@@ -279,6 +280,7 @@
 "Current chapter: %@. Overall progress: %lld%%. " = "Current chapter: %@. Overall progress: %lld%%. ";
 "Current one: chapter %lld, %@" = "Current one: chapter %lld, %@";
 "Current playthrough" = "Current playthrough";
+"Customize trip" = "Customize trip";
 "Data problem: %@" = "Data problem: %@";
 "Day" = "Day";
 "Day map" = "Day map";
@@ -487,6 +489,7 @@
 "Moves the map there" = "Moves the map there";
 "My code" = "My code";
 "My code · %@" = "My code · %@";
+"My goal" = "My goal";
 "My layers" = "My layers";
 "My places and codes" = "My places and codes";
 "My safe code" = "My safe code";
@@ -535,6 +538,7 @@
 "No open trophy depends on a deadline." = "No open trophy depends on a deadline.";
 "No photo" = "No photo";
 "No places are known for this yet." = "No places are known for this yet.";
+"No saved places" = "No saved places";
 "No spares" = "No spares";
 "No stops in range" = "No stops in range";
 "No trophies yet" = "No trophies yet";
@@ -572,6 +576,7 @@
 "One less" = "One less";
 "One linked place left" = "One linked place left";
 "One more" = "One more";
+"One stop left" = "One stop left";
 "One win per group. Tap a group for a suggested entry." = "One win per group. Tap a group for a suggested entry.";
 "Only as many as you still need, in the quickest order." = "Only as many as you still need, in the quickest order.";
 "Only for this game safe in “%@”. Stored in your Leonida save and its backups. Never enter a real PIN." = "Only for this game safe in “%@”. Stored in your Leonida save and its backups. Never enter a real PIN.";
@@ -582,6 +587,7 @@
 "Open GTAVIMap" = "Open GTAVIMap";
 "Open a copy to keep all your current playthroughs. Arrows show the change from your current progress to the backup." = "Open a copy to keep all your current playthroughs. Arrows show the change from your current progress to the backup.";
 "Open a mission or side quest to start a guide." = "Open a mission or side quest to start a guide.";
+"Open a place on the map and tap Save place to plan a trip there." = "Open a place on the map and tap Save place to plan a trip there.";
 "Open as a copy" = "Open as a copy";
 "Open deadlines" = "Open deadlines";
 "Open now" = "Open now";
@@ -633,6 +639,7 @@
 "Place: %@." = "Place: %@.";
 "Places" = "Places";
 "Plan a trip with up to 12 stops" = "Plan a trip with up to 12 stops";
+"Plan another trip" = "Plan another trip";
 "Plan from here" = "Plan from here";
 "Platinum" = "Platinum";
 "Play as %@" = "Play as %@";
@@ -694,6 +701,7 @@
 "Safes" = "Safes";
 "Safes & doors" = "Safes & doors";
 "Safes with codes" = "Safes with codes";
+"Safes · %lld" = "Safes · %lld";
 "Same place" = "Same place";
 "Save" = "Save";
 "Save and settings" = "Save and settings";
@@ -752,6 +760,7 @@
 "Show what is still ahead?" = "Show what is still ahead?";
 "Shows the missions" = "Shows the missions";
 "Shows the next one" = "Shows the next one";
+"Shows the next step from Home" = "Shows the next step from Home";
 "Side quest" = "Side quest";
 "Side quest." = "Side quest.";
 "Side quest. Closed when “%@” started." = "Side quest. Closed when “%@” started.";
