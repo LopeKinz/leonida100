@@ -60,7 +60,9 @@ struct CategoryRow: View {
         // Large text, and dollar amounts sooner, leave no room for the name on the same line.
         let isStacked = typeSize > (category.isMoney ? .large : .xxxLarge)
         let line = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        let value = progress.active.counts[category.id] ?? 0, isDone = value >= category.required
+        let play = progress.play(data)
+        let value = play.count(category), isDone = play.isComplete(category)
+        let status = category.status(value, isComplete: isDone)
         Button { router.open(.category(category.id)) } label: {
             HStack(alignment: .top, spacing: 14) {
                 SymbolDisc(category, data: data)
@@ -72,8 +74,8 @@ struct CategoryRow: View {
                             .minimumScaleFactor(0.7)
                             .layoutPriority(1)
                     }
-                    CountBar(value: value, needed: category.required, total: category.total)
-                    Text(category.status(value)).font(.subheadline).multilineTextAlignment(.leading).foregroundStyle(isDone ? Color.go : category.spare == 0 ? .caution : .inkTertiary)
+                    CountBar(value: isDone ? max(value, category.required) : value, needed: category.required, total: category.total)
+                    Text(status).font(.subheadline).multilineTextAlignment(.leading).foregroundStyle(isDone ? Color.go : category.spare == 0 && category.id != "story" ? .caution : .inkTertiary)
                 }
             }
             .padding(.vertical, 13)
@@ -83,7 +85,7 @@ struct CategoryRow: View {
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 58) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(category.name)
-        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(category.status(value))")
+        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(status)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.category(category.id)) }
     }
@@ -91,8 +93,9 @@ struct CategoryRow: View {
 
 extension ChecklistCategory {
     /// What the number means right now.
-    func status(_ value: Int) -> String {
-        if value >= required { return ui("Complete") }
+    func status(_ value: Int, isComplete: Bool) -> String {
+        if id == "story" { return isComplete ? ui("Story done") : ui("Finish the story for full credit") }
+        if isComplete { return ui("Complete") }
         if let spare, !isMoney { return spare == 0 ? ui("Every one is needed") : ui("%lld spare", spare) }
         return ui("%@ to go", amountText(required - value))
     }
@@ -110,7 +113,7 @@ struct DeadlineStop: View {
     private var detail: String? {
         switch deadline {
         case .missable(let m): return m.consequence
-        case .quest(let q): return data.missable(quest: q.id)?.consequence ?? data.mission(q.availableUntil).map { ui("Side quest. Gone once “%@” starts.", $0.name) }
+        case .quest(let q): return q.timing ?? data.missable(quest: q.id)?.consequence ?? data.mission(q.availableUntil).map { ui("Side quest. Gone once “%@” starts.", $0.name) }
         }
     }
 
@@ -135,6 +138,9 @@ struct DeadlineStop: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isOpen ? .ink : .inkTertiary)
+                        if let note = deadline.sourceNote, isOpen {
+                            Text(note).font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
+                        }
                         if let detail, isOpen { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
                         if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
                         if trophy != nil, isOpen { CautionTag(text: ui("Trophy at risk"), symbol: "trophy.fill").padding(.top, 3) }
@@ -149,7 +155,8 @@ struct DeadlineStop: View {
             .buttonStyle(.row)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([deadline.title, isOpen ? detail : nil, trophy != nil && isOpen ? ui("Trophy at risk") : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([deadline.title, isOpen ? deadline.sourceNote : nil, isOpen ? detail : nil,
+                             trophy != nil && isOpen ? ui("Trophy at risk") : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(outcome.spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(deadline.route) }

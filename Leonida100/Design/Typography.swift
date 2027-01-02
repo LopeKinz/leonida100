@@ -1,7 +1,6 @@
 import SwiftUI
 
-// Three voices, as in a road atlas: compressed heavy sans for route names and numbers,
-// italic serif for places and people, the system face for everything you read.
+// Condensed lettering for route names, compressed numerals for road shields and counters.
 
 /// A display size that follows Dynamic Type but stops growing before it breaks the layout.
 private struct DisplayFont: ViewModifier {
@@ -18,16 +17,16 @@ private struct DisplayFont: ViewModifier {
 extension View {
     /// Mission names, entry names, big numbers. `size` applies at the standard text size.
     func signFont(_ size: CGFloat, weight: Font.Weight = .heavy) -> some View {
-        modifier(DisplayFont(size: size, weight: weight, width: .compressed))
+        modifier(DisplayFont(size: size, weight: weight, width: weight == .black ? .compressed : .condensed))
     }
 
     /// Section headings.
-    func headingFont(_ size: CGFloat = 27) -> some View {
-        modifier(DisplayFont(size: size, weight: .heavy, width: .condensed))
+    func headingFont(_ size: CGFloat = 23) -> some View {
+        modifier(DisplayFont(size: size, weight: .bold, width: .standard))
     }
 
     /// Places and people.
     func placeFont(_ style: Font.TextStyle = .callout) -> some View {
-        font(.system(style, design: .serif).italic().weight(.medium))
+        font(.system(style).weight(.medium))
     }
 }

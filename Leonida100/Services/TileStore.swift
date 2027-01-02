@@ -23,6 +23,8 @@ final class TileStore {
     @ObservationIgnored private var announcing = false
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var pausedUntil = Date.distantPast
+    @ObservationIgnored private weak var overviewSource: GameData?
+    @ObservationIgnored private var overviewImage: UIImage?
     @ObservationIgnored private let memory: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.totalCostLimit = 96_000_000
@@ -54,6 +56,20 @@ final class TileStore {
     }
 
     func image(_ tile: Tile) -> UIImage? { memory.object(forKey: tile.name as NSString) }
+
+    /// Cache the alpha mask once per data set. Never write it over a downloaded tile.
+    func overview(_ data: GameData) -> UIImage? {
+        if overviewSource === data { return overviewImage }
+        let n = MapOverview.side
+        guard let source = CGDataProvider(data: data.mapOverview.pixels as CFData),
+              let cg = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                               space: CGColorSpaceCreateDeviceRGB(),
+                               bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                               provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+        overviewSource = data
+        overviewImage = UIImage(cgImage: cg)
+        return overviewImage
+    }
 
     func request(_ tile: Tile) {
         guard !missing.contains(tile), !loading.contains(tile), !unreachable.contains(tile), image(tile) == nil else { return }
@@ -130,6 +146,10 @@ final class TileStore {
 
     /// Without an archive only the saved copy counts. No image: the map has nothing there.
     nonisolated private static func load(_ tile: Tile, from archive: PMTilesArchive?, folder: URL) async throws -> (image: UIImage?, isDownload: Bool) {
+        #if DEBUG && targetEnvironment(simulator)
+        // Simulate a first visit offline without clearing the simulator's shared map cache.
+        if ProcessInfo.processInfo.environment["PREVIEW_MAP_OFFLINE"] == "1" { throw URLError(.notConnectedToInternet) }
+        #endif
         let file = folder.appendingPathComponent(tile.name)
         // Prepared here, off the main thread; otherwise the first draw would do it.
         if let body = try? Data(contentsOf: file), let image = UIImage(data: body) {

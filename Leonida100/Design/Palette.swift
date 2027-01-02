@@ -1,31 +1,31 @@
 import SwiftUI
 import UIKit
 
-// The colours are the inks of the game's own night map, so interface and map are one surface.
+// The coastal night map uses the same teal, sand, sky and coral as the controls.
 // Meaning is fixed: teal = done or go, sand = needs attention, sky = Jason, coral = Lucia.
 extension Color {
     /// Page background: the map's deep water.
-    static let page = Color(hex: 0x222455)
+    static let page = Color(hex: 0x0C1828)
     /// Raised surfaces.
-    static let surface = Color(hex: 0x2B3272)
+    static let surface = Color(hex: 0x172B40)
     /// Wells, road casing, the band behind warnings.
-    static let well = Color(hex: 0x131638)
+    static let well = Color(hex: 0x081423)
     /// Unlit road, empty part of a bar.
-    static let track = Color(hex: 0x5A61AE, increased: 0x8488D2)
+    static let track = Color(hex: 0x597690, increased: 0x95ABC3)
     /// Behind the cross of something missed. Like `track`, but it stays dark with Increase Contrast, for the light cross on it.
-    static let missed = Color(hex: 0x5A61AE)
+    static let missed = Color(hex: 0x597690)
     /// The road ahead, on the map and in plans.
-    static let road = Color(hex: 0x8488D2)
+    static let road = Color(hex: 0x95ABC3)
 
-    static let ink = Color(hex: 0xF2F3FF)
-    static let inkSecondary = Color(hex: 0xB9BFE6)
-    static let inkTertiary = Color(hex: 0xA2A8D6, increased: 0xB9BFE6)
+    static let ink = Color(hex: 0xF6FAFF)
+    static let inkSecondary = Color(hex: 0xC4D3E5)
+    static let inkTertiary = Color(hex: 0xA8BED5, increased: 0xC4D3E5)
     /// Text and symbols on teal, sand, sky or coral.
-    static let inkOnColor = Color(hex: 0x131638)
-    static let hairline = Color(hex: 0xB9BFE6).opacity(0.14)
+    static let inkOnColor = Color(hex: 0x081423)
+    static let hairline = Color(hex: 0xC4D3E5).opacity(0.2)
 
-    static let go = Color(hex: 0x5ED9BE)
-    static let caution = Color(hex: 0xEBC46A)
+    static let go = Color(hex: 0x62E4C4)
+    static let caution = Color(hex: 0xFFD07B)
     static let jason = Color(hex: 0x8CC8FF)
     static let lucia = Color(hex: 0xFF9E8A)
 
@@ -64,7 +64,7 @@ extension ShapeStyle where Self == Color {
 /// Distances used everywhere; the page margin is the one vertical line everything hangs on.
 enum Space {
     static let margin: CGFloat = 20
-    static let section: CGFloat = 36
+    static let section: CGFloat = 28
     static let gutter: CGFloat = 14
     /// How far a page can be pulled down past its top; maps go on that far above it.
     static let pull: CGFloat = 320

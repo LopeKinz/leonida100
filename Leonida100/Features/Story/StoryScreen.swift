@@ -2,169 +2,136 @@ import SwiftUI
 
 private enum StoryPage: String { case missions, choices, endings }
 
-/// The whole story as one road, plus what the decisions change and how it can end.
 struct StoryScreen: View {
     let data: GameData
     @AppStorage("storyPage") private var page = StoryPage.missions
-    /// Chapters that stay unfolded; finished ones that are not in here shrink to one line.
-    @State private var unfolded: Set<Int> = []
-    /// The mission the road was last scrolled to.
-    @State private var focused: String?
+    /// nil follows the current chapter. Browsing a different one never changes the save.
+    @State private var browsing: Int?
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
 
     var body: some View {
-        ScrollViewReader { proxy in
-            RootPage(tab: .story) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Story").signFont(46).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                    SegmentedSwitch(title: ui("Part of the story"), options: [(.missions, ui("Missions")), (.choices, ui("Choices")), (.endings, ui("Endings"))], selection: $page)
+        let current = progress.play(data).chapter
+        let chapter = data.chapter(browsing) ?? data.chapter(current) ?? data.chapters.first
+        VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    Text("Story").signFont(34).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if page == .missions, let chapter { chapterPicker(chapter, current: current) }
                 }
-                .padding(.horizontal, Space.margin)
-                .padding(.top, 12)
+                SegmentedSwitch(title: ui("Part of the story"), options: [(.missions, ui("Missions")), (.choices, ui("Choices")), (.endings, ui("Endings"))], selection: $page)
+            }
+            .padding(.horizontal, Space.margin)
+            .padding(.vertical, 10)
+            Hairline()
+            RootPage(tab: .story) {
                 switch page {
-                case .missions: MissionRoad(data: data, unfolded: $unfolded)
+                case .missions:
+                    if let chapter { MissionRoad(data: data, chapter: chapter) }
                 case .choices: ChoicesPage(data: data)
                 case .endings: EndingsPage(data: data)
                 }
             }
-            .onAppear { if current != focused { focus(proxy) } }
-            .onChange(of: progress.activeID) { focus(proxy) }
-            .onChange(of: page) { if current != focused { focus(proxy) } }
-            // Ticking on this page must not move the list the next time it appears.
-            .onChange(of: current) { if page == .missions, router.tab == .story, router.paths[.story]?.isEmpty != false { focused = current } }
+            // A different chapter or section starts at its own heading, never halfway down the last list.
+            .id(page == .missions ? "missions-\(chapter?.number ?? 0)" : page.rawValue)
         }
+        .onChange(of: progress.activeID) { browsing = nil }
+        .onChange(of: current) { browsing = nil }
+        .onChange(of: router.scrollToTop[.story]) { browsing = nil }
+        .pageBackground()
         .navigationTitle("Story")
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private var current: String? { progress.play(data).nextMissions.first?.id }
-
-    /// Folds what is finished and brings the current mission into the upper third; without one the page starts at its top.
-    private func focus(_ proxy: ScrollViewProxy) {
-        guard page == .missions else { return }
-        let play = progress.play(data)
-        unfolded = Set(data.chapters.map(\.number).filter { !play.isChapterDone($0) })
-        focused = current
-        let target = play.storyDone > 0 ? focused : nil
-        Task {
-            if let target { proxy.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.3)) } else { proxy.scrollTo("top", anchor: .top) }
+    private func chapterPicker(_ chapter: Chapter, current: Int) -> some View {
+        Menu {
+            ForEach(data.chapters) { option in
+                Button {
+                    browsing = option.number == current ? nil : option.number
+                } label: {
+                    if option.number == current {
+                        Label(ui("%@ · current", option.label), systemImage: "location.fill")
+                    } else {
+                        Text(option.label)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(chapter.shortLabel).font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.down").font(.caption.weight(.bold))
+            }
+            .foregroundStyle(.go)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(.surface, in: Capsule())
         }
+        .accessibilityLabel("Choose chapter")
+        .accessibilityValue(chapter.label)
     }
 }
 
 // MARK: - Missions
 
-/// Chapters and missions as one flat list, so any mission can be scrolled to before it was drawn.
 private struct MissionRoad: View {
     let data: GameData
-    @Binding var unfolded: Set<Int>
-    @Environment(ProgressStore.self) private var progress
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private enum Row: Identifiable {
-        case chapter(Chapter, isFolded: Bool)
-        case mission(Mission)
-
-        var id: String {
-            switch self {
-            case .chapter(let chapter, _): return "chapter-\(chapter.number)"
-            case .mission(let mission): return mission.id
-            }
-        }
-    }
-
-    private var rows: [Row] {
-        let play = progress.play(data)
-        return data.chapters.flatMap { chapter -> [Row] in
-            let missions = data.missions(in: chapter.number)
-            if missions.isEmpty { return [] }
-            let isFolded = play.isChapterDone(chapter.number) && !unfolded.contains(chapter.number)
-            return [.chapter(chapter, isFolded: isFolded)] + (isFolded ? [] : missions.map(Row.mission))
-        }
-    }
-
-    var body: some View {
-        ForEach(rows) { row in
-            switch row {
-            case .chapter(let chapter, let isFolded):
-                ChapterHeader(data: data, chapter: chapter, isFolded: isFolded) {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { unfolded.formSymmetricDifference([chapter.number]) }
-                }
-            case .mission(let mission):
-                MissionStop(data: data, mission: mission)
-            }
-        }
-    }
-}
-
-private struct ChapterHeader: View {
-    let data: GameData
     let chapter: Chapter
-    let isFolded: Bool
-    let toggle: () -> Void
     @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showsDone = false
 
     var body: some View {
-        let count = progress.play(data).progress(ofChapter: chapter.number)
-        if isFolded {
-            Button(action: toggle) { folded(total: count.total) }
-                .buttonStyle(.row)
-                .padding(.horizontal, Space.margin)
-                .accessibilityLabel(spokenName)
-                .accessibilityValue("Done, \(missions(count.total))")
-                .accessibilityHint("Shows the missions")
-                .accessibilityAddTraits(.isHeader)
-        } else {
-            HStack(alignment: .bottom, spacing: 8) {
-                Group {
-                    if count.done == count.total {
-                        Button(action: toggle) { name }.buttonStyle(.row).accessibilityHint("Hides the missions")
-                    } else {
-                        name.accessibilityElement(children: .ignore)
-                    }
+        let play = progress.play(data), missions = data.missions(in: chapter.number)
+        let count = play.progress(ofChapter: chapter.number)
+        let visible = showsDone || count.done == count.total ? missions : missions.filter { !play.isDone($0.id) }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(chapter.name).signFont(30).foregroundStyle(.ink)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    if let place = chapter.place { Text(place.label).font(.subheadline).foregroundStyle(.inkSecondary) }
                 }
-                .accessibilityLabel(spokenName)
-                .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 0) {
-                    ChapterMenu(data: data, chapter: chapter)
-                    CountLabel(value: "\(count.done)", needed: "\(count.total)", size: 30, isDone: true)
+                ChapterMenu(data: data, chapter: chapter)
+            }
+            ProgressView(value: Double(count.done), total: Double(max(1, count.total)))
+                .tint(.go).accessibilityHidden(true)
+            let summary = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))
+            summary {
+                Text(ui("%lld of %lld complete", count.done, count.total))
+                    .monospacedDigit().foregroundStyle(.inkSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if count.done > 0, count.done < count.total {
+                    Button {
+                        showsDone.toggle()
+                    } label: {
+                        Label(showsDone ? ui("Only open") : ui("Show all"), systemImage: showsDone ? "line.3.horizontal.decrease.circle" : "list.bullet")
+                            .foregroundStyle(.go).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.row)
                 }
-                .fixedSize()
             }
-            .padding(.top, Space.section - 10)
-            .padding(.bottom, 12)
-            .padding(.horizontal, Space.margin)
-        }
-    }
-
-    private func missions(_ count: Int) -> String { count == 1 ? ui("1 mission") : ui("%lld missions", count) }
-    private var spokenName: String { [chapter.label, chapter.place?.label].compactMap { $0 }.joined(separator: ", ") }
-
-    private var name: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(chapter.name).signFont(36).foregroundStyle(.ink)
-            if let place = chapter.place { Text(place.label).placeFont(.body).foregroundStyle(.inkSecondary) }
-        }
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func folded(total: Int) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.inkOnColor, .go).frame(width: 30)
-            Text(chapter.name).signFont(25).foregroundStyle(.inkSecondary).multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-            if !typeSize.isAccessibilitySize {
-                Text(missions(total)).font(.subheadline).foregroundStyle(.inkTertiary).fixedSize()
+            .font(.subheadline.weight(.medium))
+            if let active = play.activeMission, active.chapter == chapter.number {
+                Button { router.open(.missionGuide) } label: {
+                    Label(ui("Continue guide") + " · " + active.name, systemImage: "play.fill")
+                        .font(.headline).foregroundStyle(.go).multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.row)
             }
-            Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.road)
         }
-        .frame(minHeight: 56)
-        .overlay(alignment: .bottom) { Hairline().padding(.leading, 42) }
-        .padding(.top, 4)
+        .padding(.horizontal, Space.margin)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
+        ForEach(visible) { mission in
+            MissionStop(data: data, mission: mission)
+        }
     }
 }
 
@@ -173,6 +140,7 @@ private struct ChapterMenu: View {
     let chapter: Chapter
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
+    @State private var confirmsChapter = false
 
     var body: some View {
         let hasChart = data.choices.flowcharts.contains { $0.chapter == chapter.number }
@@ -183,18 +151,23 @@ private struct ChapterMenu: View {
                     Button("Flowchart of this chapter", systemImage: "arrow.triangle.branch") { router.open(.flowchart(chapter: chapter.number)) }
                 }
                 if !isDone {
-                    Button("Mark everything up to the end of this chapter", systemImage: "checkmark.circle") {
-                        progress.markDone(data.missions.filter { $0.chapter <= chapter.number }, data: data)
-                    }
+                    Button("Mark everything up to the end of this chapter", systemImage: "checkmark.circle") { confirmsChapter = true }
                 }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.bold))
                     .foregroundStyle(.inkSecondary)
-                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("More for \(chapter.name)")
+            .confirmationDialog(chapter.label, isPresented: $confirmsChapter, titleVisibility: .visible) {
+                let open = data.missions.filter { $0.chapter <= chapter.number && !progress.active.checked.contains($0.id) }
+                Button(open.count == 1 ? ui("Mark done") : ui("Mark all %lld up to here", open.count)) { progress.markDone(open, data: data) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This includes earlier chapters. Open tasks with a deadline may be marked as missed.")
+            }
         }
     }
 }
@@ -213,68 +186,78 @@ extension ProgressStore {
     }
 }
 
-/// One mission on the road. The ones that can start now carry the sand arrow.
+/// The whole row opens details. A status icon is never a hidden shortcut to complete a mission.
 private struct MissionStop: View {
     let data: GameData
     let mission: Mission
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var asksForPath = false
 
     var body: some View {
-        let play = progress.play(data), isDone = play.isDone(mission.id), isNext = !isDone && play.isReady(mission)
-        RoadStop(above: above(isDone, play), below: data.mission(after: mission) == nil ? .none : isDone ? .lit : .open) {
-            TickButton(isOn: isDone, label: mission.name, size: 30, onRoad: true, action: tick)
-                .overlay { NextMark().opacity(isNext ? 1 : 0).allowsHitTesting(false) }
-        } content: {
-            Button { router.open(.mission(mission.id)) } label: { sign(isDone: isDone, isNext: isNext) }.buttonStyle(.row)
-        }
-        .contextMenu { if !isDone { catchUpButton } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mission \(mission.number), \(mission.name), \(mission.character)")
-        .accessibilityValue(isDone ? ui("Done") : isNext ? ui("Can start now") : ui("Not done"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { router.open(.mission(mission.id)) }
-        .accessibilityActions {
-            Button(isDone ? ui("Mark as open") : ui("Mark as done"), action: tick)
-            if !isDone { catchUpButton }
-        }
-    }
-
-    private func sign(isDone: Bool, isNext: Bool) -> some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(mission.number)").font(.body.weight(.bold).width(.condensed)).monospacedDigit().foregroundStyle(.inkTertiary)
-                Text(mission.name).font(.body.weight(isNext || isDone ? .semibold : .medium)).foregroundStyle(isNext ? .ink : .inkTertiary)
+        let play = progress.play(data), isDone = play.isDone(mission.id)
+        let isReady = !isDone && mission.chapter >= play.chapter && play.isReady(mission)
+        let isActive = isReady && play.activeMission?.id == mission.id
+        let status = isDone ? ui("Done") : isActive ? ui("Guide active") : isReady ? ui("Can start now")
+            : mission.chapter < play.chapter ? ui("Earlier chapter") : ui("Not open yet")
+        let warning = isReady && play.deservesBackupSave(mission)
+        Button { router.open(.mission(mission.id)) } label: {
+            HStack(alignment: .center, spacing: 12) {
+                if isDone {
+                    Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.go).frame(width: 34)
+                } else {
+                    Text("\(mission.number)").font(.subheadline.bold()).monospacedDigit()
+                        .foregroundStyle(isReady ? Color.inkOnColor : .inkSecondary)
+                        .frame(minWidth: 34, minHeight: 34)
+                        .background(isReady ? Color.go : .well, in: RoundedRectangle(cornerRadius: 10))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isDone ? "\(mission.number) · \(mission.name)" : mission.name)
+                        .font(.body.weight(.semibold)).foregroundStyle(isDone ? .inkSecondary : .ink)
+                    if !isDone {
+                        Text(status).font(.footnote.weight(.medium)).foregroundStyle(isReady ? .go : .inkSecondary)
+                        if warning {
+                            Label("Save before starting", systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(.caution)
+                        }
+                    }
+                    if typeSize.isAccessibilitySize { Text(mission.character).font(.footnote).foregroundStyle(.inkSecondary) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !typeSize.isAccessibilitySize { CharacterDots(character: mission.character, size: 22) }
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.inkSecondary)
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            CharacterDots(character: mission.character, size: 22)
+            .frame(minHeight: 44)
+            .padding(.vertical, 10)
+            .overlay(alignment: .bottom) { Hairline() }
         }
-        .padding(.vertical, 6)
-        .frame(minHeight: 52)
+        .buttonStyle(.row)
+        .padding(.horizontal, Space.margin)
+        .accessibilityLabel("Mission \(mission.number), \(mission.name), \(mission.character)")
+        .accessibilityValue(warning ? status + ", " + ui("Save before starting") : status)
+        .accessibilityHint("Opens the mission")
+        .contextMenu { actions(isDone) }
+        .accessibilityActions { actions(isDone) }
+        .confirmationDialog(mission.name, isPresented: $asksForPath, titleVisibility: .visible) {
+            let path = play.path(to: mission), open = path.filter { !play.isDone($0.id) }.count
+            if open > 1 { Button(ui("Mark all %lld up to here", open)) { progress.markDone(path, data: data) } }
+            Button(open > 1 ? ui("Only this one") : ui("Mark done")) { progress.tick(mission, data: data) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Open tasks with a deadline may be marked as missed.")
+        }
     }
 
-    private var catchUpButton: some View {
-        Button("Mark everything up to here", systemImage: "checkmark.circle") { progress.markDone(progress.play(data).path(to: mission), data: data) }
-    }
-
-    private func above(_ isDone: Bool, _ play: Playthrough) -> RoadPiece {
-        guard let before = data.mission(before: mission), before.chapter == mission.chapter else { return .none }
-        return isDone && play.isDone(before.id) ? .lit : .open
-    }
-
-    private func tick() { progress.tick(mission, data: data) }
-}
-
-private struct NextMark: View {
-    var body: some View {
-        Image(systemName: "location.north.fill")
-            .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(.inkOnColor)
-            .frame(width: 30, height: 30)
-            .background(.caution, in: Circle())
-            .accessibilityHidden(true)
+    @ViewBuilder private func actions(_ isDone: Bool) -> some View {
+        if isDone {
+            Button("Mark as open", systemImage: "arrow.uturn.backward") { progress.tick(mission, data: data) }
+        } else {
+            let play = progress.play(data)
+            let multiple = play.path(to: mission).filter { !play.isDone($0.id) }.count > 1
+            Button(multiple ? ui("Mark everything up to here") : ui("Mark as done"), systemImage: "checkmark.circle") { asksForPath = true }
+        }
     }
 }

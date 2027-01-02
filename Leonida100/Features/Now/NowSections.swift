@@ -59,123 +59,102 @@ private struct ShowAllButton: View {
     }
 }
 
-/// Parallel missions: the story often has two to four open at once.
-struct AlsoPossible: View {
+/// Keep the current decision on Home. These lists are for a closer look at the same save.
+struct ChapterListScreen: View {
     let data: GameData
-    let missions: [Mission]
-    @Environment(ProgressStore.self) private var progress
-
-    var body: some View {
-        if !missions.isEmpty {
-            let play = progress.play(data)
-            PageSection(ui("Also possible now")) {
-                VStack(spacing: 0) {
-                    ForEach(missions) { mission in
-                        OpenRow(id: mission.id, title: mission.name, detail: "\(mission.character), \(mission.region)",
-                                warning: warning(mission, play), route: .mission(mission.id)) { progress.tick(mission, data: data) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func warning(_ mission: Mission, _ play: Playthrough) -> String? {
-        if play.endsChapter(mission) { return ui("Point of no return") }
-        let lost = play.lost(byStarting: mission)
-        return lost.isEmpty ? nil : lost.count == 1 ? ui("Closes “%@”", lost[0].title) : ui("Closes %lld side tasks", lost.count)
-    }
-}
-
-/// Everything the chapter takes away, as stops on one road, with a sign where a mission ends the chance.
-struct BeforeYouGo: View {
-    let data: GameData
+    let list: ChapterList
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
 
-    private enum Row: Identifiable {
-        case stop(Playthrough.Deadline)
-        case gate(Mission, isFinal: Bool)
-
-        var id: String {
-            switch self {
-            case .stop(let deadline): return deadline.id
-            case .gate(let mission, _): return "gate-" + mission.id
-            }
+    private var title: String {
+        switch list {
+        case .deadlines: return ui("Missable tasks")
+        case .missions: return ui("Missions and choices")
+        case .activities: return ui("Side quests and progress")
         }
     }
 
     var body: some View {
-        let play = progress.play(data), deadlines = play.deadlines
-        if !deadlines.isEmpty {
-            let rows = rows(deadlines, play), start: RoadPiece = hasStarted(play) ? .lit : .none
-            PageSection(ui("Before you go"), detail: ui("%lld left", deadlines.count)) {
-                VStack(spacing: 0) {
-                    ForEach(rows) { row in
-                        stop(row, above: row.id == rows.first?.id ? start : .open, below: row.id == rows.last?.id ? .none : .open)
-                            .transition(.opacity)
+        let play = progress.play(data)
+        DetailPage(title: title) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).signFont(32).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                if let chapter = data.chapter(play.chapter) {
+                    Text(chapter.label).font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
+                }
+            }
+            .padding(.horizontal, Space.margin).padding(.top, 12)
+        } content: {
+            switch list {
+            case .deadlines:
+                deadlines(play)
+            case .missions:
+                let options = play.missionOptions
+                if options.isEmpty {
+                    Text("Story done").foregroundStyle(.go).padding(Space.margin)
+                } else {
+                    PageSection(ui("Next story missions")) {
+                        ForEach(options) { option in
+                            HomeLink(title: option.mission.name, detail: option.explanation, icon: "flag.fill", id: "option." + option.id) {
+                                router.open(.mission(option.id))
+                            }
+                            .padding(.horizontal, Space.margin)
+                        }
                     }
+                    ChoicesAhead(data: data, missions: options.map(\.mission))
+                }
+            case .activities:
+                OpenSideQuests(data: data)
+                if play.storyFinished { LeftForHundred(data: data) }
+                else { OpenActivities(data: data) }
+                TrophiesInReach(data: data, isStoryDone: play.storyFinished)
+                if play.isFinished && play.earnedTrophies == data.trophies.trophies.count {
+                    Text("Everything on the list is done.").foregroundStyle(.go).padding(Space.margin)
+                } else if play.storyFinished {
+                    Button("Show the fastest way") { showFastest() }.buttonStyle(.secondary).padding(Space.margin)
+                }
+            }
+        } tools: { EmptyView() }
+    }
+
+    @AppStorage("fastest100") private var isFastest = false
+    @AppStorage("progressPage") private var progressPage = "checklist"
+
+    private func showFastest() {
+        isFastest = true
+        progressPage = "checklist"
+        router.paths[.progress] = []
+        router.select(.progress)
+    }
+
+    @ViewBuilder private func deadlines(_ play: Playthrough) -> some View {
+        let all = play.deadlines
+        let listed = Set(all.map(\.id))
+        let signals = play.timelyJobs.filter { !listed.contains($0.id) }
+        let byMission = Dictionary(grouping: all) { play.lastChance($0)?.number ?? Int.max }
+        if all.isEmpty && signals.isEmpty {
+            Text("No open deadlines in this chapter.").foregroundStyle(.inkSecondary).padding(Space.margin)
+        }
+        ForEach(byMission.keys.sorted(), id: \.self) { number in
+            let tasks = byMission[number] ?? []
+            let mission = data.missions.first { $0.number == number }
+            let prior = tasks.filter { !$0.isDuringMission }
+            let during = tasks.filter(\.isDuringMission)
+            if !prior.isEmpty { group(prior, title: mission.map { ui("Before “%@”", $0.name) } ?? ui("Time limited")) }
+            if !during.isEmpty { group(during, title: mission.map { ui("During “%@”", $0.name) } ?? ui("During the mission")) }
+        }
+        TimelyJobs(jobs: signals)
+    }
+
+    private func group(_ tasks: [Playthrough.Deadline], title: String) -> some View {
+        PageSection(title) {
+            VStack(spacing: 0) {
+                ForEach(tasks) { task in
+                    DeadlineStop(data: data, deadline: task, above: task.id == tasks.first?.id ? .none : .open,
+                                 below: task.id == tasks.last?.id ? .none : .open)
                 }
             }
         }
-    }
-
-    @ViewBuilder private func stop(_ row: Row, above: RoadPiece, below: RoadPiece) -> some View {
-        switch row {
-        case .stop(let deadline):
-            DeadlineStop(data: data, deadline: deadline, above: above, below: below)
-        case .gate(let mission, let isFinal):
-            RoadStop(above: above, below: below) {
-                if isFinal { HazardGate() } else { flag }
-            } content: {
-                Button { router.open(.mission(mission.id)) } label: { gateText(mission, isFinal: isFinal) }
-                    .buttonStyle(.row)
-                    .accessibilityHint(isFinal ? ui("Point of no return. Everything above is gone after this.") : ui("Everything above is gone after this."))
-            }
-        }
-    }
-
-    private var flag: some View {
-        Image(systemName: "flag.fill")
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(.inkSecondary)
-            .frame(width: 32, height: 32)
-            .background(.well, in: Circle())
-            .accessibilityHidden(true)
-    }
-
-    private func gateText(_ mission: Mission, isFinal: Bool) -> some View {
-        Group {
-            if isFinal {
-                Text("\(mission.name) starts here").headingFont(20).foregroundStyle(.caution)
-            } else {
-                Text("\(mission.name) starts here").font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary)
-            }
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-    }
-
-    /// Deadlines in story order, each group followed by the mission that ends it.
-    private func rows(_ deadlines: [Playthrough.Deadline], _ play: Playthrough) -> [Row] {
-        let final = data.missions(in: play.chapter).first { play.endsChapter($0) && !play.isDone($0.id) }
-        var groups: [Int: (end: Mission?, stops: [Playthrough.Deadline])] = [:]
-        if let final { groups[final.number] = (final, []) }
-        for deadline in deadlines {
-            let end = play.lastChance(deadline) ?? final
-            groups[end?.number ?? .max, default: (end, [])].stops.append(deadline)
-        }
-        var rows: [Row] = []
-        for (_, group) in groups.sorted(by: { $0.key < $1.key }) {
-            rows += group.stops.map { Row.stop($0) }
-            if let end = group.end { rows.append(.gate(end, isFinal: end.id == final?.id)) }
-        }
-        return rows
-    }
-
-    /// Something with a deadline is already done, so the road arrives lit.
-    private func hasStarted(_ play: Playthrough) -> Bool {
-        data.missables.contains { $0.chapter == play.chapter && play.isDone($0) }
-            || data.items(in: "optional").contains { $0.chapter == play.chapter && $0.availableUntil != nil && play.isDone($0.id) }
     }
 }
 
@@ -263,7 +242,7 @@ private struct CounterCard: View {
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(category.name)
-        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(category.status(value))")
+        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(category.status(value, isComplete: value >= category.required))")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.category(category.id)) }
     }

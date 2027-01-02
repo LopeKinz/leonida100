@@ -12,12 +12,17 @@ struct Playthrough {
     // MARK: - Checklist
 
     func count(_ category: ChecklistCategory) -> Int { profile.counts[category.id] ?? 0 }
-    var storyFinished: Bool { data.missions.last.map { isDone($0.id) } ?? false }
+    /// A single out-of-order tick must not skip the story. A player who set a later
+    /// chapter manually can leave earlier chapters unrecorded, as in isReady.
+    var storyFinished: Bool {
+        guard let finale = data.missions.last, isDone(finale.id) else { return false }
+        return data.finalePath.allSatisfy { $0.chapter < chapter || isDone($0.id) }
+    }
     func fraction(_ category: ChecklistCategory) -> Double {
         isComplete(category) ? 1 : Double(count(category)) / Double(max(category.required, 1))
     }
     func isComplete(_ category: ChecklistCategory) -> Bool {
-        (category.id == "story" && storyFinished) || count(category) >= category.required
+        category.id == "story" ? storyFinished : count(category) >= category.required
     }
 
     /// Overall 100 % progress (0...1); the category weights add up to 100.
@@ -58,12 +63,7 @@ struct Playthrough {
 
     /// Everything that has to be finished before this mission, itself included, in story order.
     func path(to mission: Mission) -> [Mission] {
-        var found: Set<String> = [], open = [mission]
-        while let next = open.popLast() {
-            if found.insert(next.id).inserted { open += prerequisites(of: next) }
-        }
-        // A previous chapter can contain a separate branch the finale never required.
-        return data.missions.filter { found.contains($0.id) }
+        data.path(to: mission)
     }
 
     func progress(ofChapter number: Int) -> (done: Int, total: Int) {
@@ -105,7 +105,9 @@ struct Playthrough {
     }
 
     /// Open missions that can be started now, in story order.
-    var nextMissions: [Mission] { data.missions.filter { $0.chapter >= chapter && !isDone($0.id) && isReady($0) } }
+    var nextMissions: [Mission] {
+        storyFinished ? [] : data.missions.filter { $0.chapter >= chapter && !isDone($0.id) && isReady($0) }
+    }
 
     // MARK: - Side quests and deadlines
 
@@ -219,6 +221,7 @@ struct Playthrough {
 
     func isDone(_ missable: Missable) -> Bool {
         if let step = missable.resolvedBy, isDone(step) { return true }
+        if let pickup = missable.missionPickup, isDone(pickup) { return true }
         if let quests = missable.quests, !quests.isEmpty { return quests.allSatisfy(isDone) }
         return isDone(missable.id)
     }
@@ -235,6 +238,48 @@ struct Playthrough {
 
     /// Something that will be lost: a missable or a side quest with an end.
     enum Deadline: Identifiable, Sendable {
+        private var status: String? {
+            switch self {
+            case .missable(let warning): return warning.status
+            case .quest(let quest): return quest.status
+            }
+        }
+
+        /// When two tasks expire together, do not send the player on an unverified errand first.
+        var priority: Int {
+            switch status {
+            case "unverified": return 2
+            case "disputed": return 1
+            default: return 0
+            }
+        }
+
+        var priorityLabel: String {
+            switch status {
+            case "unverified": return ui("Optional tip")
+            case "disputed": return ui("Check before starting")
+            default: return ui("Do this first")
+            }
+        }
+
+        var sourceNote: String? {
+            switch status {
+            case "unverified": return ui("Not confirmed yet.")
+            case "disputed": return ui("Guides disagree about this one.")
+            default: return nil
+            }
+        }
+
+        func timingLabel(before mission: Mission) -> String {
+            if let sourceNote { return ui("Before “%@”", mission.name) + " · " + sourceNote }
+            return ui("You could miss this when you start “%@”.", mission.name)
+        }
+
+        var isDuringMission: Bool {
+            if case .missable(let warning) = self { return warning.missionPickup != nil }
+            return false
+        }
+
         var title: String {
             switch self {
             case .missable(let m): return m.title
@@ -267,10 +312,10 @@ struct Playthrough {
         let quests = data.items(in: "optional").filter { ($0.availableUntil != nil || data.missable(quest: $0.id) != nil) && isAvailable($0) }
         let all: [(Deadline, Int)] = missables.map { (.missable($0), lastChance($0)?.number ?? Int.max) }
             + quests.map { (.quest($0), lastChance($0)?.number ?? Int.max) }
-        return all.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
+        return all.sorted { ($0.1, $0.0.priority) < ($1.1, $1.0.priority) }.map(\.0)
     }
 
-    /// Everything that can only be done before this mission starts, ticked or not.
+    /// Deadlines attached to the mission, including pickups inside it.
     func endings(with mission: Mission) -> [Deadline] {
         let missables = data.missables.filter {
             $0.before == mission.id || $0.alsoBefore?.contains(mission.id) == true
@@ -279,8 +324,9 @@ struct Playthrough {
         let items = data.itemsEnding(with: mission)
         // Some quests carry their deadline only in the missable that describes them.
         let others = missables.filter(isSideQuest).flatMap { $0.quests ?? [] }.compactMap(data.item).filter { quest in !items.contains { $0.id == quest.id } }
-        return missables.filter { !isSideQuest($0) }.map(Deadline.missable)
+        let all = missables.filter { !isSideQuest($0) }.map(Deadline.missable)
             + (items.filter { data.missable(quest: $0.id).map(isSideQuest) != false } + others).map(Deadline.quest)
+        return all.sorted { $0.priority < $1.priority }
     }
 
     /// What was not done in these chapters before the story took it away.
@@ -292,8 +338,20 @@ struct Playthrough {
         return missables.map(Deadline.missable) + quests.map(Deadline.quest)
     }
 
-    /// What is still open and gone for good once this mission starts.
-    func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { outcome($0) == .open } }
+    /// What will be lost if the player goes through this mission without collecting it.
+    func lost(byStarting mission: Mission) -> [Deadline] {
+        endings(with: mission).filter { outcome($0) == .open }
+    }
+
+    /// A batch may both resolve a task and pass its deadline. Report only tasks still
+    /// missed afterwards, once even if two alternative start points close them.
+    func lost(byCompleting missions: [Mission]) -> [Deadline] {
+        let after = projectedPosition(missions, starting: nil)
+        var seen = Set<String>()
+        return missions.filter { !isDone($0.id) }.flatMap { lost(byStarting: $0) }.filter {
+            seen.insert($0.id).inserted && after.outcome($0) == .missed
+        }
+    }
 
     /// Only recommend a backup in which the activity was actually available to this profile.
     func missedSince(_ earlier: Profile) -> [Deadline] {
@@ -368,7 +426,10 @@ struct Playthrough {
     }
 
     func isFound(_ point: MapPoint) -> Bool { data.isFound(point, checked: profile.checked) }
-    func outcome(at point: MapPoint) -> Outcome { isFound(point) ? .done : data.item(of: point).map(isGone) == true ? .missed : .open }
+    func outcome(at point: MapPoint) -> Outcome {
+        if let id = point.id, let pickup = data.missionPickup(at: id) { return outcome(pickup) }
+        return isFound(point) ? .done : data.item(of: point).map(isGone) == true ? .missed : .open
+    }
 
     /// Open markers around a place that still count: nothing the checklist has enough of or that opens in a later chapter.
     func openSpots(near place: MapSpot, within metres: Double = 250) -> Int {

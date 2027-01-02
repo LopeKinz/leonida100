@@ -49,7 +49,7 @@ struct NoReturnBand: View {
 
     private var text: String {
         let name = chapter?.shortLabel ?? ui("the chapter")
-        return isDone ? ui("This mission ended %@.", name) : ui("This mission ends %@. Save in a new slot first.", name)
+        return isDone ? ui("You passed the point of no return in %@.", name) : ui("Finish your open tasks in %@ and save in a new slot before starting.", name)
     }
 
     var body: some View {
@@ -59,11 +59,18 @@ struct NoReturnBand: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Point of no return").headingFont(26).foregroundStyle(.caution).accessibilityAddTraits(.isHeader)
                 Text(text).font(.callout).foregroundStyle(.ink)
-                columns {
-                    list(ui("You lose"), mission.loses, symbol: "xmark", color: .caution)
-                    list(ui("You keep"), mission.keeps, symbol: "checkmark", color: .go)
+                if mission.loses?.isEmpty == false || mission.keeps?.isEmpty == false {
+                    DisclosureGroup {
+                        columns {
+                            list(ui("You lose"), mission.loses, symbol: "xmark", color: .caution)
+                            list(ui("You keep"), mission.keeps, symbol: "checkmark", color: .go)
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Text("What you lose and keep").font(.subheadline.bold()).foregroundStyle(.ink).frame(minHeight: 44)
+                    }
+                    .tint(.caution)
                 }
-                .padding(.top, 12)
             }
         }
     }
@@ -87,8 +94,7 @@ struct NoReturnBand: View {
 
 // MARK: - Before and during the mission
 
-/// What this mission takes away is a road that ends where the mission starts. Its own hints
-/// belong on that road only when the mission closes a chapter; otherwise they happen on the way.
+/// A deadline can apply before the start or to a pickup inside the mission itself.
 struct PreparationSection: View {
     let data: GameData
     let mission: Mission
@@ -113,11 +119,13 @@ struct PreparationSection: View {
 
     var body: some View {
         let play = progress.play(data), endsChapter = play.endsChapter(mission)
-        // Ticked and missed ones stay on the road.
-        let before = play.endings(with: mission).map(Stop.deadline) + (endsChapter ? hints : [])
+        let deadlines = play.endings(with: mission)
+        let before = deadlines.filter { !$0.isDuringMission }.map(Stop.deadline) + (endsChapter ? hints : [])
+        let during = deadlines.filter(\.isDuringMission).map(Stop.deadline) + (endsChapter ? [] : hints)
         if !before.isEmpty {
             let outcomes = before.map { outcome($0, play) }, isBehind = outcomes.map { $0 != .open }
-            PageSection(ui("Do this first"), detail: count(outcomes)) {
+            let confirmed = deadlines.contains { !$0.isDuringMission && $0.priority == 0 } || (endsChapter && !hints.isEmpty)
+            PageSection(confirmed ? ui("Do this first") : ui("Check before starting"), detail: count(outcomes)) {
                 VStack(spacing: 0) {
                     ForEach(Array(before.enumerated()), id: \.element.id) { i, stop in
                         let above: RoadPiece = i == 0 ? .none : isBehind[i - 1] ? .lit : .open, below: RoadPiece = isBehind[i] ? .lit : .open
@@ -136,11 +144,16 @@ struct PreparationSection: View {
                 }
             }
         }
-        if !endsChapter, !hints.isEmpty {
-            PageSection(ui("Do not miss"), detail: count(hints.map { outcome($0, play) })) {
+        if !during.isEmpty {
+            // Free-form notes can also refer to the next mission. Only label confirmed pickups as such.
+            let title = deadlines.contains(where: \.isDuringMission) ? ui("During the mission") : ui("Do not miss")
+            PageSection(title, detail: count(during.map { outcome($0, play) })) {
                 VStack(spacing: 0) {
-                    ForEach(hints) { stop in
-                        if case .hint(let id, let text) = stop { HintStop(id: id, text: text, outcome: outcome(stop, play), above: .none, below: .none) }
+                    ForEach(during) { stop in
+                        switch stop {
+                        case .deadline(let deadline): DeadlineStop(data: data, deadline: deadline, above: .none, below: .none)
+                        case .hint(let id, let text): HintStop(id: id, text: text, outcome: outcome(stop, play), above: .none, below: .none)
+                        }
                     }
                 }
             }
@@ -160,7 +173,7 @@ struct PreparationSection: View {
     }
 }
 
-/// A hint from the mission's own text, with a ring but no page behind it. The whole row is the button.
+/// Only the circle changes progress. Tapping the text while reading is harmless.
 private struct HintStop: View {
     let id: String
     let text: String
@@ -178,15 +191,12 @@ private struct HintStop: View {
                 TickFace(isOn: outcome == .done, isMissed: outcome == .missed, ring: .caution, size: 30, onRoad: above != .none || below != .none)
             }
         } content: {
-            OutcomeButton(outcome: outcome, press: press, miss: miss) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(text).font(.body.weight(.medium)).foregroundStyle(outcome == .open ? .ink : .inkTertiary)
-                    if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
-                }
-                .multilineTextAlignment(.leading)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(text).font(.body.weight(.medium)).foregroundStyle(outcome == .open ? .ink : .inkTertiary)
+                if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
             }
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
@@ -406,7 +416,7 @@ struct NeighbourButtons: View {
             .background(.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.row)
-        .accessibilityLabel("\(isNext ? "Next" : "Previous") mission, \(mission.number), \(mission.name)")
+        .accessibilityLabel(ui("%@ mission, %lld, %@", isNext ? ui("Next") : ui("Previous"), mission.number, mission.name))
     }
 
     /// Going back and forth must not pile up screens: the one you came from is a step back.

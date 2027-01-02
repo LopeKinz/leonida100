@@ -53,9 +53,40 @@ final class MapModel {
     // MARK: - Content
 
     func itinerary(_ play: Playthrough) -> ChapterTrip? {
-        guard case .stops(let ids, _) = focus, !play.profile.tripIDs.isEmpty else { return nil }
+        guard case .trip(let ids, _) = focus, !play.profile.tripIDs.isEmpty else { return nil }
         let trip = ChapterTrip(play: play)
         return trip.ids == ids ? trip : nil
+    }
+
+    /// Evaluate a draft against the same open stops as a saved trip, without changing the profile.
+    func preview(_ play: Playthrough) -> ChapterTrip? {
+        guard case .tripPreview(let ids, _) = focus else { return nil }
+        var draft = play.profile
+        draft.tripIDs = ids
+        return ChapterTrip(play: Playthrough(data: play.data, profile: draft))
+    }
+
+    /// Keep a trip separate from search and guide pins, even when they have the same IDs.
+    var isTripMap: Bool {
+        switch focus {
+        case .trip, .tripPreview: return true
+        default: return false
+        }
+    }
+
+    func clearStops() {
+        switch focus {
+        case .stops, .trip, .tripPreview: leaveFocus()
+        default: break
+        }
+    }
+
+    func overview(_ data: GameData) {
+        switch focus {
+        case .trip(let ids, _): show(.trip(ids, selected: nil), data: data)
+        case .tripPreview(let ids, _): show(.tripPreview(ids, selected: nil), data: data)
+        default: selection = nil
+        }
     }
 
     func layers(_ data: GameData) -> Set<String> { ownLayers ?? data.map?.defaultLayers ?? [] }
@@ -66,13 +97,18 @@ final class MapModel {
         if let layers { UserDefaults.standard.set(layers.sorted(), forKey: "mapLayers") } else { UserDefaults.standard.removeObject(forKey: "mapLayers") }
         // A category hides the own layers; whoever changes them wants to see them.
         switch focus {
-        case .category, .stops: leaveFocus()
+        case .category, .stops, .trip, .tripPreview: leaveFocus()
         default: break
         }
     }
 
     func load(_ play: Playthrough) async {
-        let own = layers(play.data), focus = focus, hideFound = hideFound
+        let own = layers(play.data), focus = focus
+        // A selected search result already reflects its own "Hide found" switch.
+        // A filter from the free map must not remove places from an explicit list.
+        let hideFound: Bool
+        if case .stops(let ids, _) = focus, ids.count > 1 { hideFound = false }
+        else { hideFound = self.hideFound }
         let field = await Task.detached(priority: .userInitiated) {
             MarkerField(play: play, shown: ShownMarkers(own: own, focus: focus, data: play.data), hideFound: hideFound)
         }.value
@@ -137,7 +173,7 @@ final class MapModel {
             } else {
                 focusMarkers = (missable.quests ?? []).compactMap(data.item).flatMap(data.markers).map { MapMarker($0.point, layer: $0.layer) }
             }
-        case .stops(let ids, let selected):
+        case .stops(let ids, let selected), .trip(let ids, let selected), .tripPreview(let ids, let selected):
             let stops = ids.compactMap(data.marker).map { MapMarker($0.point, layer: $0.layer) }
             if let selected, let target = stops.first(where: { $0.id == selected }) {
                 selection = target
@@ -145,7 +181,7 @@ final class MapModel {
             } else {
                 places = stops.map(\.position)
             }
-            if ids.count == 1 { focusMarkers = stops }
+            if ids.count == 1 && !isTripMap { focusMarkers = stops }
         case .place: break
         }
         if places.isEmpty { places = focusMarkers.map(\.position) }
@@ -154,7 +190,11 @@ final class MapModel {
     }
 
     func leaveFocus() {
-        if case .stops = focus { selection = nil }
+        if let current = selection, focusMarkers.contains(where: { $0.id == current.id }) { selection = nil }
+        switch focus {
+        case .stops, .trip, .tripPreview: selection = nil
+        default: break
+        }
         focus = nil
         focusMarkers = []
         if selection?.layer == nil { selection = nil }
@@ -181,7 +221,8 @@ final class MapModel {
 
     /// Part of the screen that neither controls nor card cover.
     private var free: CGRect {
-        let top = safeArea.top + 64, bottom = size.height - safeArea.bottom - (selection == nil ? 44 : cardHeight + 10)
+        let notes: CGFloat = isTripMap ? 112 : 44
+        let top = safeArea.top + 64, bottom = size.height - safeArea.bottom - (selection == nil ? notes : cardHeight + 10)
         return CGRect(x: 0, y: top, width: size.width, height: max(80, bottom - top))
     }
 
@@ -243,12 +284,16 @@ final class MapModel {
 
     func open(_ node: MarkerField.Node) {
         if node.count == 1 {
-            selection = field.marker(of: node)
-            reveal()
+            open(field.marker(of: node))
         } else {
             let members = field.members(of: node)
             if field.isInseparable(node) { pile = Pile(markers: members) } else { selection = nil; fly(to: members.map(\.position), zoom: MapZoom.range) }
         }
+    }
+
+    func open(_ marker: MapMarker) {
+        selection = marker
+        reveal()
     }
 
     func tap(at point: CGPoint) {
@@ -263,7 +308,7 @@ final class MapModel {
         }
         for marker in focusMarkers {
             let d = distance(marker.point.x, marker.point.y)
-            if d <= best { best = d; hit = { self.selection = marker; self.reveal() } }
+            if d <= best { best = d; hit = { self.open(marker) } }
         }
         if hit == nil {
             spawns.forEach(in: area, zoom: camera.zoom) { dot in
@@ -280,11 +325,21 @@ final class MapModel {
         if let hit { hit() } else { selection = nil }
     }
 
+    /// The start of a mission or a single search result can sit outside the current layers.
+    /// It must remain selectable by VoiceOver after closing its card.
+    var spokenFocus: (marker: MapMarker, position: CGPoint)? {
+        guard focusMarkers.count == 1, let marker = focusMarkers.first,
+              restingCamera.visible(in: size).contains(marker.position) else { return nil }
+        return (marker, restingCamera.screen(marker.position, in: size))
+    }
+
     /// What VoiceOver reads: markers and clusters of the resting view, nearest to the middle first.
     var spokenNodes: [(node: MarkerField.Node, position: CGPoint)] {
         let camera = restingCamera, area = camera.visible(in: size)
+        let focusedID = spokenFocus?.marker.id
         var result: [(node: MarkerField.Node, position: CGPoint)] = []
         field.forEach(in: area, zoom: camera.zoom) { node in
+            if let focusedID, node.count == 1, field.marker(of: node).id == focusedID { return }
             if area.contains(CGPoint(x: node.x, y: node.y)) { result.append((node, camera.screen(node.x, node.y, in: size))) }
         }
         func distance(_ p: CGPoint) -> Double { hypot(p.x - size.width / 2, p.y - size.height / 2) }

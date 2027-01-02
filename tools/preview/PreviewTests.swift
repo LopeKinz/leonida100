@@ -1,7 +1,7 @@
 import XCTest
 
-/// Walks through the app in the simulator and leaves pictures and an accessibility report in
-/// /tmp/preview. It asserts almost nothing: somebody looks at the pictures.
+/// Exercises the main journeys in the simulator and leaves screenshots and an accessibility
+/// report in /tmp/preview for the visual checks.
 @MainActor
 final class PreviewTests: XCTestCase {
     private let output = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PREVIEW_OUTPUT"] ?? "/tmp/preview")
@@ -14,14 +14,20 @@ final class PreviewTests: XCTestCase {
     }
 
     /// Starts the app with a prepared playthrough on a certain screen (the format of Router.save()).
-    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String = "en") throws {
+    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String? = "en", offlineMap: Bool = false, spokenMap: Bool = false) throws {
         app = XCUIApplication()
-        let progress = FileManager.default.temporaryDirectory.appendingPathComponent("progress-\(UUID().uuidString).json")
+        // Backups are siblings of progress.json. Keep each simulated launch independent.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("preview-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let progress = folder.appendingPathComponent("progress.json")
         if let state { try FileManager.default.copyItem(at: states.appendingPathComponent(state + ".json"), to: progress) }
         app.launchEnvironment["PREVIEW_PROGRESS"] = progress.path
+        if offlineMap { app.launchEnvironment["PREVIEW_MAP_OFFLINE"] = "1" }
+        if spokenMap { app.launchEnvironment["PREVIEW_SPOKEN_MAP"] = "1" }
         let place: [String: Any] = ["tab": tab, "paths": [tab, path], "date": Date().timeIntervalSinceReferenceDate]
         let hex = try JSONSerialization.data(withJSONObject: place).map { String(format: "%02x", $0) }.joined()
-        app.launchArguments = ["-appLanguage", language, "-lastPlace", "<\(hex)>"]
+        app.launchArguments = ["-lastPlace", "<\(hex)>"]
+        if let language { app.launchArguments += ["-appLanguage", language] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         XCTAssert(app.wait(for: .runningForeground, timeout: 20))
@@ -64,7 +70,7 @@ final class PreviewTests: XCTestCase {
         if button.waitForExistence(timeout: 5) { button.tap(); sleep(2) } else { print("PREVIEW: no button “\(label)”") }
     }
 
-    /// Goes to another part of a tab. The switch is at the top, and the story opens at the current mission.
+    /// Goes to another part of a tab. The switch is at the top.
     private func show(_ part: String) {
         let button = app.buttons[part].firstMatch
         for _ in 0..<6 where !(button.exists && button.isHittable) { app.swipeDown(velocity: .fast) }
@@ -78,6 +84,144 @@ final class PreviewTests: XCTestCase {
         try open("storydone", tab: "now"); try pictures("now-story-done", pages: 3)
         try open("complete", tab: "now"); try pictures("now-complete", pages: 2)
         try open("chapter1", tab: "now", textSize: "UICTContentSizeCategoryAccessibilityL"); try pictures("now-large-text", pages: 4)
+    }
+
+    func testHomeFlow() throws {
+        try open(nil, tab: "now", language: "de")
+        try picture("welcome-de")
+        try reveal("now.position").tap()
+        XCTAssertTrue(app.buttons["position.confirm"].firstMatch.waitForExistence(timeout: 8))
+        try picture("position-de")
+        try open("chapter1", tab: "now", language: "de")
+        try picture("home-de")
+        XCTAssertTrue(app.buttons["now.task"].firstMatch.exists)
+        try reveal("now.secondary").tap()
+        let missed = app.buttons["Verpasst"].firstMatch
+        XCTAssertTrue(missed.waitForExistence(timeout: 6))
+        if missed.exists { missed.tap() }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 6))
+        if undo.exists {
+            try picture("home-undo-de")
+            undo.tap()
+        }
+        try reveal("now.deadlines").tap()
+        let tip = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Noch nicht bestätigt.")).firstMatch
+        XCTAssertTrue(tip.waitForExistence(timeout: 8))
+        try picture("deadlines-de")
+        try open("ready", tab: "now", language: "de")
+        try picture("next-de")
+        try reveal("now.start").tap()
+        XCTAssertTrue(app.buttons["Guide beenden"].firstMatch.waitForExistence(timeout: 8))
+        try picture("started-de")
+    }
+
+    func testNavigation() throws {
+        try open("chapter1", tab: "story", language: "de")
+        try picture("story-de")
+        try selectTab("Fortschritt")
+        try picture("progress-de")
+        try selectTab("Suche")
+        XCTAssertTrue(app.buttons["search.codes"].firstMatch.waitForExistence(timeout: 10))
+        try selectTab("Start")
+        XCTAssertTrue(app.buttons["now.task"].firstMatch.waitForExistence(timeout: 10))
+        tap("now.settings")
+        try picture("settings-de")
+        try reveal("Schließen").tap()
+        try selectTab("Karte")
+        try picture("map-de")
+        try reveal("map.filters").tap()
+        let safes = try reveal("layers.safes")
+        try picture("filters-de")
+        safes.tap()
+        try reveal("layers.apply").tap()
+        XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 8))
+        try picture("filtered-de")
+        try reveal("map.goal").tap()
+        XCTAssertTrue(app.buttons["map.leaveFocus"].firstMatch.waitForExistence(timeout: 8))
+        try picture("my-goal-de")
+        try reveal("map.leaveFocus").tap()
+        XCTAssertTrue(app.buttons["map.goal"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    private func selectTab(_ name: String) throws {
+        let link = app.tabBars.buttons[name].firstMatch
+        guard link.waitForExistence(timeout: 8) else {
+            try picture("missing-tab")
+            throw PreviewFailure.missingButton(name)
+        }
+        link.tap()
+        XCTAssertTrue(link.isSelected, "Selected tab: \(name)")
+    }
+
+    func testLanguageSwitch() throws {
+        // A launch argument would take precedence over the player's persistent setting.
+        try open("active", tab: "now", language: nil)
+        for (language, close, title) in [("Deutsch", "Schließen", "Laborgebühren"), ("English", "Close", "Lab Fees")] {
+            try reveal("now.settings").tap()
+            try reveal(language).tap()
+            let done = app.buttons[close].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 10))
+            if done.exists { done.tap() }
+            let labels = app.descendants(matching: .any)
+            XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.waitForExistence(timeout: 15))
+            XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", "0420")).firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["now.resume"].firstMatch.exists)
+            try picture("switched-" + (close == "Close" ? "en" : "de"))
+        }
+    }
+
+    func testLargeTextNavigation() throws {
+        let large = "UICTContentSizeCategoryAccessibilityL"
+        try open("chapter1", tab: "story", textSize: large, language: "de")
+        try picture("story-large-de")
+        try open("chapter1", tab: "progress", textSize: large, language: "de")
+        try pictures("progress-large-de", pages: 2)
+        try open(nil, tab: "now", textSize: large, language: "de")
+        try reveal("now.position").tap()
+        let field = app.textFields["position.search"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        try picture("position-large-de")
+        field.tap()
+        field.typeText("5")
+        let result = app.buttons["position.mission.5"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 8))
+        try picture("position-large-search-de")
+        result.tap()
+        let choose = app.buttons["position.confirm"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 8))
+        XCTAssertTrue(choose.isEnabled)
+    }
+
+    func testFirstMission() throws {
+        try open(nil, tab: "now", language: "de")
+        try reveal("now.backup").tap()
+        XCTAssertTrue(app.buttons["backup.import"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["backup.browse"].firstMatch.exists)
+        try picture("restore-de")
+        try reveal("Schließen").tap()
+        try reveal("now.position").tap()
+        let search = app.textFields["position.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        search.tap()
+        search.typeText("5")
+        let result = app.buttons["position.mission.5"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 8))
+        try picture("position-search-de")
+        XCTAssertTrue(result.isHittable)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists { XCTAssertLessThanOrEqual(result.frame.maxY, keyboard.frame.minY) }
+        result.tap()
+        let choose = app.buttons["position.confirm"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 8))
+        XCTAssertTrue(choose.isEnabled)
+        try picture("position-picked-de")
+        choose.tap()
+        let review = app.buttons["Weiter"].firstMatch
+        if review.waitForExistence(timeout: 3) { review.tap() }
+        XCTAssertTrue(app.staticTexts["Laborgebühren"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "0420")).firstMatch.waitForExistence(timeout: 8))
+        try picture("position-guide-de")
     }
 
     func testActiveGuide() throws {
@@ -122,6 +266,10 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]], language: "de")
         let start = try reveal("plan.start")
         try picture("trip-start-de")
+        try reveal("plan.customize").tap()
+        XCTAssertTrue(app.buttons["plan.origin"].firstMatch.waitForExistence(timeout: 8))
+        try picture("trip-customize-de")
+        try reveal("plan.customize").tap()
         start.tap()
         let skip = app.buttons["trip.skip"].firstMatch
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
@@ -134,12 +282,53 @@ final class PreviewTests: XCTestCase {
             expectation(for: changed, evaluatedWith: position)
             waitForExpectations(timeout: 10)
             try picture("trip-skip-de")
+            let afterSkip = position.label
+            try selectTab("Start")
+            let resume = try reveal("now.trip")
+            try picture("trip-home-de")
+            resume.tap()
+            XCTAssertTrue(position.waitForExistence(timeout: 10))
+            XCTAssertEqual(position.label, afterSkip, "Resuming must not reinsert the skipped stop")
         }
     }
 
     func testBackupReview() throws {
         try open("chapter4", tab: "now")
-        tap("Playthrough")
+        try reviewManualBackup()
+        _ = try reveal("Open as a copy")
+        try picture("backup-review")
+    }
+
+    func testOpenBackupCopy() throws {
+        try open("active", tab: "now", language: "de")
+        try reviewManualBackup()
+        let copy = try reveal("Als Kopie öffnen")
+        try picture("backup-review-de")
+        copy.tap()
+        let status = app.alerts["Kopie geöffnet"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        if status.exists { status.buttons["OK"].tap() }
+        app.navigationBars.buttons.firstMatch.tap()
+        try reveal("Schließen").tap()
+        XCTAssertTrue(app.buttons["now.resume"].firstMatch.waitForExistence(timeout: 10))
+        let labels = app.descendants(matching: .any)
+        XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", "Kopie von Spielstand 1")).firstMatch.exists)
+        XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", "0420")).firstMatch.exists)
+        try picture("backup-copy-de")
+    }
+
+    private func reviewManualBackup() throws {
+        let settings = app.buttons["now.settings"].firstMatch
+        let create = app.buttons["backup.create"].firstMatch
+        guard settings.waitForExistence(timeout: 20) else { throw PreviewFailure.missingButton("now.settings") }
+        settings.tap()
+        // A slow simulator can discard the first tap while launching. Retry only
+        // the non-mutating navigation, never the action that creates a backup.
+        if !create.waitForExistence(timeout: 8), settings.isHittable { settings.tap() }
+        guard create.waitForExistence(timeout: 12) else {
+            try picture("missing-settings")
+            throw PreviewFailure.missingButton("backup.create")
+        }
         let make = try reveal("backup.create")
         make.tap()
         let ok = app.alerts.buttons["OK"].firstMatch
@@ -150,8 +339,6 @@ final class PreviewTests: XCTestCase {
         let backup = app.buttons["backup.review"].firstMatch
         XCTAssertTrue(backup.waitForExistence(timeout: 8))
         if backup.exists { backup.tap() }
-        _ = try reveal("Open as a copy")
-        try picture("backup-review")
     }
 
     func testGermanGuide() throws {
@@ -159,17 +346,102 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Kapitelplan"].firstMatch.waitForExistence(timeout: 10))
         try picture("kapitelplan")
         try open("chapter1", tab: "search", language: "de")
-        XCTAssertTrue(app.buttons["Safe-Codes"].firstMatch.waitForExistence(timeout: 10))
-        tap("Safe-Codes")
+        XCTAssertTrue(app.buttons["search.codes"].firstMatch.waitForExistence(timeout: 10))
+        try picture("search-de")
+        tap("search.codes")
         XCTAssertTrue(app.buttons["codes.scope"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["codes.map"].firstMatch.waitForExistence(timeout: 12))
         try picture("safe-codes-de")
+        try reveal("codes.map").tap()
+        XCTAssertTrue(app.buttons["map.leaveFocus"].firstMatch.waitForExistence(timeout: 8))
+        let selected = app.staticTexts["map.focus"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 8))
+        XCTAssertTrue(selected.label.contains("62"))
+        try picture("safe-map-de")
+    }
+
+    func testEnglishGuide() throws {
+        try open("active", tab: "now")
+        try reveal("now.resume").tap()
+        let labels = app.descendants(matching: .any)
+        for code in ["0420", "7700"] {
+            XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", code)).firstMatch.waitForExistence(timeout: 10))
+        }
+        try picture("guide-en")
+
+        try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]])
+        try reveal("plan.start").tap()
+        _ = try reveal("trip.skip")
+        try picture("trip-map-en")
+
+        try open("chapter1", tab: "search", [["codeBook": ["_0": "8046"]]])
+        try reveal("codes.map").tap()
+        let edit = try reveal("place.editCode")
+        try picture("safe-details-en")
+        edit.tap()
+        let field = app.textFields["place.codeInput"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["place.saveCode"].firstMatch.isEnabled)
+        try picture("safe-editor-en")
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { field.tap() }
+        field.typeText("0007")
+        try reveal("place.saveCode").tap()
+        let copy = app.descendants(matching: .any)["place.copyCode"].firstMatch
+        let ready = NSPredicate(format: "exists == true AND isHittable == true")
+        expectation(for: ready, evaluatedWith: copy)
+        waitForExpectations(timeout: 6)
+        copy.tap()
+        let own = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "My code")).firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 5))
+        if own.exists {
+            XCTAssertEqual(own.label.filter(\.isNumber), "0007")
+            try picture("safe-options-en")
+            own.tap()
+        }
+    }
+
+    func testOwnSafe() throws {
+        try open("chapter1", tab: "search", [["codeBook": ["_0": "8046"]]], language: "de")
+        try reveal("codes.map").tap()
+        let edit = app.buttons["place.editCode"].firstMatch
+        let combination = app.descendants(matching: .any)["place.listedCode"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 12))
+        XCTAssertTrue(combination.waitForExistence(timeout: 8))
+        XCTAssertEqual(combination.label, "8 0 4 6")
+        try picture("safe-details-de")
+        edit.tap()
+        let field = app.textFields["place.codeInput"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        let keyboard = app.keyboards.firstMatch
+        if !keyboard.waitForExistence(timeout: 4) { field.tap() }
+        try picture("safe-editor-de")
+        XCTAssertTrue(field.isHittable)
+        if keyboard.exists { XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY) }
+        field.typeText("0007")
+        let save = app.buttons["place.saveCode"].firstMatch
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        let mine = app.descendants(matching: .any)["place.personalCode"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 4))
+        if mine.exists { XCTAssertEqual(mine.label, "Mein Code · 0 0 0 7") }
+        XCTAssertTrue(combination.exists, "The player's entry must leave the fixed combination in place")
+        XCTAssertTrue(edit.isHittable)
+        try picture("safe-saved-de")
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        if undo.exists { undo.tap() }
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: mine)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(combination.exists)
+        XCTAssertEqual(combination.label, "8 0 4 6")
+        try picture("safe-undo-de")
     }
 
     func testChapterGuide() throws {
         try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]]); try pictures("chapter-plan", pages: 2)
         try open("chapter1", tab: "story", [["mission": ["_0": "m20-tourist-trap"]]])
         tap("Start mission guide"); try pictures("mission-guide", pages: 2)
-        try open("chapter1", tab: "search"); tap("Safe codes"); try picture("safe-codes")
+        try open("chapter1", tab: "search"); tap("search.codes"); try picture("safe-codes")
     }
 
     func testMap() throws {
@@ -187,6 +459,30 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "progress", [["item": ["_0": "drones-hamlet-deep-roots-trial-1"]]])
         tap("Show on map"); sleep(4); try picture("map-hosted")
         tap("Trial 1: Deep Roots"); try picture("map-hosted-tapped")
+    }
+
+    func testMapFocusLabels() throws {
+        try open("ready", tab: "now", language: "de", spokenMap: true)
+        try reveal("now.map").tap()
+        try reveal("map.closeCard").tap()
+        let target = app.descendants(matching: .any)["map.spokenFocus"].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        if target.exists {
+            XCTAssertTrue(target.label.contains("Laborgebühren"))
+            XCTAssertFalse(target.frame.isEmpty)
+        }
+        try picture("map-focus-label-de")
+    }
+
+    func testMapWithoutTiles() throws {
+        try open("chapter1", tab: "map", language: "de", offlineMap: true)
+        let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Offline.'")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        try picture("map-offline-de")
+        try reveal("map.goal").tap()
+        XCTAssertTrue(app.buttons["map.leaveFocus"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["map.focus"].firstMatch.waitForExistence(timeout: 8))
+        try picture("goal-offline-de")
     }
 
     func testProgress() throws {
@@ -229,6 +525,7 @@ final class PreviewTests: XCTestCase {
         XCTAssert(app.descendants(matching: .any)["Best ending: family reunited"].firstMatch.exists, "opened on request")
         // Now names the options of the next mission, but not what comes of them.
         try open("chapter4", tab: "now")
+        try reveal("now.branches").tap()
         let outcomes = app.buttons["Show the outcomes of Making Gainz"].firstMatch
         for _ in 0..<10 where !(outcomes.exists && outcomes.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
         try picture("now-choice")
@@ -260,6 +557,7 @@ final class PreviewTests: XCTestCase {
     /// The ring of something that can be missed asks which of the two it was; its page has a button for each.
     func testMissed() throws {
         try open("chapter1", tab: "now")
+        try reveal("now.deadlines").tap()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read the magazines'")).firstMatch
         for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
         guard row.exists else { return XCTFail("nothing left to miss on Now") }
@@ -286,10 +584,10 @@ final class PreviewTests: XCTestCase {
 
     func testSheets() throws {
         try open("chapter1", tab: "now")
-        tap("Playthrough"); try pictures("settings", pages: 4); audit("settings")
+        tap("now.settings"); try pictures("settings", pages: 4); audit("settings")
         try open("chapter1", tab: "now"); tap("Ask"); try picture("ask")
         try open(nil, tab: "now")
-        let offer = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'position' OR label CONTAINS[c] 'Already playing'")).firstMatch
+        let offer = app.buttons["now.position"].firstMatch
         if offer.waitForExistence(timeout: 5) { offer.tap(); sleep(2); try pictures("position", pages: 2) }
     }
 }

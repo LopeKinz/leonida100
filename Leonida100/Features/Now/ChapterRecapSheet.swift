@@ -90,7 +90,7 @@ struct ChapterRecapSheet: View {
     private var afterStory: some View {
         let play = progress.play(data)
         return Text(play.isFinished ? ui("Everything on the list is done too. That is 100%.")
-                        : ui("You are at %lld%% of the full list. Now shows what is left.", Int(play.overall * 100)))
+                        : ui("You are at %lld%% of the full list. Home shows what is left.", Int(play.overall * 100)))
             .foregroundStyle(.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Space.margin)

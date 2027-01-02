@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Before anything is typed: earlier searches, what can be started now, and every category by its symbol.
+/// Common lookups stay visible even when the player has a full search history.
 struct SearchStart: View {
     let data: GameData
     let recent: [String]
@@ -9,10 +9,18 @@ struct SearchStart: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var expanded = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var groupID: String?
 
     var body: some View {
         let pins = progress.play(data).personalPlaces
+        VStack(spacing: 0) {
+            if data.layer(MapLayerInfo.safes) != nil {
+                HomeLink(title: ui("Safe codes"), icon: "key.fill", id: "search.codes") { router.open(.codeBook("")) }
+            }
+            HomeLink(title: ui("Easter eggs"), icon: "sparkles", id: "search.eggs") { search(ui("Easter eggs")) }
+            HomeLink(title: ui("Ask about your playthrough"), icon: "bubble.left.fill", id: "search.ask") { router.sheet = .ask }
+        }
+        .padding(.horizontal, Space.margin)
         if !pins.isEmpty {
             Button { expanded.toggle() } label: {
                 HStack(spacing: 12) {
@@ -52,73 +60,36 @@ struct SearchStart: View {
                 .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin) }
             }
         }
-        if data.points[MapLayerInfo.safes]?.contains(where: { $0.code != nil }) == true {
-            let layout = typeSize >= .xLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-            layout {
-                Button { router.open(.codeBook("")) } label: { Label("Safe codes", systemImage: "lock.fill") }
-                Button { search(ui("Easter eggs")) } label: { Label("Easter eggs", systemImage: "sparkles") }
-            }
-            .buttonStyle(.secondary)
-            .padding(.horizontal, Space.margin)
-            .padding(.top, 14)
-        }
-        OpenNow(data: data)
-        PageSection(ui("Browse")) { CategoryGrid(data: data) }
-    }
-}
-
-private struct OpenNow: View {
-    let data: GameData
-    @Environment(ProgressStore.self) private var progress
-    @Environment(Router.self) private var router
-
-    private var hits: [SearchHit] {
-        let play = progress.play(data)
-        let ending = play.deadlines.prefix(2).map { deadline -> SearchHit in
-            switch deadline {
-            case .missable(let missable): return SearchHit(missable)
-            case .quest(let quest): return SearchHit(quest, data: data)
-            }
-        }
-        return play.nextMissions.prefix(2).map { SearchHit($0, data: data) } + ending + play.openSideQuests.prefix(2).map { SearchHit($0, data: data) }
-    }
-
-    var body: some View {
-        let hits = hits
-        if !hits.isEmpty {
-            PageSection(ui("Open now")) {
-                VStack(spacing: 0) {
-                    ForEach(hits) { hit in HitRow(data: data, hit: hit) { if let route = hit.route { router.open(route) } } }
-                }
-            }
-        }
-    }
-}
-
-private struct CategoryGrid: View {
-    let data: GameData
-    @Environment(Router.self) private var router
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 96
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : width), spacing: 10, alignment: .top)], spacing: 18) {
-            ForEach(data.checklist.categories) { category in
-                Button { router.open(.category(category.id)) } label: {
-                    VStack(spacing: 8) {
-                        SymbolDisc(category, data: data, size: 52)
-                        Text(category.name)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.ink)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+        PageSection(ui("Browse")) {
+            VStack(spacing: 0) {
+                ForEach(data.checklist.groups) { group in
+                    let categories = data.checklist.categories.filter { $0.group == group.id }
+                    DisclosureGroup(isExpanded: Binding(get: { groupID == group.id }, set: { groupID = $0 ? group.id : nil })) {
+                        ForEach(categories) { category in
+                            Button { router.open(.category(category.id)) } label: {
+                                HStack(spacing: 12) {
+                                    SymbolDisc(category, data: data, size: 36)
+                                    Text(category.name).foregroundStyle(.ink).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.road)
+                                }
+                                .frame(minHeight: 52)
+                            }
+                            .buttonStyle(.row)
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(group.name).font(.headline).foregroundStyle(.ink)
+                            Spacer(minLength: 0)
+                            Text(String(categories.count)).foregroundStyle(.inkSecondary).monospacedDigit()
+                        }
+                        .frame(minHeight: 54)
                     }
-                    .frame(maxWidth: .infinity)
+                    .tint(.go)
+                    Hairline()
                 }
-                .buttonStyle(.row)
-                .accessibilityLabel(category.name)
             }
+            .padding(.horizontal, Space.margin)
         }
-        .padding(.horizontal, Space.margin)
     }
 }

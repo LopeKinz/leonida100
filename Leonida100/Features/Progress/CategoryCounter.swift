@@ -3,6 +3,7 @@ import SwiftUI
 /// The number the game counts, corrected by hand where needed, and how it relates to the goal.
 struct CategoryCounter: View {
     let category: ChecklistCategory
+    let isComplete: Bool
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -11,7 +12,6 @@ struct CategoryCounter: View {
     @State private var presses = 0
 
     private var value: Int { progress.active.counts[category.id] ?? 0 }
-    private var isComplete: Bool { value >= category.required }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -68,8 +68,12 @@ struct CategoryCounter: View {
 
     private var goal: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("of \(category.amountText(category.required)) needed").font(.headline).foregroundStyle(.ink)
-            Text(note).font(.subheadline).foregroundStyle(isComplete ? Color.go : category.spare == 0 ? .caution : .inkSecondary)
+            if category.id == "story" {
+                Text(ui("of %lld missions tracked", category.required)).font(.headline).foregroundStyle(.ink)
+            } else {
+                Text("of \(category.amountText(category.required)) needed").font(.headline).foregroundStyle(.ink)
+            }
+            Text(note).font(.subheadline).foregroundStyle(isComplete ? Color.go : category.spare == 0 && category.id != "story" ? .caution : .inkSecondary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -77,7 +81,7 @@ struct CategoryCounter: View {
 
     private var note: String {
         if !isComplete, let spare = category.spare, let total = category.total, spare > 0 { return ui("%lld of %lld are spare", spare, total) }
-        return category.status(value)
+        return category.status(value, isComplete: isComplete)
     }
 
     private func change(by step: Int) {

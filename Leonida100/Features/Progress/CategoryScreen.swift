@@ -33,7 +33,7 @@ struct CategoryScreen: View {
             DetailPage(title: category.name, isLong: true) {
                 CategoryHeader(data: data, category: category)
             } content: {
-                CategoryCounter(category: category).padding(.top, 22)
+                CategoryCounter(category: category, isComplete: progress.play(data).isComplete(category)).padding(.top, 22)
                 // With only a few placed entries the card would point past all the others.
                 if placedCount * 2 >= max(entryCount, 1) { CategoryNearestCard(data: data, category: category).id(progress.activeID) }
                 CategoryGuide(data: data, category: category)

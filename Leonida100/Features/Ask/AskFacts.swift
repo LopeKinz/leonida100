@@ -27,6 +27,7 @@ struct AskFact: Identifiable, Sendable {
     let title: String
     let detail: String
     let route: Route?
+    var tab: AppTab? = nil
     var markerID: String? = nil
     var privateCode = false
     var exactText = false
@@ -48,8 +49,8 @@ struct AskFacts: Sendable {
         if play.activeMission != nil || play.activeQuest != nil {
             list.append(.init(topic: .guide, text: ui("What should I look for in my current mission?"), symbol: "play.fill"))
         }
+        list.append(.init(topic: .next, text: ui("What should I do next?"), symbol: "location.north.fill"))
         if play.canRoam { list.append(.init(topic: .plan, text: ui("What can I do in one trip?"), symbol: "map.fill")) }
-        if !next.isEmpty { list.append(.init(topic: .next, text: ui("What should I do next?"), symbol: "location.north.fill")) }
         if let last = next.first(where: play.endsChapter) {
             list.append(.init(topic: .leaving(last.id), text: ui("What do I lose when I start “%@”?", last.name), symbol: "nosign"))
         }
@@ -77,7 +78,7 @@ struct AskFacts: Sendable {
         switch topic {
         case .guide: found = guideFacts()
         case .plan: found = urgent() + tripFacts() + deadlines(2)
-        case .next: found = guideFacts() + urgent() + next(3) + deadlines(3)
+        case .next: found = nextStep()
         case .leaving(let id): found = data.mission(id).map(leaving) ?? []
         case .missable: found = deadlines(8)
         case .sideQuests: found = sideQuests(10)
@@ -95,11 +96,31 @@ struct AskFacts: Sendable {
 
     // MARK: - Lists
 
-    private func next(_ count: Int) -> [AskFact] {
-        play.missionOptions.prefix(isCompact ? 1 : count).map { option in
-            let row = fact(option.mission, kind: ui("Next story mission"))
-            return AskFact(id: row.id, kind: row.kind, title: row.title,
-                           detail: option.explanation + " " + row.detail, route: row.route)
+    private func nextStep() -> [AskFact] {
+        switch play.nextStep {
+        case .guide: return guideFacts()
+        case .trip: return tripFacts()
+        case .before(let task, let mission):
+            let row: AskFact
+            switch task {
+            case .missable(let warning): row = fact(warning, includeDeadline: false)
+            case .quest(let quest): row = fact(quest, includeDeadline: false)
+            }
+            return [AskFact(id: row.id, kind: task.priorityLabel, title: row.title,
+                            detail: task.timingLabel(before: mission) + " " + row.detail, route: row.route)]
+        case .story(let option):
+            let mission = option.mission
+            let tip = play.lost(byStarting: mission).first { $0.isDuringMission }
+            let reason = tip.map { ui("During the mission: %@", $0.title) }
+                ?? (play.endsChapter(mission) ? ui("Save in a new slot first.") : option.explanation)
+            return [AskFact(id: mission.id, kind: ui("Next story mission"), title: mission.name,
+                            detail: reason + " " + mission.trigger, route: .mission(mission.id))]
+        case .checklist(let category): return [fact(category)]
+        case .trophies:
+            return [AskFact(id: "roadmap", kind: ui("Trophies"), title: ui("The way to platinum"),
+                            detail: ui("%lld of %lld trophies earned.", play.earnedTrophies, data.trophies.trophies.count), route: .roadmap)]
+        case .complete:
+            return [AskFact(id: "complete", kind: ui("Progress"), title: "100%", detail: ui("Everything on the list is done."), route: nil)]
         }
     }
 
@@ -339,8 +360,26 @@ struct AskFacts: Sendable {
             if current, let mission = play.activeMission { return leaving(mission) }
             return self.urgent() + deadlines(8)
         }
-        if !codes && !details && (!asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"]) || explicit.contains("next")) {
-            return guideFacts() + self.urgent() + next(3) + deadlines(2)
+        if !codes && !details {
+            let trophiesRequested = !asked.isDisjoint(with: ["trophy", "trophie", "trophäe", "trophäen", "trophae", "trophaen", "achievement", "erfolge"])
+            if trophiesRequested, !data.trophies.trophies.contains(where: { identifies($0.name) }) {
+                let open = trophies(8)
+                if !open.isEmpty { return open }
+                return [AskFact(id: "roadmap", kind: ui("Trophies"), title: ui("The way to platinum"),
+                                detail: ui("%lld of %lld trophies earned.", play.earnedTrophies, data.trophies.trophies.count), route: .roadmap)]
+            }
+            if !asked.isDisjoint(with: ["fortschritt", "progress", "prozent", "fehlt", "percent"]) || question.contains("100%") || question.contains("100 %") {
+                let overall = AskFact(id: "overall", kind: ui("Progress"), title: ui("%lld%% complete", play.percentDone),
+                                      detail: state, route: nil, tab: .progress)
+                return [overall] + closest(4)
+            }
+            if !asked.isDisjoint(with: ["quest", "optional", "nebenmission", "nebenmissionen", "nebenjob", "nebenaufgaben"]) && current {
+                return sideQuests(6)
+            }
+            if !trophiesRequested && (!asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"])
+                || explicit.contains("next") || (explicit.contains("now") && (asked.isEmpty || explicit.contains("do")))) {
+                return nextStep()
+            }
         }
         if let guide = MissionGuide(play), !asked.isEmpty && numbers.isEmpty && (current || asked.isSubset(of: ["code", "safe", "tresor", "tresore", "tresorcode", "safecode", "türcode", "tuercode", "beute", "easteregg", "egg", "easter", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp"])) {
             if codes {
@@ -364,10 +403,6 @@ struct AskFacts: Sendable {
                 return Self.words(pin.title).intersection(specific).count >= 2
             } ?? false
             return namedPin || pins.first?.privateCode == true ? pins + clues : clues + pins
-        }
-        if !asked.isDisjoint(with: ["fortschritt", "progress", "prozent", "fehlt", "percent"]) {
-            let overall = AskFact(id: "overall", kind: ui("Progress"), title: ui("%lld%% complete", play.percentDone), detail: state, route: .chapterPlan)
-            return [overall] + closest(4)
         }
         if !asked.isDisjoint(with: ["ending", "ende"]), !asked.isDisjoint(with: ["best", "good", "beste", "besten", "gute"]) { return [bestEnding] }
         var hits: [(score: Int, fact: AskFact)] = []
@@ -423,7 +458,12 @@ struct AskFacts: Sendable {
     // MARK: - One entry
 
     private func fact(_ mission: Mission, kind: String) -> AskFact {
-        var parts = [play.isDone(mission.id) ? ui("Done.") : play.isReady(mission) ? ui("Can be started now.") : ui("Not open yet."),
+        let status: String
+        if play.isDone(mission.id) { status = ui("Done.") }
+        else if mission.chapter < play.chapter { status = ui("Earlier chapter") + "." }
+        else if play.activeMission?.id == mission.id { status = ui("Guide active") + "." }
+        else { status = play.isReady(mission) ? ui("Can be started now.") : ui("Not open yet.") }
+        var parts = [status,
                      ui("Mission %lld, played as %@.", mission.number, mission.character), mission.trigger, ui("Place: %@.", mission.location?.label ?? mission.region)]
         if let needs = mission.needs { parts.append(ui("Needs: %@", clip(needs, 140))) }
         if play.endsChapter(mission) { parts.append(ui("Point of no return of its chapter.")) }
@@ -433,19 +473,31 @@ struct AskFacts: Sendable {
         return AskFact(id: mission.id, kind: kind, title: mission.name, detail: parts.joined(separator: " "), route: .mission(mission.id))
     }
 
-    private func fact(_ missable: Missable) -> AskFact {
+    private func fact(_ missable: Missable, includeDeadline: Bool = true) -> AskFact {
         let state = play.isDone(missable) ? ui("Done.") : play.isGone(missable) ? ui("The chance is gone.") : ui("Still open.")
+        let deadline = Playthrough.Deadline.missable(missable)
+        let info = [state, includeDeadline ? deadline.sourceNote : nil, includeDeadline ? sentence(missable.deadline) : nil,
+                    missable.trigger.map { clip($0, 160) }, clip(missable.consequence, 160)]
         return AskFact(id: missable.id, kind: ui("Can be missed"), title: missable.title,
-                       detail: "\(state) \(missable.deadline). \(clip(missable.trigger ?? "", 160)) \(clip(missable.consequence, 160))", route: .missable(missable.id))
+                       detail: info.compactMap { $0 }.joined(separator: " "), route: .missable(missable.id))
     }
 
-    private func fact(_ item: Item) -> AskFact {
+    private func fact(_ item: Item) -> AskFact { fact(item, includeDeadline: true) }
+
+    private func fact(_ item: Item, includeDeadline: Bool) -> AskFact {
         let category = data.category(ofItem: item.id)
         let isQuest = category?.id == "optional"
         let isLocked = isQuest ? !play.isAvailable(item) : (item.chapter ?? category?.unlockChapter ?? 0) > play.chapter
         var parts = [play.isDone(item.id) ? ui("Done.") : play.isGone(item) ? ui("The chance is gone.") : isLocked ? ui("Not open yet.") : ui("Still open.")]
         if let timing = item.timing { parts.append(timing) }
-        if let end = data.mission(item.availableUntil) { parts.append(ui("Gone once “%@” starts.", end.name)) }
+        if includeDeadline {
+            let deadline = Playthrough.Deadline.quest(item)
+            if let end = data.mission(item.availableUntil) {
+                parts.append(deadline.priority == 0 ? ui("Gone once “%@” starts.", end.name) : deadline.timingLabel(before: end))
+            } else if isQuest, let note = deadline.sourceNote {
+                parts.insert(note, at: 1)
+            }
+        }
         if let place = item.location ?? item.region { parts.append(ui("Place: %@", sentence(clip(place, 120)))) }
         if let text = item.goal ?? item.trigger ?? item.tip { parts.append(clip(text, 180)) }
         if let tip = item.tip, tip != parts.last, item.goal != nil { parts.append(clip(tip, 160)) }

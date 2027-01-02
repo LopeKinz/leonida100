@@ -34,6 +34,7 @@ def state(name, story, share, missed=(), still_open=(), active=None):
 
 out.mkdir(parents=True, exist_ok=True)
 state("chapter1", 19, 0.12)
+state("ready", 4, 0)
 state("active", 4, 0, active=missions[4]["id"])
 state("chapter4", 66, 0.55)
 # VC Baby is next: decisions and endings after it stay covered (testSpoilers).

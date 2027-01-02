@@ -12,6 +12,35 @@ import Foundation
     func go(_ number: Int) { store.reset(); store.catchUp(play.path(to: m(number)), data: data) }
     func tick(_ number: Int) { store.toggle(m(number), data: data) }
     func trophy(_ suffix: String) -> Trophy { data.trophies.trophies.first { $0.id == "t-" + suffix }! }
+    let confirmed = Playthrough.Deadline.quest(q("get-shirley-s-rum"))
+    let disputed = Playthrough.Deadline.quest(q("ring-the-bell"))
+    let suggestion = Playthrough.Deadline.quest(q("buy-flowers"))
+    check(confirmed.priority < disputed.priority && disputed.priority < suggestion.priority &&
+          suggestion.priorityLabel == ui("Optional tip"), "a side job retains the confidence of its sources")
+    go(19)
+    let atTouristTrap = play.deadlines.filter { play.lastChance($0)?.number == 20 }
+    check(atTouristTrap.contains { $0.priority == 0 } && atTouristTrap.last?.priority == 2 &&
+          atTouristTrap.map(\.priority) == atTouristTrap.map(\.priority).sorted(), "confirmed tasks come before optional tips at the same deadline")
+    let before = play.endings(with: m(20))
+    check(before.map(\.priority) == before.map(\.priority).sorted() && confirmed.sourceNote == nil &&
+          disputed.sourceNote == ui("Guides disagree about this one.") && suggestion.sourceNote == ui("Not confirmed yet."),
+          "the chapter list and mission preparation use the same order and warnings")
+    let warning = ui("Not confirmed yet.")
+    let replies = AskFacts(play: play).facts(topic: .leaving(m(20).id), question: "")
+    check(replies.first { $0.id == "miss-mags-jason-house" }?.detail.components(separatedBy: warning).count == 2,
+          "a mission-specific answer flags an unconfirmed missable exactly once")
+    store.reset()
+    let backdrop = data.mapOverview.pixels
+    check(backdrop.count == 4 * MapOverview.side * MapOverview.side && backdrop == de.mapOverview.pixels,
+          "the offline overview covers the same map square in both languages")
+    check(data.points.values.joined().allSatisfy { p in
+        let n = MapOverview.side, x = min(n - 1, Int(p.x * Double(n))), y = min(n - 1, Int(p.y * Double(n)))
+        return x >= 0 && y >= 0 && backdrop[4 * (y * n + x) + 3] >= 45
+    }, "every loaded map point contributes to the fallback when streets are unavailable")
+    check(MapZoom.steps.allSatisfy { zoom in
+        let camera = MapCamera(x: 0.5, y: 0.5, zoom: zoom)
+        return (64...128).contains(MapOverview.gridStep(for: camera) * camera.scale)
+    }, "the overview grid stays legible at all zoom levels")
     let manifest = data.manifest
     check(manifest.hasConsistentFiles && !manifest.shouldDownload(over: manifest), "the file list is consistent and unchanged updates are skipped")
     let legacyIndex = Manifest(schemaVersion: 1, updated: "2020-01-01T00:00:00Z", files: ["missions.json"], sha256: nil)
@@ -26,11 +55,28 @@ import Foundation
     check(watch.points?.count == 4 && watch.points!.allSatisfy { data.entry(ofMarker: $0)?.id == watch.id }, "all four VR houses share one watch")
     store.toggle(data.marker(watch.points![0])!.point, layer: data.marker(watch.points![0])!.layer, data: data)
     check(play.count(data.category("styles")!) == 1 && watch.points!.allSatisfy { play.isFound(data.marker($0)!.point) }, "all four watch pins count once")
+    for (number, warning) in [(18, "miss-donnie-revolver"), (82, "miss-francisco-lmg")] {
+        go(number - 1)
+        let pickup = data.missable(warning)!, pin = data.marker(pickup.missionPickup!)!
+        check(play.lost(byStarting: m(number)).contains { $0.id == warning && $0.isDuringMission },
+              "mission pickup is clearly separated from preparation #\(number)")
+        if case .before(let task, _) = play.nextStep { check(task.id != warning, "never collect a weapon before its mission") }
+        store.toggle(pin.point, layer: pin.layer, data: data)
+        check(play.isDone(pickup) && !play.lost(byStarting: m(number)).contains { $0.id == warning }, "a map find clears the mission warning #\(number)")
+        store.toggle(pickup, data: data)
+        check(!play.isFound(pin.point) && !play.isDone(pickup), "reopening the pickup also reopens its map pin #\(number)")
+        store.toggle(warning)
+        check(play.isFound(pin.point), "old playthroughs with only the former reminder checked retain the find")
+    }
     go(22)
     check(!play.canRoam && play.openActivities.isEmpty, "no detours between Discharge Time and the automatic next mission")
     tick(23)
     check(play.canRoam && play.openActivities.contains { $0.id == "stunts" }, "activities with no exact start can be scheduled after free roam resumes")
     check(play.lost(byStarting: m(29)).contains { $0.id == "miss-ambulance-chaser" }, "remind about ambulance before Slam Dunk")
+    let throughCheckout = play.path(to: m(33))
+    check(play.lost(byCompleting: [m(29)]).contains { $0.id == "miss-ambulance-chaser" } &&
+          !play.lost(byCompleting: throughCheckout).contains { $0.id == "miss-ambulance-chaser" },
+          "catching up through Checking Out resolves the ambulance before its deadline in the same batch")
     tick(24)
     check(!play.lost(byStarting: m(29)).contains { $0.id == "miss-ambulance-chaser" }, "the mission itself dismisses an ambulance warning")
     for (number, name) in [(23,"paradise-lost"), (34,"t-s-ass-drug-money"), (61,"vice-city-baby")] {
@@ -45,6 +91,17 @@ import Foundation
     let pool = data.missable("miss-pool-day")!
     check(!play.isDone(m(46).id) && !play.nextMissions.contains { $0.number == 46 }, "the old side branch is neither checked nor suggested")
     check(play.deadlines.contains { $0.id == pool.id }, "balcony invite appears after the flashback")
+    if case .before(let task, let gate) = play.nextStep {
+        check(task.id == pool.id && [62, 63].contains(gate.number), "Home prioritises an open deadline before either branch closes it")
+        let answers = AskFacts(play: play)
+        check(answers.facts(topic: nil, question: "What now?").map(\.id) == [task.id], "a short English question still returns the one current step")
+        check(answers.facts(topic: nil, question: "Welche Trophäen fehlen mir jetzt?").first?.route.map {
+            if case .trophy = $0 { return true }; return false
+        } == true, "trophies are not mistaken for a generic next action")
+        check(answers.facts(topic: nil, question: "Wie weit ist mein Fortschritt jetzt?").first?.tab == .progress, "a progress question opens Progress")
+        check(answers.facts(topic: .next, question: "").map(\.id) == [task.id]
+            && answers.facts(topic: nil, question: "Was mache ich als Nächstes?").map(\.id) == [task.id], "Home and Ask have one consistent next step")
+    } else { check(false, "Pool Day is the first step") }
     for number in [62, 63] {
         check(play.lost(byStarting: m(number)).contains { $0.id == pool.id }, "both story branches explain the invite")
         store.undoable("test") { tick(number) }
@@ -70,6 +127,14 @@ import Foundation
     go(82)
     store.setMissed([q("steal-the-gold-blammer").id], true)
     check(play.isAvailable(q("that-s-where-the-money-is")), "missing the necklace cannot block eight vaults")
+    store.reset()
+    tick(91)
+    check(!play.storyFinished && play.nextMissions.map(\.number) == [1] && play.overall < 0.01,
+          "checking only the finale cannot jump past the prologue or earn 50 percent")
+    go(61)
+    let closing = play.lost(byCompleting: [m(62), m(63)])
+    check(closing.filter { $0.id == "miss-pool-day" }.count == 1 && Set(closing.map(\.id)).count == closing.count,
+          "catching up past alternative deadlines counts a shared task once")
     go(91)
     check(play.isComplete(data.category("story")!) && play.storyDone == 90 && play.fraction(data.category("story")!) == 1, "finale gives full story weight with 90 recorded ticks")
     tick(91)
@@ -134,6 +199,15 @@ import Foundation
     player.currentChapter = 1
     player.checked = Set(german.path(to: de.missions[4]).map(\.id)).subtracting([m(5).id])
     player.activeMissionID = m(5).id
+    let activeLab = Playthrough(data: de, profile: player)
+    if case .map(.stops(let doors, let selected)) = activeLab.nextDestination {
+        check(doors.count == 2 && selected.flatMap(de.marker)?.point.code == "0420", "the map opens on the lab door with the first code")
+        var afterLab = player
+        afterLab.checked.insert(selected!)
+        if case .map(.stops(let left, let next)) = Playthrough(data: de, profile: afterLab).nextDestination {
+            check(left.count == 1 && next.flatMap(de.marker)?.point.code == "7700", "the map advances to Brian’s lockup without closing the mission")
+        } else { check(false, "second door is a map destination") }
+    } else { check(false, "the current mission has a map destination") }
     func ask(_ text: String, data: GameData = de) -> [AskFact] {
         AskFacts(play: Playthrough(data: data, profile: player)).facts(topic: nil, question: text)
     }
@@ -162,6 +236,17 @@ import Foundation
           "the reported variant is searchable even for a dynamic safe")
     check(!index.search("06959").flatMap(\.hits).contains { $0.detail?.contains("0695") == true }, "typo matching never changes a combination")
     let codes = CodeBook(data: de)
+    let safes = data.points[MapLayerInfo.safes] ?? []
+    check(safes.allSatisfy { pin in
+        let publicCodes = pin.codeOptions(personal: nil)
+        let withPersonal = pin.codeOptions(personal: "0007")
+        return publicCodes.joined(separator: " / ") == (pin.code ?? "") &&
+            publicCodes.allSatisfy(Profile.validCode) && withPersonal.first == "0007" &&
+            Set(withPersonal).count == withPersonal.count && Set(withPersonal) == Set(publicCodes + ["0007"])
+    }, "copy one combination at a time for every safe, keeping leading zeros and personal codes")
+    let options = safes.first { $0.code?.contains("0541") == true }
+    check(options?.codeOptions(personal: "0541") == ["0541", "2155", "8794", "1641", "3652"],
+          "a personal code already on the list appears first and only once")
     func book(_ scope: CodeBook.Scope, _ text: String = "") -> [CodeBook.Row] {
         codes.results(scope: scope, query: text, play: Playthrough(data: de, profile: player), hideFound: false)
     }
@@ -171,11 +256,15 @@ import Foundation
     check(book(.all, "3101").first?.report?.id == "report-olympian" && ask("9790").first?.route != nil && ask("9790").first?.markerID == nil, "reports with no reliable coordinates never create a waypoint")
     check(book(.own).isEmpty && book(.all, "06959").isEmpty, "no personal codes by default or partial number matches")
     let personal = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
+    let single = ShownMarkers(own: ["keypad_doors"], focus: .stops([personal], selected: personal), data: data)
+    check(single.layers.isEmpty && single.single.isEmpty,
+          "a single result has only the unclustered focus pin without unrelated map layers")
     let code = "000039"
     player.safeCodes[personal] = code
     check(ask("Meine Safe-Codes").map(\.markerID) == [personal] && ask("My safe codes", data: data).map(\.markerID) == [personal],
           "direct questions about saved combinations respect the profile")
     check(book(.own).map(\.id) == [personal] && book(.all, code).first?.id == personal, "own combinations are only resolved for the current player")
+    check(book(.safes).count == 63 && book(.safes).first?.id == personal, "the code list includes a personal combination even on a variable safe")
     check(index.search(code, personal: player.safeCodes).first?.hits.first?.markerID == personal, "code search is profile specific")
     check(index.search(code).flatMap(\.hits).allSatisfy { $0.markerID != personal }, "the index stores no private combinations")
     let privateAnswer = ask(code)
@@ -232,9 +321,15 @@ import Foundation
     check(route.count == 4 && route.allSatisfy { store.active.savedPlaces.contains($0) || $0 == personal }, "saved trip contains only personal destinations")
     store.startTrip(route + route + ["map-invalid"], data: data)
     check(ChapterTrip(play: play).ids == route, "unknown and duplicate trip pins ignored")
+    check(AskFacts(play: play).facts(topic: .next, question: "").map(\.id) == ["trip"], "a running trip takes priority over a new suggestion")
+    store.startMission(play.nextMissions.first!, data: data)
+    check(AskFacts(play: play).facts(topic: .next, question: "").map(\.id) == ["guide"], "the current guide takes priority over the trip")
+    store.stopMission()
     let firstPin = data.marker(route[0])!
     store.toggle(firstPin.point, layer: firstPin.layer, data: data)
     let remaining = ChapterTrip(play: play)
+    check(remaining.positionText(of: route[1]) == ui("Stop %lld of %lld", 2, 4) && remaining.positionText(of: "absent") == nil,
+          "the map and spoken stop number keep the same position after finding an earlier stop")
     check(remaining.ids == route && remaining.remaining == Array(route.dropFirst()) && remaining.next(after: route.last) == route[1], "the route stays stable, wraps and skips found places")
     store.undoable("skip") { store.skipStop(route[1]) }
     check(ChapterTrip(play: play).ids.count == 3 && !play.isFound(data.marker(route[1])!.point), "skipping never checks a pin")
@@ -256,4 +351,20 @@ import Foundation
     store.catchUp(path, data: data, starting: during)
     check(store.active == plan.profile && play.isDone(m(67).id) && !play.isDone(during.id) && play.activeMission?.id == during.id, "position preview and current mission import agree")
     check(!play.isDone(m(46).id), "selecting an active mission leaves unrelated branches open")
+    store.catchUp([m(46)], data: data)
+    check(play.isDone(m(46).id) && play.activeMission?.id == during.id, "adding an earlier branch preserves the current guide")
+    store.catchUp([during], data: data)
+    check(play.activeMission == nil && store.active.activeMissionID == nil, "completing the current mission dismisses its guide")
+
+    let mapLayers = data.map!.defaultLayers
+    let field = MarkerField(play: play, shown: ShownMarkers(own: mapLayers, focus: nil, data: data), hideFound: false)
+    let expected = mapLayers.compactMap { data.points[$0]?.count }.reduce(0, +)
+    for zoom in MapZoom.steps {
+        var total = 0, groups = 0
+        field.forEach(in: CGRect(x: 0, y: 0, width: 1, height: 1), zoom: zoom) { node in
+            groups += 1
+            total += Int(node.count)
+        }
+        check(total == expected && groups > 0, "map clustering at zoom \(zoom) keeps \(total) points in \(groups) groups")
+    }
 }

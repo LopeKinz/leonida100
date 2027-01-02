@@ -34,13 +34,12 @@ struct ShownMarkers: Sendable {
 
     init(own: Set<String>, focus: MapFocus?, data: GameData) {
         switch focus {
-        case .stops(let ids, _):
-            if ids.count == 1 {
-                layers = own
-            } else {
-                for id in ids {
-                    if let marker = data.marker(id) { single[marker.layer.key, default: []].insert(id) }
-                }
+        case .stops(let ids, _) where ids.count == 1:
+            // MapModel draws the one focused pin without clustering it.
+            break
+        case .stops(let ids, _), .trip(let ids, _), .tripPreview(let ids, _):
+            for id in ids {
+                if let marker = data.marker(id) { single[marker.layer.key, default: []].insert(id) }
             }
         case .category(let id):
             layers = Set((data.map?.layers ?? []).filter { $0.category == id }.map(\.key))
@@ -147,7 +146,10 @@ struct MarkerField: Sendable {
         }
         var next = [Int32](repeating: -1, count: nodes.count), levels: [CellIndex<Node>] = []
         for zoom in MapZoom.steps.reversed() {
-            let radius = (zoom >= 14 ? 32 : 44) / MapZoom.scale(zoom)
+            // Leave room for place names and four-digit totals at the state view.
+            // Close-up pins still split apart at the same zoom as before.
+            let spacing: Double = zoom >= 14 ? 32 : 44 + max(0, 11 - zoom) * 20
+            let radius = spacing / MapZoom.scale(zoom)
             // The second round joins clusters whose middles moved together in the first.
             for _ in 0..<2 { nodes = Self.merged(nodes, radius: radius, next: &next) }
             levels.append(CellIndex(nodes, x: \.x, y: \.y))

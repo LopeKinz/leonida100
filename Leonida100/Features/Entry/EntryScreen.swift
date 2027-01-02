@@ -11,16 +11,14 @@ struct EntryScreen: View {
         let play = progress.play(data), outcome = play.outcome(item), isDone = outcome == .done
         let category = data.category(ofItem: item.id), places = EntryPlaces(item, data: data)
         let word = category?.isCollected == true ? ui("Found") : ui("Done")
+        let canGuide = category?.id == "optional" && play.isAvailable(item)
         DetailPage(title: item.title, hasHero: places.hasHero) {
             EntryHeader(data: data, item: item, category: category, places: places, outcome: outcome, doneWord: word)
         } content: {
+            if canGuide { questActions(play) }
             EntryDirections(item: item, places: places)
             if !isDone { EntryDeadline(data: data, item: item, isPast: play.isPast(item)) }
-            if category?.id == "optional" && play.isAvailable(item) {
-                MissionGuideButton(id: item.id) { progress.startMission(item, data: data) }
-                    .padding(.horizontal, Space.margin)
-                    .padding(.top, 16)
-            }
+            if canGuide || isDone { GuideCodes(codes: item.guideCodes ?? []) }
             if let timing = item.timing, !isDone, !play.isGone(item) {
                 Label(timing, systemImage: "hourglass")
                     .font(.callout.weight(.medium)).foregroundStyle(.caution)
@@ -51,12 +49,40 @@ struct EntryScreen: View {
             .padding(.horizontal, Space.margin)
             .padding(.top, 20)
         } actions: {
-            EntryActions(word: word, outcome: outcome, isClosed: play.isClosed(item), press: { progress.press(item, data: data) },
-                         miss: play.canBeMissed(item) ? { progress.miss(item) } : nil,
-                         showMap: places.count > 0 ? { router.showOnMap(.item(item.id)) } : nil)
+            if canGuide {
+                MissionGuideButton(id: item.id) { progress.startMission(item, data: data) }
+                if places.count > 0 {
+                    GlassButton(title: ui("Show on map"), symbol: "map.fill", size: 54) { router.showOnMap(.item(item.id)) }
+                }
+            } else {
+                EntryActions(word: word, outcome: outcome, isClosed: play.isClosed(item), press: { progress.press(item, data: data) },
+                             miss: play.canBeMissed(item) ? { progress.miss(item) } : nil,
+                             showMap: places.count > 0 ? { router.showOnMap(.item(item.id)) } : nil)
+            }
         } tools: {
             ReportMenu(name: item.title, id: item.id)
         }
+    }
+
+    private func questActions(_ play: Playthrough) -> some View {
+        HStack(spacing: 20) {
+            Button {
+                progress.tick(item, data: data)
+                router.returnAfterCompleting(item.id, progress: progress)
+            } label: {
+                Label("Mark done", systemImage: "checkmark").foregroundStyle(.go).frame(minHeight: 44)
+            }
+            if play.canBeMissed(item) {
+                Button { progress.miss(item) } label: {
+                    Label("Missed", systemImage: "xmark").foregroundStyle(.inkSecondary).frame(minHeight: 44)
+                }
+                .accessibilityLabel("Mark as missed")
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .buttonStyle(.row)
+        .padding(.horizontal, Space.margin)
+        .padding(.top, 8)
     }
 
     private func preview(_ places: EntryPlaces) -> some View {

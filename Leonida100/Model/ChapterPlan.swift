@@ -28,8 +28,46 @@ extension Playthrough {
                 guard let category = data.category(ofItem: item.id) else { return false }
                 return !isComplete(category) && !recommendable(item) && after.recommendable(item)
             }
-            return ChapterPlan.Option(mission: mission, lost: lost(byStarting: mission).count, opens: opens.count)
+            let lost = lost(byStarting: mission).filter { !$0.isDuringMission }
+            return ChapterPlan.Option(mission: mission, lost: lost.count, opens: opens.count)
         }.sorted { ($0.lost, -$0.opens, $0.mission.number) < ($1.lost, -$1.opens, $1.mission.number) }
+    }
+
+    enum NextStep {
+        case guide
+        case trip(ChapterTrip)
+        case before(Deadline, Mission)
+        case story(ChapterPlan.Option)
+        case checklist(ChecklistCategory)
+        case trophies
+        case complete
+    }
+
+    /// Home and Ask follow the same order. A scheduled deadline alone does not mean
+    /// the task is playable yet, especially in a chain of optional jobs.
+    var nextStep: NextStep {
+        if activeMission != nil || activeQuest != nil { return .guide }
+        if canRoam, !profile.tripIDs.isEmpty {
+            let trip = ChapterTrip(play: self)
+            if !trip.remaining.isEmpty { return .trip(trip) }
+        }
+        if let option = missionOptions.first {
+            if canRoam, option.lost > 0 {
+                let closing = Set(lost(byStarting: option.mission).map(\.id))
+                if let task = deadlines.first(where: { !$0.isDuringMission && closing.contains($0.id) }) {
+                    return .before(task, option.mission)
+                }
+            }
+            return .story(option)
+        }
+        if !isFinished {
+            let open = openActivities + (openSideQuests.isEmpty ? [] : [data.category("optional")].compactMap { $0 })
+            if let category = open.filter({ !isComplete($0) }).max(by: { fraction($0) < fraction($1) })
+                ?? data.checklist.categories.first(where: { !isComplete($0) }) {
+                return .checklist(category)
+            }
+        }
+        return earnedTrophies < data.trophies.trophies.count ? .trophies : .complete
     }
 }
 
@@ -43,9 +81,11 @@ struct ChapterPlan {
         var explanation: String {
             switch (lost, opens) {
             case (0, 0): return ui("No open deadline is linked to this mission.")
+            case (0, 1): return ui("Unlocks one more activity without closing any open tasks.")
+            case (1, 0): return ui("Check one open task before starting.")
             case (0, let n): return ui("Opens %lld entries without closing any open tasks.", n)
             case (let n, 0): return ui("Check %lld open tasks before starting.", n)
-            default: return ui("Check %lld open tasks first. Unlocks %lld entries.", lost, opens)
+            default: return ui("Check first · %lld. Newly available · %lld.", lost, opens)
             }
         }
     }
@@ -247,7 +287,14 @@ struct ChapterTrip {
     }
 
     var progressText: String {
-        remaining.isEmpty ? ui("Trip complete") : ui("%lld of %lld stops left", remaining.count, ids.count)
+        if remaining.isEmpty { return ui("Trip complete") }
+        return remaining.count == 1 ? ui("One stop left") : ui("%lld of %lld stops left", remaining.count, ids.count)
+    }
+
+    /// Keep a completed stop's number stable, including when reading the map aloud.
+    func positionText(of id: String) -> String? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        return ui("Stop %lld of %lld", index + 1, ids.count)
     }
 
     func next(after id: String?) -> String? {

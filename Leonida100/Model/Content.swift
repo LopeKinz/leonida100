@@ -225,6 +225,8 @@ struct Missable: Decodable, Identifiable, Sendable {
     let deadline: String
     /// Story mission that ends the chance; nil when it is not tied to one.
     let before: String?
+    /// A pickup inside this mission, available until it ends.
+    let missionPickup: String?
     let alsoBefore: [String]?
     let unlockedBy: String?
     let resolvedBy: String?
@@ -491,5 +493,12 @@ extension MapPoint {
 
     var safeCodeSummary: String {
         code.map { safeCodeLabel + " · " + $0 } ?? safeCodeLabel
+    }
+
+    /// Only actual combinations can be copied. Nearby hint codes can belong to a different door.
+    func codeOptions(personal: String?) -> [String] {
+        let listed = code?.components(separatedBy: " / ") ?? []
+        var seen = Set<String>()
+        return ([personal].compactMap { $0 } + listed).filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 }

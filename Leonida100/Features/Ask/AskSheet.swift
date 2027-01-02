@@ -178,7 +178,7 @@ private struct AnswerView: View {
         if hasFailed || !assistant.isSummary || assistant.phase == .answering { return assistant.facts }
         guard assistant.phase == .done, !assistant.foundNothing else { return [] }
         var routes = Set<Route>()
-        let linked = assistant.facts.filter { $0.route.map { routes.insert($0).inserted } ?? false }
+        let linked = assistant.facts.filter { $0.tab != nil || $0.markerID != nil || ($0.route.map { routes.insert($0).inserted } ?? false) }
         let answer = ([assistant.headline] + assistant.steps).joined(separator: " ")
         let named = linked.filter { answer.localizedCaseInsensitiveContains($0.title) }
         return named.isEmpty ? Array(linked.prefix(3)) : named
@@ -196,6 +196,13 @@ private struct AnswerView: View {
                 if let id = fact.markerID {
                     Button { router.showOnMap(.stops([id], selected: id)) } label: { row(fact) }
                         .buttonStyle(.row)
+                } else if let tab = fact.tab {
+                    Button {
+                        router.sheet = nil
+                        router.paths[tab] = []
+                        router.select(tab)
+                    } label: { row(fact) }
+                    .buttonStyle(.row)
                 } else if let route = fact.route {
                     Button {
                         router.sheet = nil
@@ -218,7 +225,7 @@ private struct AnswerView: View {
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if fact.route != nil || fact.markerID != nil {
+            if fact.route != nil || fact.markerID != nil || fact.tab != nil {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.track).accessibilityHidden(true)
             }
         }

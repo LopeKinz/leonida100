@@ -1,6 +1,25 @@
 import Accessibility
 import SwiftUI
 
+struct GameDataSettings: View {
+    let data: GameData
+
+    var body: some View {
+        Form {
+            Group {
+                GameDataSection(data: data)
+                StorageSection()
+            }
+            .listRowBackground(Color.surface)
+            .listRowSeparatorTint(.hairline)
+        }
+        .foregroundStyle(.ink)
+        .pageBackground()
+        .navigationTitle("Game data and storage")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// Version of the game data and the way to a newer one.
 struct GameDataSection: View {
     let data: GameData
@@ -46,20 +65,30 @@ struct GameDataSection: View {
 
 struct StorageSection: View {
     @State private var size: Int?
+    @State private var confirmClear = false
+    @State private var clearing = false
 
     var body: some View {
         let isEmpty = (size ?? 0) == 0
         Section {
             LabeledContent("Saved map areas", value: text)
                 .task { await measure() }
-            Button("Clear saved map areas") {
-                Task {
-                    await TileStore.clearAll()
-                    await measure()
+            Button("Clear saved map areas", role: .destructive) { confirmClear = true }
+                .foregroundStyle(isEmpty || clearing ? Color.inkTertiary : .caution)
+                .disabled(isEmpty || clearing)
+                .alert("Clear saved map areas?", isPresented: $confirmClear) {
+                    Button("Clear saved map areas", role: .destructive) {
+                        clearing = true
+                        Task {
+                            await TileStore.clearAll()
+                            await measure()
+                            clearing = false
+                        }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("You’ll need an internet connection to reload these areas. Your progress and saved places stay.")
                 }
-            }
-            .foregroundStyle(isEmpty ? Color.inkTertiary : .go)
-            .disabled(isEmpty)
         } header: {
             SettingsHeader(ui("Storage"))
         } footer: {

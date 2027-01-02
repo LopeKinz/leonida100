@@ -2,6 +2,7 @@ import SwiftUI
 
 enum AppSheet: Hashable, Identifiable {
     case playthroughs
+    case backups
     case ask
     /// "Where are you in the story?"
     case position
@@ -30,9 +31,13 @@ final class Router {
         tab = .map
     }
 
-    /// Tapping the current tab again goes back to its first page, then to the top of it.
+    /// Home is always a way out, even after jumping from a guide to the map.
     func select(_ new: AppTab) {
-        if new != tab {
+        if new == .now {
+            paths[new] = []
+            tab = new
+            scrollToTop[new, default: 0] += 1
+        } else if new != tab {
             tab = new
         } else if paths[new]?.isEmpty == false {
             paths[new] = []
@@ -43,6 +48,16 @@ final class Router {
 
     func path(_ tab: AppTab) -> Binding<[Route]> {
         Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+    }
+
+    /// A mission or map selection opened for one playthrough cannot be reused for another.
+    /// Keep a presented settings or backup sheet alive to finish showing its result.
+    func changedPlaythrough() {
+        paths = [:]
+        mapFocus = nil
+        tab = .now
+        scrollToTop = [:]
+        UserDefaults.standard.removeObject(forKey: Self.key)
     }
 
     // MARK: - Relaunch
