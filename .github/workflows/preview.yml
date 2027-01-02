@@ -1,11 +1,9 @@
 # Pictures of the app in the simulator. Publishes nothing: the result is an artifact to look at.
-# Start it by hand or by pushing to the branch "preview".
+# Run the full iPhone walkthrough only when it is requested in GitHub Actions.
 name: Preview in the simulator
 
 on:
   workflow_dispatch:
-  push:
-    branches: [preview]
 
 permissions:
   contents: read
