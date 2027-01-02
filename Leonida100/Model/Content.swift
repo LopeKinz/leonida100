@@ -103,6 +103,7 @@ struct MovedMarker: Decodable, Sendable {
 struct Item: Decodable, Identifiable, Sendable {
     let id: String
     let title: String
+    let parts: [MissionPart]?
     /// What the list is grouped by (gang, vehicle class, contact); nil = grouped by area.
     let group: String?
     /// What it is, e.g. "Pawn shop" or "Rare".
@@ -181,6 +182,33 @@ struct CodeReport: Decodable, Sendable, Identifiable {
     let sources: [String]
 }
 
+/// A point where the player can leave a story thread and return later.
+/// A wait belongs to the part *after* the break. IDs stay stable across translations.
+struct MissionPart: Decodable, Identifiable, Sendable {
+    struct Path: Decodable, Identifiable, Sendable {
+        let id: String
+        let title: String
+        let wait: String?
+        let trigger: String?
+    }
+
+    let id: String
+    let title: String
+    let trigger: String
+    let character: String?
+    let wait: String?
+    let requires: [String]?
+    /// What happened at the end of the preceding part determines when this one opens.
+    let question: String?
+    let paths: [Path]?
+    /// False for phone tasks and preparation before the mission's location becomes relevant.
+    let usesMissionStart: Bool?
+    /// An optional activity worth checking during this particular break.
+    let waitingActivity: String?
+    let guidePoints: [String]?
+    let trivia: [String]?
+}
+
 struct Mission: Decodable, Identifiable, Sendable {
     let number: Int
     let id: String
@@ -195,6 +223,15 @@ struct Mission: Decodable, Identifiable, Sendable {
     /// How it starts: call, text, marker, auto or time.
     let triggerType: String?
     let wait: String?
+    let parts: [MissionPart]?
+    /// The rest of the story thread can be optional and have its own deadline.
+    let continuation: String?
+    struct AfterPart: Decodable, Sendable {
+        let mission: String
+        let part: String
+    }
+    /// One parallel thread may start while the earlier mission still has unfinished parts.
+    let afterPart: AfterPart?
     let needs: String?
     let description: String?
     let rewards: [String]?

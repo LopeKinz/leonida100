@@ -11,7 +11,7 @@ optimization=-Onone
 for option in "$@"; do
     if [[ "$option" == --all-paths ]]; then optimization=-O; fi
 done
-swiftc -swift-version 5 -whole-module-optimization "$optimization" Leonida100/Model/{Language,Content,GameData,Glitches,ChapterPlan,PlayerGoal,CodeBook,MissionGuide,Playthrough,ProgressStore,StoryRoute}.swift Leonida100/Features/Progress/CategoryLister.swift \
+swiftc -swift-version 5 -whole-module-optimization "$optimization" Leonida100/Model/{Language,Content,GameData,Glitches,ChapterPlan,PlayerGoal,CodeBook,MissionGuide,MissionParts,Playthrough,ProgressStore,StoryRoute}.swift Leonida100/Features/Progress/CategoryLister.swift \
     Leonida100/App/Routes.swift Leonida100/Map/{MarkerField,MapOverview}.swift Leonida100/Features/{Ask/AskFacts,Search/SearchIndex,Trophies/TrophyState}.swift \
     tools/logic/*.swift -o "$OUT/logic.exe"
 if [[ " $* " == *" --both-languages "* ]]; then

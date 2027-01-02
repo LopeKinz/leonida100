@@ -35,19 +35,22 @@ struct MissionGuide {
 
     init?(_ play: Playthrough) {
         let data = play.data
+        let stage = play.activeStage
+        let partPins = stage?.part?.guidePoints ?? []
         if let m = play.activeMission {
             name = m.name
             codes = m.guideCodes ?? []
-            facts = m.trivia ?? []
-            linked = (m.guidePoints ?? []).compactMap(data.marker)
+            facts = stage?.part?.trivia ?? m.trivia ?? []
+            let shared = stage?.usesMissionStart == false ? [] : m.guidePoints ?? []
+            linked = (partPins + shared.filter { !partPins.contains($0) }).compactMap(data.marker)
             checks = play.guideChecks(m)
             openHints = (m.missables ?? []).filter { play.outcome(ofHint: m.hintID($0)) == .open }.map { data.text($0) }
-            start = m.location
+            start = stage?.usesMissionStart == false ? nil : m.location
         } else if let quest = play.activeQuest {
             name = quest.title
             codes = quest.guideCodes ?? []
-            facts = quest.trivia ?? []
-            linked = (quest.guidePoints ?? []).compactMap(data.marker)
+            facts = stage?.part?.trivia ?? quest.trivia ?? []
+            linked = (partPins + (quest.guidePoints ?? []).filter { !partPins.contains($0) }).compactMap(data.marker)
             checks = []
             openHints = []
             start = data.markers(of: quest).first.map { MapSpot(x: $0.point.x, y: $0.point.y, label: quest.location ?? quest.title) }

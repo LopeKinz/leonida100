@@ -49,9 +49,9 @@ A free, unofficial iPhone app for GTA 6 on PS5 and Xbox, from first mission to l
 
 ## Deutsch und Englisch
 
-**Update auf 2.5.1** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
+**Update auf 2.6** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
 
-Die [Kurzanleitung zu 2.5](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.5.html) erklärt auf Deutsch und Englisch, wie du deine nächste Aufgabe findest, eine Tour zur Mission planst und Hinweise aufrufst. Sie funktioniert nach dem Herunterladen offline.
+Die [Kurzanleitung zu 2.6](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.6.html) erklärt auf Deutsch und Englisch, wie du deine nächste Aufgabe findest, eine Tour zur Mission planst und Hinweise aufrufst. Sie funktioniert nach dem Herunterladen offline.
 
 Die [bebilderte Kurzanleitung zu 2.3](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.3.html) zeigt die frühere Oberfläche auf Deutsch und Englisch. Speichere die HTML-Datei und öffne sie im Browser. Der Rundgang enthält Beispiele aus Kapitel 1.
 
@@ -64,7 +64,7 @@ Bei einer kostenlosen persönlichen Signatur kann nach sieben Tagen eine neue Si
 
 </details>
 
-Leonida enthält 91 Storymissionen, 93 Nebenjobs und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
+Leonida enthält 91 Storymissionen, 94 optionale Einträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
 
 ### Erste Schritte
 
@@ -92,6 +92,12 @@ Der Backup-Verlauf zeigt die letzten acht Sicherungen, die neueste zuerst. Prüf
 
 Die [Kapitelübersicht](https://github.com/LopeKinz/leonida100-data/blob/main/research/GTA-VI-Spielguide.md) und der [zweisprachige Offline-Guide](https://github.com/LopeKinz/leonida100-data/raw/refs/heads/main/research/Leonida-Guide.html) enthalten Spoiler. Speichere die HTML-Datei und öffne sie im Browser.
 
+### Eine Mission geht später weiter
+
+Wähle **Start → Mission wählen → Spiele ich gerade**, dann den Namen und deinen aktuellen Teil. Auf einem neuen Spielstand heißt die Auswahl **Mission auswählen**. Im Guide hält **Hier pausieren** den Grund für die Unterbrechung fest. **Start** zeigt, was noch fehlt und welche Aufgaben du inzwischen erledigen kannst. Öffne den pausierten Teil und tippe auf **Jetzt spielbar · Fortsetzen**, sobald der Auftrag im Spiel erscheint.
+
+Leonida kennt 27 Abschnitte in zwölf Missionen. Bei [**Dubiose Herkunft**](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Dubiose-Herkunft-DE-EN.html) zählt der erste Besuch für die Story. Die beiden freiwilligen Teile bleiben separat offen. Deine Antwort zur Statue und später im Motel ändert den nächsten Schritt. Frage zum Beispiel „Warum ruft Halifax nicht an?“. Das Training am Tresor in **Safeword** ist eine Erinnerung und erhöht den Zähler für Nebenjobs nicht. Alle Zwischenstände bleiben im jeweiligen Spielstand und seinen Backups.
+
 ### Glitches und Lösungen
 
 **Suche → Glitches & Lösungen → Neueste Tricks** sortiert Anleitungen nach dem Datum der Quelle. Über das Filtermenü findest du **Geld & Beute**, **Fahrzeuge** und **Waffen & Ausrüstung**. Behobene, umstrittene und für diesen Spielstand erfolglose Tricks bleiben aus diesen Vorschlägen heraus. Frag zum Beispiel „Was sind die neuesten Geld-Glitches?“ oder „Welche Tricks funktionieren noch?“. Das Datum bezieht sich auf die Veröffentlichung. Dein Spiel kann sich je nach Patch anders verhalten.
@@ -104,13 +110,19 @@ Die Hinweise aktualisieren sich mit den Kartendaten. Ziehe die Liste zum Prüfen
 
 ## First steps
 
-[Download the 2.5 quick guide](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.5.html) for offline instructions in English and German.
+[Download the 2.6 quick guide](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.6.html) for offline instructions in English and German.
 
 1. On **Home**, start the Prologue, open a Leonida backup or tap **Choose a mission** and search by name or number. **Playing now** opens the guide. **Last finished** checks off that mission and its prerequisites. Review the changes before saving.
 2. Tap **Goal** to preview your next step. **Make the most of this chapter** prioritizes time-sensitive jobs and their prerequisites. **Reach 100%** favors nearly finished categories and tasks that count twice. **Follow the story** picks an available mission that keeps options open.
 3. Follow the recommendation on **Home**. A guide, a trip in progress and urgent warnings take priority. Use **Later** for a side quest or **Another category** for a checklist suggestion. Bring them back under **Goal**, or wait until the chapter changes.
 
 Leonida reads your Leonida playthroughs and backups locally. Check things off as you play on your console. To switch languages, tap the gear on **Home** (**Start**) and select **English** or **Deutsch**. New content without a translation falls back to English.
+
+### When a mission continues later
+
+Choose **Home → Change mission → Playing now**, then pick your mission and current part. Use **Choose a mission** on a new playthrough. Tap **Pause here** in a guide to record why you stopped. **Home** shows the missing condition and other things you can do. When the objective appears in the game, reopen the paused part and tap **Playable now · Resume**.
+
+Leonida tracks 27 steps across 12 missions. The first visit in [**Dubious Provenance**](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Dubiose-Herkunft-DE-EN.html) counts for the story. Two optional follow-ups remain open. Your answers about the statue and the motel change the next instruction. Try asking “Why isn’t Halifax calling?” The practice safe in **Safe Word** is a reminder and earns no extra credit. Bookmarks stay with each playthrough and its backups.
 
 ### Glitches and fixes
 
@@ -122,7 +134,7 @@ Reports arrive with regular map updates. Pull down to refresh the list. **Patche
 
 ## What it does
 
-Leonida covers 35 checklist categories, 91 story missions, 93 side quests and 55 trophies (achievements on Xbox). The [offline guide for 2.3](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.3.html) shows the previous interface. Open it in a browser and select **EN**. The examples include early Chapter 1 spoilers.
+Leonida covers 35 checklist categories, 91 story missions, 94 optional entries and 55 trophies (achievements on Xbox). The [offline guide for 2.3](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.3.html) shows the previous interface. Open it in a browser and select **EN**. The examples include early Chapter 1 spoilers.
 
 - **In a mission.** Tap **Start mission guide** on an available mission or side quest. Follow the next open code or pickup, review one-time opportunities under **Before you finish** and check **Around the start** for optional places within 300 m. A location may be there for directions only. **Stop guide** leaves the mission open. Use **Complete mission** once you finish in the game.
 - **Chapter plan.** In free roam, open **Chapter plan → Customize trip**. Start from the last find you checked on the game map or pick another location. Look nearby or choose an available mission as your **Destination**. **Max detour** limits the extra straight-line distance for all stops combined. Set a limit of 3, 6 or 12 stops and focus on 100%, codes, Easter eggs or saved places. **Home → Resume trip** continues the route. A new chapter clears the route and last starting point while keeping your finds and saved places.

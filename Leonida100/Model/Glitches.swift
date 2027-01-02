@@ -214,7 +214,7 @@ extension Playthrough {
     /// street must never change a mission recommendation or inherit its spoiler state.
     var glitchSuggestions: [GlitchSuggestion] {
         let active = activeMission?.id ?? activeQuest?.id
-        let guidePins = Set(activeMission?.guidePoints ?? activeQuest?.guidePoints ?? [])
+        let guidePins = Set((activeMission?.guidePoints ?? activeQuest?.guidePoints ?? []) + (activeStage?.part?.guidePoints ?? []))
         let trip = ChapterTrip(play: self)
         let stops = canRoam ? Set(trip.remaining) : []
         let goals = Set(stops.compactMap { trip.goals[$0] ?? data.entry(ofMarker: $0)?.id })

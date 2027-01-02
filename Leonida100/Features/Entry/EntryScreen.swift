@@ -11,11 +11,13 @@ struct EntryScreen: View {
         let play = progress.play(data), outcome = play.outcome(item), isDone = outcome == .done
         let category = data.category(ofItem: item.id), places = EntryPlaces(item, data: data)
         let word = category?.isCollected == true ? ui("Found") : ui("Done")
-        let canGuide = category?.id == "optional" && play.isAvailable(item)
+        let stage = play.stage(for: item.id)
+        let canGuide = category?.id == "optional" && (play.isAvailable(item) || play.canResume(item.id))
         DetailPage(title: item.title, hasHero: places.hasHero) {
             EntryHeader(data: data, item: item, category: category, places: places, outcome: outcome, doneWord: word)
         } content: {
-            if canGuide { questActions(play) }
+            if canGuide, let stage { MissionPartPanel(play: play, stage: stage) }
+            if canGuide { questActions(play, canFinish: stage?.hasNext != true && stage?.isWaiting != true) }
             EntryDirections(item: item, places: places)
             if !isDone { EntryDeadline(data: data, item: item, isPast: play.isPast(item)) }
             if isDone || play.isReachable(item) {
@@ -67,13 +69,15 @@ struct EntryScreen: View {
         }
     }
 
-    private func questActions(_ play: Playthrough) -> some View {
+    private func questActions(_ play: Playthrough, canFinish: Bool) -> some View {
         HStack(spacing: 20) {
-            Button {
-                progress.tick(item, data: data)
-                router.returnAfterCompleting(item.id, progress: progress)
-            } label: {
-                Label("Mark done", systemImage: "checkmark").foregroundStyle(.go).frame(minHeight: 44)
+            if canFinish {
+                Button {
+                    progress.tick(item, data: data)
+                    router.returnAfterCompleting(item.id, progress: progress)
+                } label: {
+                    Label("Mark done", systemImage: "checkmark").foregroundStyle(.go).frame(minHeight: 44)
+                }
             }
             if play.canBeMissed(item) {
                 Button { progress.miss(item) } label: {

@@ -83,6 +83,7 @@ extension Playthrough {
     /// One tap from the free map. Do not invent a location if only written instructions exist.
     var nextDestination: Destination {
         switch nextStep {
+        case .waiting(let stage): return .details(stage.route)
         case .guide:
             if let guide = MissionGuide(self) {
                 if let pin = guide.focus?.point.id {
@@ -90,6 +91,7 @@ extension Playthrough {
                 }
                 if !guide.linked.isEmpty { return .details(.missionGuide) }
             }
+            if activeStage?.usesMissionStart == false { return .details(.missionGuide) }
             if let mission = activeMission, let focus = data.mapFocus(mission) { return .map(focus) }
             if let quest = activeQuest, !data.markers(of: quest).isEmpty { return .map(.item(quest.id)) }
             return .details(.missionGuide)
@@ -98,6 +100,7 @@ extension Playthrough {
         case .before(let task, _):
             return task.mapFocus(data).map(Destination.map) ?? .details(task.route)
         case .story(let option):
+            if stage(for: option.id)?.usesMissionStart == false { return .details(.mission(option.id)) }
             return data.mapFocus(option.mission).map(Destination.map) ?? .details(.mission(option.id))
         case .activity(let target):
             return target.mapFocus.map(Destination.map) ?? .details(target.route)

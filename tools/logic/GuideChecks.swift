@@ -13,7 +13,10 @@ func testGuidePaths(_ en: GameData, german de: GameData) {
               first.linked.compactMap(\.point.id) == second.linked.compactMap(\.point.id),
               a.nextDestination == b.nextDestination else { return false }
         let linked = Set(first.linked.compactMap(\.point.id))
-        if let mission = a.activeMission, linked != Set(mission.guidePoints ?? []) { return false }
+        if let mission = a.activeMission {
+            let parent = a.activeStage?.usesMissionStart == false ? [] : mission.guidePoints ?? []
+            if linked != Set(parent + (a.activeStage?.part?.guidePoints ?? [])) { return false }
+        }
         return [first, second].allSatisfy { guide in
             guide.nearby.flatMap(\.markers).allSatisfy { !linked.contains($0.point.id ?? "") }
         }

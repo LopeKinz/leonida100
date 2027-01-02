@@ -51,7 +51,11 @@ extension Playthrough {
 
     /// An actual deadline or an explicitly started journey takes priority over this preference.
     var suggestedActivity: ActivitySuggestion? {
-        guard profile.playGoal != .story, canRoam, !isFinished else { return nil }
+        guard canRoam, !isFinished else { return nil }
+        if profile.playGoal == .story {
+            guard !profile.missionStages.isEmpty, nextMissions.isEmpty, !waitingMissions.isEmpty else { return nil }
+            return chapterJob ?? checklistGoal
+        }
         if profile.playGoal == .chapter, let job = chapterJob { return job }
         return checklistGoal
     }
@@ -195,6 +199,7 @@ extension Playthrough {
     /// Show the very same action in a goal or backup preview, without changing the active save.
     var nextTitle: String {
         switch nextStep {
+        case .waiting(let stage): return stage.name + " · " + stage.status
         case .guide: return activeMission?.name ?? activeQuest?.title ?? ui("Continue guide")
         case .trip(let trip):
             if let id = trip.remaining.first, let pin = data.marker(id) {

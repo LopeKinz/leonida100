@@ -77,10 +77,79 @@ struct PlaythroughsSheet: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(progress.activeName).font(.headline)
             Text(ui("%@, %lld%%", chapter, play.percentDone)).font(.subheadline).monospacedDigit().foregroundStyle(.inkSecondary)
+            if let mission = play.settingsMissionSummary {
+                Text(mission).font(.subheadline).foregroundStyle(.ink)
+            }
             Text("Manage playthroughs").font(.subheadline.weight(.semibold)).foregroundStyle(.go)
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension Playthrough {
+    var settingsGuideName: String? {
+        if let stage = activeStage, stage.hasParts { return stage.name + " · " + stage.partLabel }
+        return activeMission?.name ?? activeQuest?.title
+    }
+
+    /// Closing a guide keeps the current part, even without a wait reason.
+    fileprivate var settingsBookmarks: [MissionStage] {
+        let ready = profile.missionStages.keys.sorted().compactMap { id -> MissionStage? in
+            guard id != profile.activeMissionID, profile.missionStages[id]?.wait == nil,
+                  let saved = stage(for: id), !saved.isWaiting, canResume(id) else { return nil }
+            return saved
+        }
+        return waitingMissions + ready
+    }
+
+    fileprivate var settingsMissionSummary: String? {
+        if let active = settingsGuideName { return active }
+        let saved = settingsBookmarks
+        guard let first = saved.first else { return nil }
+        if saved.count > 1 { return SavedMissionProgress.title(for: saved) }
+        return first.name + " · " + first.status
+    }
+}
+
+/// Show the backup's own guide and locks, even when a different playthrough is active.
+struct SavedMissionProgress: View {
+    let play: Playthrough
+
+    nonisolated static func title(for saved: [MissionStage]) -> String {
+        saved.allSatisfy(\.isWaiting) ? ui("Paused missions · %lld", saved.count) : ui("Mission bookmarks") + " · \(saved.count)"
+    }
+
+    var body: some View {
+        if let guide = play.settingsGuideName {
+            LabeledContent(ui("Active mission")) {
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(guide)
+                    if let title = play.activeStage?.part?.title { Text(title).font(.footnote) }
+                }
+                .multilineTextAlignment(.trailing)
+            }
+        }
+        let saved = play.settingsBookmarks
+        if !saved.isEmpty {
+            DisclosureGroup(Self.title(for: saved)) {
+                ForEach(saved) { stage in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(stage.name).font(.subheadline.weight(.semibold))
+                        if stage.hasParts {
+                            Text([stage.status, stage.blockedBy.isEmpty ? stage.part?.title : nil].compactMap { $0 }.joined(separator: " · "))
+                                .font(.subheadline)
+                        }
+                        if stage.isWaiting, let condition = stage.condition {
+                            Text(condition).font(.footnote).foregroundStyle(.inkSecondary)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .tint(.go)
+        }
     }
 }
 
@@ -198,7 +267,7 @@ private struct PlaythroughsSection: View {
         } header: {
             SettingsHeader(ui("Choose a playthrough"))
         } footer: {
-            SettingsNote(ui("Each playthrough has its own progress, saved glitches and test results."))
+            SettingsNote(ui("Each playthrough keeps its own mission parts, pauses, saved glitches and test results."))
         }
     }
 }
@@ -222,7 +291,7 @@ private struct PlaythroughDialogs: View {
                 Button("Delete", role: .destructive) { withAnimation(.snappy) { progress.delete(profile.id) } }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("This deletes the playthrough, including safe codes, saved places and glitch marks. A backup is made first.")
+                Text(ui("This deletes the playthrough, including mission progress, safe codes, saved places and glitch marks. A backup is made first."))
             }
         }
     }
@@ -243,7 +312,9 @@ private struct PlaythroughRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let percent = Playthrough(data: data, profile: profile).percentDone
+        let play = Playthrough(data: data, profile: profile)
+        let percent = play.percentDone
+        let mission = play.settingsMissionSummary
         let chapter = data.chapter(profile.currentChapter)?.label ?? ui("Chapter %lld", profile.currentChapter)
         let number = Text("\(percent)%").signFont(24).foregroundStyle(isActive ? Color.go : .ink).lineLimit(1).fixedSize()
         HStack(spacing: 8) {
@@ -255,6 +326,7 @@ private struct PlaythroughRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(.body.weight(.semibold)).foregroundStyle(.ink)
                         Text(chapter).font(.subheadline).foregroundStyle(.inkSecondary)
+                        if let mission { Text(mission).font(.footnote).foregroundStyle(.inkSecondary) }
                         if typeSize.isAccessibilitySize { number }
                     }
                     .multilineTextAlignment(.leading)
@@ -267,7 +339,7 @@ private struct PlaythroughRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(name)
-            .accessibilityValue("\(chapter), \(percent)%")
+            .accessibilityValue([chapter, "\(percent)%", mission].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(.default, select)
             Menu {
@@ -292,6 +364,7 @@ private struct StorySection: View {
 
     var body: some View {
         Section {
+            SavedMissionProgress(play: progress.play(data))
             Button { router.sheet = .position } label: { Label("Set your position in the story", systemImage: "location.north.fill") }
                 .foregroundStyle(.go)
             Menu {
@@ -333,7 +406,7 @@ private struct ResetSection: View {
     var body: some View {
         let profile = progress.active, name = progress.activeName
         let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.tripIDs.isEmpty
-            && profile.glitchMarks.isEmpty && profile.playGoal == .story && profile.later.isEmpty
+            && profile.missionStages.isEmpty && profile.glitchMarks.isEmpty && profile.playGoal == .story && profile.later.isEmpty
             && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }
@@ -343,7 +416,7 @@ private struct ResetSection: View {
                     Button("Reset", role: .destructive) { progress.reset() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("You’ll restart at the Prologue. This clears progress, saved places, the trip, safe codes and glitch marks for this playthrough. A backup is made first.")
+                    Text(ui("You’ll restart at the Prologue. This clears ticks, mission parts, pauses, saved places, the trip, safe codes and glitch marks for this playthrough. A backup is made first."))
                 }
         } footer: {
             SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", name))

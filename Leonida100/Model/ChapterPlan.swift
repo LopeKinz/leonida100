@@ -40,6 +40,7 @@ extension Playthrough {
 
     enum NextStep {
         case guide
+        case waiting(MissionStage)
         case trip(ChapterTrip)
         case before(Deadline, Mission)
         case story(ChapterPlan.Option)
@@ -65,6 +66,7 @@ extension Playthrough {
             if canRoam, option.lost > 0 {
                 let closing = Set(lost(byStarting: option.mission).map(\.id))
                 if let task = deadlines.first(where: { !$0.isDuringMission && closing.contains($0.id) }) {
+                    if let wait = waitingMissions.first(where: { $0.id == task.id }) { return .waiting(wait) }
                     return .before(task, option.mission)
                 }
             }
@@ -72,6 +74,7 @@ extension Playthrough {
             return .story(option)
         }
         if let target = suggestedActivity { return .activity(target) }
+        if let pending = waitingMissions.first { return .waiting(pending) }
         if !isFinished {
             let open = openActivities + (openSideQuests.isEmpty ? [] : [data.category("optional")].compactMap { $0 })
             if let category = open.filter({ !isComplete($0) }).max(by: { fraction($0) < fraction($1) })
@@ -144,7 +147,7 @@ struct ChapterPlan {
          radius: Double = 750, limit: Int = 12, missionID: String? = nil) {
         let data = play.data
         guard play.canRoam else { starts = []; start = nil; destinations = []; destination = nil; stops = []; goals = [:]; return }
-        destinations = play.nextMissions.filter { $0.location != nil }
+        destinations = play.nextMissions.filter(play.hasTripDestination)
         let mission = destinations.first { $0.id == missionID }
         destination = mission
         let end = mission?.location?.point, base = data.chapter(play.chapter)?.place
@@ -227,7 +230,7 @@ struct ChapterPlan {
             let number = deadline.id == mission?.id ? 0 : deadline.number
             return (number, stop.item.map { Playthrough.Deadline.quest($0).priority } ?? 0)
         }
-        let current = play.activeMission?.location ?? play.activeQuest.flatMap { quest in
+        let current = play.activeMission.flatMap { play.hasTripDestination($0) ? $0.location : nil } ?? play.activeQuest.flatMap { quest in
             origins.first { $0.label == quest.title }
         }
         func nearby(_ origin: MapSpot) -> [Stop] {
@@ -379,7 +382,7 @@ struct ChapterTrip {
         let pins = play.profile.tripIDs.filter { data.marker($0) != nil }
         ids = pins
         if let id = play.profile.tripMissionID, !pins.isEmpty, play.canRoam {
-            destination = play.nextMissions.first { $0.id == id && $0.location != nil }
+            destination = play.nextMissions.first { $0.id == id && play.hasTripDestination($0) }
         } else { destination = nil }
         let targets = play.profile.tripGoals.filter { id, goal in
             guard pins.contains(id), let marker = data.marker(id) else { return false }

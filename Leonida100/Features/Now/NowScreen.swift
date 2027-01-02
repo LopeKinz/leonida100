@@ -9,7 +9,7 @@ struct NowScreen: View {
     var body: some View {
         let play = progress.play(data)
         let step = play.nextStep
-        let fresh = play.chapter == 0 && play.storyDone == 0 && play.activeMission == nil
+        let fresh = play.chapter == 0 && play.storyDone == 0 && play.activeMission == nil && play.waitingMissions.isEmpty
         RootPage(tab: .now) {
             controls
             if progress.saveError != nil {
@@ -25,6 +25,9 @@ struct NowScreen: View {
                 if fresh, let first = data.missions.first {
                     welcome(first)
                 } else {
+                    if case .activity = step, !play.waitingMissions.isEmpty {
+                        Text("While you wait").font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary)
+                    }
                     action(step, play: play)
                 }
             }
@@ -92,6 +95,17 @@ struct NowScreen: View {
         switch step {
         case .guide:
             if let guide = MissionGuide(play) { ActiveGuidePanel(play: play, guide: guide) }
+        case .waiting(let stage):
+            Label(stage.status, systemImage: "hourglass").font(.headline).foregroundStyle(.caution)
+            Text(stage.name).signFont(stage.name.count > 23 ? 28 : 33).foregroundStyle(.ink)
+                .accessibilityAddTraits(.isHeader)
+            if let condition = stage.condition { Text(condition).foregroundStyle(.ink) }
+            if let job = data.item(stage.id), let end = data.mission(job.availableUntil) {
+                Label(Playthrough.Deadline.quest(job).timingLabel(before: end), systemImage: "exclamationmark.triangle")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
+            }
+            Button { router.open(stage.route) } label: { Label("Check next part", systemImage: "arrow.right") }
+                .buttonStyle(.primary).accessibilityIdentifier("now.checkPart")
         case .trip(let trip):
             if let id = trip.remaining.first, let pin = data.marker(id) {
                 Label("Next stop", systemImage: "location.north.fill").font(.headline).foregroundStyle(.go)
@@ -137,6 +151,7 @@ struct NowScreen: View {
         let missions = play.nextMissions
         let deadlines = play.deadlines
         VStack(spacing: 0) {
+            PartLinks(play: play, step: step)
             if case .before(_, let gate) = step {
                 HomeLink(title: ui("Then · %@", gate.name), detail: play.endsChapter(gate) ? ui("Save in a new slot first.") : ui("Next story mission"),
                          icon: "flag.fill", id: "now.nextStory") { router.open(.mission(gate.id)) }
@@ -167,6 +182,55 @@ struct NowScreen: View {
         }
         .padding(.horizontal, Space.margin)
         .padding(.top, 10)
+    }
+}
+
+private struct PartLinks: View {
+    let play: Playthrough
+    let step: Playthrough.NextStep
+    @Environment(Router.self) private var router
+
+    private var onScreen: String? {
+        switch step {
+        case .waiting(let stage): return stage.id
+        case .guide: return play.activeStage?.id
+        case .activity(let target): return target.id
+        case .before(let target, _): return target.id
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        let waiting = play.waitingMissions.filter { $0.id != onScreen }
+        if let first = waiting.first {
+            link(first)
+            if waiting.count > 1 {
+                DisclosureGroup(ui("More paused missions · %lld", waiting.count - 1)) {
+                    ForEach(waiting.dropFirst()) { stage in link(stage) }
+                }
+                .font(.subheadline.weight(.medium)).tint(.go).foregroundStyle(.ink)
+                .padding(.vertical, 12)
+            }
+        }
+        ForEach(play.preparations) { mission in
+            HomeLink(title: ui("Prepare · %@", mission.name), detail: mission.parts?.first?.title, icon: "list.number",
+                     id: "now.prepare." + mission.id) { router.open(.mission(mission.id)) }
+        }
+        // A save from before part tracking can already have the main tick and an open follow-up.
+        ForEach(play.data.missions(in: play.chapter)) { mission in
+            if let id = mission.continuation, play.isDone(mission.id), id != onScreen,
+               let job = play.data.item(id), play.isAvailable(job), let stage = play.stage(for: id) {
+                HomeLink(title: mission.name + " · " + stage.partLabel, detail: stage.condition ?? stage.part?.title,
+                         icon: "arrow.triangle.branch", id: "now.followUp." + id) { router.open(stage.route) }
+            }
+        }
+    }
+
+    private func link(_ stage: MissionStage) -> some View {
+        let parent = play.data.item(stage.id)?.unlockedBy.flatMap(play.data.mission)
+        let title = [parent?.name ?? stage.name, stage.hasParts ? stage.partLabel : nil].compactMap { $0 }.joined(separator: " · ")
+        return HomeLink(title: title, detail: stage.condition ?? stage.status, icon: "pause.circle",
+                        id: "now.waiting." + stage.id) { router.open(stage.route) }
     }
 }
 

@@ -8,8 +8,11 @@ struct MissionScreen: View {
 
     var body: some View {
         let play = progress.play(data), isDone = play.isDone(mission.id), isReady = play.isReady(mission)
-        let spot = data.map == nil ? nil : mission.location
-        let canGuide = !isDone && isReady && mission.chapter >= play.chapter
+        let stage = play.stage(for: mission.id)
+        let canGuide = play.canStartPart(mission)
+        let started = progress.active.missionStages[mission.id] != nil
+        let showPlace = isDone || (!canGuide && !started) || stage?.usesMissionStart != false
+        let spot = data.map == nil || !showPlace ? nil : mission.location
         DetailPage(title: mission.name, hasHero: spot != nil) {
             VStack(alignment: .leading, spacing: 0) {
                 if let spot { MissionHero(data: data, mission: mission, spot: spot) }
@@ -17,14 +20,20 @@ struct MissionScreen: View {
                     .padding(.top, spot == nil ? 12 : -34)
             }
         } content: {
-            MissionFacts(data: data, mission: mission, canGuide: canGuide,
+            if isDone { MissionContinuation(play: play, mission: mission) }
+            if let stage, !isDone, (stage.hasParts || stage.isWaiting), canGuide || started {
+                MissionPartPanel(play: play, stage: stage)
+            }
+            MissionFacts(data: data, mission: mission, character: isDone || (!canGuide && !started) ? mission.character : stage?.part?.character ?? mission.character,
+                         showsPlace: showPlace, canGuide: canGuide && stage?.hasNext != true && stage?.isWaiting != true,
+                         showsStart: isDone || (!canGuide && !started) || (stage?.hasParts != true && stage?.isWaiting != true),
                          needsSave: !isDone && !play.endsChapter(mission) && play.deservesBackupSave(mission))
                 .padding(.top, 12)
-            if !isDone && !isReady { PrerequisiteSection(play: play, mission: mission) }
-            if play.endsChapter(mission) || mission.loses?.isEmpty == false {
+            if !isDone && !isReady && !canGuide { PrerequisiteSection(play: play, mission: mission) }
+            if (isDone || stage?.hasNext != true) && (play.endsChapter(mission) || mission.loses?.isEmpty == false) {
                 NoReturnBand(mission: mission, chapter: data.chapter(mission.chapter), isDone: isDone).padding(.top, 16)
             }
-            if play.hasReached(mission) {
+            if play.hasReached(mission) || canGuide {
                 GlitchLinks(play: play, ids: [mission.id] + (mission.guidePoints ?? []), isCurrent: canGuide)
             }
             PreparationSection(data: data, mission: mission)
@@ -38,7 +47,7 @@ struct MissionScreen: View {
                 .padding(.horizontal, Space.margin)
                 .padding(.top, 14)
         } actions: {
-            MissionActions(data: data, mission: mission, canGuide: canGuide)
+            MissionActions(data: data, mission: mission, canGuide: canGuide, showsPlace: showPlace)
         } tools: {
             ReportMenu(name: mission.name, id: mission.id)
         }
@@ -67,10 +76,12 @@ struct MissionGuideButton: View {
     var body: some View {
         let active = progress.active.activeMissionID
         let isActive = active == id
+        let isPaused = progress.active.missionStages[id]?.wait != nil
         Button {
             if active != nil && !isActive { replacing = true } else { openGuide() }
         } label: {
-            Label(isActive ? ui("Continue guide") : ui("Start mission guide"), systemImage: isActive ? "book.fill" : "play.fill")
+            Label(isActive ? ui("Continue guide") : isPaused ? ui("Playable now · Resume") : ui("Start mission guide"),
+                  systemImage: isActive ? "book.fill" : "play.fill")
         }
         .buttonStyle(.primary)
         .accessibilityHint(isActive ? ui("Opens the current guide") : ui("Opens the guide without marking the mission as done"))
@@ -114,6 +125,14 @@ struct MissionFinishButton: View {
     @Environment(Router.self) private var router
     @State private var confirms = false
 
+    private var followUp: MissionPart? {
+        guard let id = mission.continuation, let quest = data.item(id),
+              progress.play(data).outcome(quest) == .open else { return nil }
+        return quest.parts?.first
+    }
+
+    private var question: String { followUp?.question ?? ui("Finish with open tasks?") }
+
     private var warning: String? {
         let play = progress.play(data)
         let names = play.lost(byStarting: mission).map(\.title)
@@ -129,22 +148,36 @@ struct MissionFinishButton: View {
         return paragraphs.isEmpty ? nil : paragraphs.joined(separator: "\n\n")
     }
 
-    private func finish() {
-        progress.tick(mission, data: data)
+    private func finish(pathID: String? = nil) {
+        progress.tick(mission, data: data, pathID: pathID)
+        if let id = mission.continuation, progress.active.activeMissionID == id, progress.active.checked.contains(mission.id) {
+            if router.paths[router.tab]?.last != .missionGuide { router.open(.missionGuide) }
+            return
+        }
         router.returnAfterCompleting(mission.id, progress: progress)
+        if let id = mission.continuation, progress.active.checked.contains(mission.id), progress.active.missionStages[id] != nil {
+            router.select(.now)
+        }
     }
 
     var body: some View {
         Button {
-            if warning == nil { finish() } else { confirms = true }
+            if warning == nil && followUp?.paths == nil { finish() } else { confirms = true }
         } label: {
             Label(title, systemImage: "checkmark").frame(minHeight: 44)
         }
-        .confirmationDialog("Finish with open tasks?", isPresented: $confirms, titleVisibility: .visible) {
-            Button("Complete mission") { finish() }
+        .confirmationDialog(question, isPresented: $confirms, titleVisibility: .visible) {
+            if let paths = followUp?.paths {
+                ForEach(paths) { path in
+                    Button(path.title) { finish(pathID: path.id) }
+                }
+                Button("Decide later") { finish() }
+            } else {
+                Button("Complete mission") { finish() }
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(warning ?? "")
+            Text(warning ?? ui("This part counts for the story. The rest is optional."))
         }
     }
 }
@@ -231,11 +264,14 @@ private struct MissionTitle: View {
 private struct MissionFacts: View {
     let data: GameData
     let mission: Mission
+    let character: String
+    let showsPlace: Bool
     let canGuide: Bool
+    let showsStart: Bool
     let needsSave: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var who: String { mission.character.replacingOccurrences(of: " & ", with: ui(" and ")) }
+    private var who: String { character.replacingOccurrences(of: " & ", with: ui(" and ")) }
 
     private var place: String {
         guard let area = mission.area, !mission.region.localizedCaseInsensitiveContains(area) else { return mission.region }
@@ -257,23 +293,25 @@ private struct MissionFacts: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
             layout {
                 HStack(spacing: 8) {
-                    CharacterDots(character: mission.character, size: 24)
+                    CharacterDots(character: character, size: 24)
                     Text(who).font(.body.weight(.semibold)).foregroundStyle(.ink)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("You play \(who)")
                 if canGuide {
-                    MissionFinishButton(data: data, mission: mission, title: ui("Mark done"))
+                    MissionFinishButton(data: data, mission: mission, title: mission.continuation == nil ? ui("Mark done") : ui("Part %lld done", 1))
                         .buttonStyle(.row)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.go)
                 }
             }
-            row("mappin.and.ellipse") { Text(place).placeFont(.body) }
-            row(startSymbol) { Text(mission.trigger) }
-            if let wait = mission.wait { row("hourglass") { Text(wait) } }
-            if let needs = mission.needs {
+            if showsPlace { row("mappin.and.ellipse") { Text(place).placeFont(.body) } }
+            if showsStart {
+                row(startSymbol) { Text(mission.trigger) }
+                if let wait = mission.wait { row("hourglass") { Text(wait) } }
+            }
+            if let needs = mission.needs, showsStart || canGuide {
                 row("key.fill") {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("You need").font(.footnote.weight(.medium)).foregroundStyle(.inkTertiary)
@@ -303,6 +341,7 @@ private struct MissionActions: View {
     let data: GameData
     let mission: Mission
     let canGuide: Bool
+    let showsPlace: Bool
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var asksForPath = false
@@ -317,13 +356,18 @@ private struct MissionActions: View {
                 .buttonStyle(.secondary)
             } else if canGuide {
                 MissionGuideButton(id: mission.id) { progress.startMission(mission, data: data) }
+            } else if let pending = play.waitingMissions.first(where: { $0.id == mission.id }),
+                      let required = pending.blockedBy.first {
+                Button { router.open(.mission(required.id)) } label: {
+                    Label(ui("Complete first · %@", required.name), systemImage: "arrow.right")
+                }.buttonStyle(.primary)
             } else {
                 Button { asksForPath = true } label: {
                     Label("Mark done", systemImage: "checkmark")
                 }
                 .buttonStyle(.secondary)
             }
-            if let focus = data.mapFocus(mission) {
+            if showsPlace, let focus = data.mapFocus(mission) {
                 GlassButton(title: mission.location == nil ? ui("Show the area on the map") : ui("Show on map"), symbol: "map.fill", size: 54) { router.showOnMap(focus) }
             }
         }

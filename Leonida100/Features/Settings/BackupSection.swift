@@ -130,6 +130,7 @@ private struct BackupComparison: View {
             metric(ui("Chapter"), before?.chapter, after.chapter)
             metric(ui("Progress"), before?.percentDone, after.percentDone, unit: "%")
             metric(ui("Missions"), before?.storyDone, after.storyDone)
+            SavedMissionProgress(play: after)
             if let before {
                 let opportunities = before.missedSince(change.profile)
                 if !opportunities.isEmpty {
@@ -159,8 +160,8 @@ private struct BackupComparison: View {
                     metric(ui("Marked glitches"), before?.profile.glitchMarks.count, after.profile.glitchMarks.count)
                 }
                 metric(ui("Open deadlines"), before?.deadlines.count, after.deadlines.count)
-                if let guide = after.activeMission?.name ?? after.activeQuest?.title {
-                    LabeledContent("Active mission", value: guide)
+                if !after.profile.missionStages.isEmpty || before?.profile.missionStages.isEmpty == false {
+                    metric(ui("Mission bookmarks"), before?.profile.missionStages.count, after.profile.missionStages.count)
                 }
             }
             Button { apply(change.id) } label: { Label("Open as a copy", systemImage: "doc.on.doc") }
@@ -184,11 +185,17 @@ private struct BackupComparison: View {
     }
 
     @ViewBuilder private func difference(_ change: ProgressStore.ImportPreview.Change, _ before: Playthrough, _ after: Playthrough) -> some View {
-        let codes = change.codeChanges, marks = change.glitchChanges, places = change.removedPlaces
-        if codes.replaced + codes.removed > 0 || marks.replaced + marks.removed > 0 || places > 0 || change.changesTrip {
+        let codes = change.codeChanges, marks = change.glitchChanges, parts = change.partChanges, places = change.removedPlaces
+        let closing = before.profile.activeMissionID == after.profile.activeMissionID ? nil : before.settingsGuideName
+        if codes.replaced + codes.removed > 0 || marks.replaced + marks.removed > 0 ||
+            parts.replaced + parts.removed > 0 || closing != nil || places > 0 || change.changesTrip {
             VStack(alignment: .leading, spacing: 5) {
                 Label("Only if you restore the full backup", systemImage: "exclamationmark.triangle.fill")
                     .fontWeight(.semibold).foregroundStyle(.caution)
+                if let closing { Text(ui("Current guide closes · %@", closing)) }
+                if parts.replaced + parts.removed > 0 {
+                    Text(ui("Mission bookmarks · %lld changed · %lld removed", parts.replaced, parts.removed))
+                }
                 if codes.replaced + codes.removed > 0 {
                     Text(ui("Personal codes · %lld replaced · %lld removed", codes.replaced, codes.removed))
                 }
