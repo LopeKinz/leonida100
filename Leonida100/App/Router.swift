@@ -2,6 +2,7 @@ import SwiftUI
 
 enum AppSheet: Hashable, Identifiable {
     case playthroughs
+    case backups
     case ask
     /// "Where are you in the story?"
     case position
@@ -47,6 +48,16 @@ final class Router {
 
     func path(_ tab: AppTab) -> Binding<[Route]> {
         Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+    }
+
+    /// A mission or map selection opened for one playthrough cannot be reused for another.
+    /// Keep a presented settings or backup sheet alive to finish showing its result.
+    func changedPlaythrough() {
+        paths = [:]
+        mapFocus = nil
+        tab = .now
+        scrollToTop = [:]
+        UserDefaults.standard.removeObject(forKey: Self.key)
     }
 
     // MARK: - Relaunch

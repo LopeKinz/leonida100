@@ -18,7 +18,7 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, English and Ger
 
 <video src="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc"></video>
 
-<p align="center"><sub>Starts muted. Shows missions up to early Chapter 2.<br>Not loading? <a href="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc">Open it here</a>. &emsp; <a href="https://github.com/user-attachments/assets/e24ba040-84da-4208-96fb-c4ca156bcb9c">Auf Deutsch ansehen</a></sub></p>
+<p align="center"><sub>Earlier interface. Starts muted and shows missions up to early Chapter 2.<br>Not loading? <a href="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc">Open it here</a>. &emsp; <a href="https://github.com/user-attachments/assets/e24ba040-84da-4208-96fb-c4ca156bcb9c">Auf Deutsch ansehen</a></sub></p>
 
 <p align="center">
   <img src="docs/now.webp" width="32%" alt="What’s next? The next mission, where it starts and a warning that it is a point of no return">
@@ -33,28 +33,29 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, English and Ger
 
 ## Deutsch und Englisch
 
-Version 2.2 enthält alle 91 Storymissionen, 93 Nebenaufträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
+Version 2.3 enthält alle 91 Storymissionen, 93 Nebenaufträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
 
-1. Unter **Jetzt** oben links den Spielstand öffnen. Unter **Einstellungen → Sprache** Deutsch oder Englisch wählen. Beim Wechsel bleiben Spielstand und Tour erhalten.
-2. Unter **Story-Stand festlegen** die letzte abgeschlossene oder die laufende Mission angeben. Die Vorschau zeigt, was sich ändert. Parallel verfügbare Missionen musst du nur abhaken, wenn du sie gespielt hast.
-3. **Missionsguide starten** hält die Mission unter **Jetzt** bereit. Frag zum Beispiel „Was verpasse ich vor Mission 20?“ oder „Welcher Code in meiner aktuellen Mission?“. Auch die englischen Originalnamen funktionieren in der deutschen Suche.
-4. Unter **Jetzt → Kapitelplan** Startpunkt, Umkreis und Schwerpunkt wählen. Die App plant dringende Ziele zuerst und sucht für die gewählten Stopps die kürzeste Reihenfolge nach Luftlinie. Die gestartete Tour behält ihre Reihenfolge. Überspringen setzt kein Häkchen.
-5. Unter **Suche → Safe-Codes** stehen Kombinationen mit ihrem jeweiligen Status. Eine eigene Kombination kannst du direkt beim Tresor speichern. Bei sprachabhängigen Passwörtern muss die App-Sprache zur Spielsprache passen.
-6. Unter **Automatische Backups** siehst du, in welcher Sicherung eine inzwischen verpasste Aktivität zuletzt offen war. **Als Kopie öffnen** erhält deinen jetzigen Stand. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI.
+1. **Start → Spielstand & Einstellungen** öffnet die Sprachwahl und die Backups. Beim Sprachwechsel bleiben Fortschritt und Tour erhalten.
+2. Beim ersten Öffnen wählst du **Mission auswählen**, **Mit dem Prolog starten** oder **Ich habe ein Leonida-Backup**. Später erreichst du die Auswahl über **Mission wählen**. Gib die laufende oder zuletzt beendete Mission an. Die App zeigt vorab, welche Häkchen sie setzt.
+3. Unter **Start** steht dein nächster Schritt. Wenn du noch eine Aufgabe vor der nächsten Storymission erledigen kannst, siehst du den Grund dafür. **Fragen** beantwortet zum Beispiel „Was verpasse ich vor Mission 20?“ oder „Welcher Code gehört zur aktuellen Mission?“.
+4. **Missionsguide starten** öffnet Codes, Funde und Tipps. Mit **Guide beenden** bleibst du an derselben Stelle. **Mission abschließen** setzt das Häkchen. Für andere Wege öffne **Story**.
+5. Unter **Start → Kapitelplan** wählst du Startpunkt, Umkreis und Schwerpunkt. **Tourvorschau** zeigt dir die Stopps. **Tour starten** merkt sich die Reihenfolge. Die App berücksichtigt Fristen und optimiert die Luftlinie. Überspringen setzt kein Häkchen.
+6. **Suche → Safe-Codes** findet Kombinationen, Hinweise und Missionscodes. Eigene Kombinationen speicherst du beim Tresor. Gleiche die App-Sprache bei sprachabhängigen Passwörtern an die Spielsprache an.
+7. Im **Backup-Verlauf** siehst du, in welcher Sicherung eine verpasste Aktivität zuletzt offen war. **Als Kopie öffnen** erhält deinen jetzigen Stand. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI.
 
-Select **Settings → Language → English** to switch back. The app reads your Leonida playthroughs and backups locally. It works independently of the console. New content without a translation falls back to English.
+Select **Home → Save and settings → English** to switch back. The app reads your Leonida playthroughs and backups locally. It works independently of the console. New content without a translation falls back to English.
 
 ## What it does
 
 Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story missions and the 55 trophies (achievements on Xbox).
 
-- **Your next step.** Pick the last completed mission or the one you are playing by name or number. Review prerequisite missions and deadlines before changing your progress. A parallel branch can remain open.
-- **In a mission.** Tap **Start mission guide** on Now, a ready mission or an open side quest. It stays pinned to your playthrough until you finish it or tap **Stop guide**. Mission codes, finds and tips are separate from optional places within 300 m of the starting pin.
+- **Your next step.** Home and Ask give you the same recommendation. Resume your active guide or trip first. Otherwise, check the most urgent task you can still do before advancing the story. You can always pick a different mission from Story.
+- **In a mission.** Tap **Start mission guide** on Home, a ready mission or an open side quest. It stays pinned to your playthrough until you finish it or tap **Stop guide**. Mission codes, finds and tips are separate from optional places within 300 m of the starting pin.
 - **Chapter plan.** In free roam, select 3, 6 or 12 stops around a mission or map pin. Focus on 100%, codes, Easter eggs or your saved places. The planner minimizes total straight-line distance for the selected stops, subject to earlier deadlines coming first. A started trip keeps its order between launches. Mark finds, skip a stop or undo the change. The distance is a straight-line estimate.
 - **Safe codes.** Search by name, area or combination, including leading zeros. Each safe explains whether a code is fixed, variable, reported, determined in game, unnecessary or unknown. Your own 4–6 digit combinations belong to the current playthrough and are included in backups.
-- **Review a backup.** Compare chapter, ticks, counters, trophies, codes, remaining stops and lost opportunities before restoring. The newest eight copies are available under Automatic backups. Open one playthrough as a copy to keep your current saves.
+- **Review a backup.** Compare chapter, ticks, counters, trophies, codes, remaining stops and lost opportunities before restoring. The newest eight copies are available under Backup history. Open one playthrough as a copy to keep your current saves.
 - **A warning in time.** Every point of no return lists what you lose and what you keep, and tells you when a separate save is worth it. Missed something anyway? Mark it: it leaves your plan but stays on record.
-- **The whole map.** More than 19,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
+- **The whole map.** More than 20,000 markers in layers: collectibles, robberies, easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
 - **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
 - **Trophies and platinum.** Many trophies tick themselves as you finish missions and reach counts. A three-step plan leads to platinum.
 - **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. What is still ahead of you stays hidden until you open it, and so do the endings.
@@ -65,7 +66,7 @@ Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story
 
 The download is an unsigned IPA, the file format of iPhone apps. A sideloading tool signs it with your own Apple Account and installs it. You need a Windows PC or a Mac for that, or a sideloading app you already use.
 
-1. **Download** [Leonida100.ipa](https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa) (about 5 MB) on the device you install from: the computer for Sideloadly, the iPhone for LiveContainer or FlekDeck. Safari on the iPhone saves it to **Downloads** in the Files app.
+1. **Download** [Leonida100.ipa](https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa) (about 6 MB) on the device you install from: the computer for Sideloadly, the iPhone for LiveContainer or FlekDeck. Safari on the iPhone saves it to **Downloads** in the Files app.
 2. **Install** it with a tool that signs IPA files, for example:
    - **From a Windows PC or Mac:** get [Sideloadly](https://sideloadly.io). On Windows it also needs iTunes and iCloud from Apple's website, not from the Microsoft Store. Connect the iPhone by cable, drop the file into Sideloadly and sign in with your Apple Account.<br>Then, on the iPhone, trust the account in Settings > General > VPN & Device Management and turn on Developer Mode in Settings > Privacy & Security. The iPhone may restart after each of the two.
    - **On the iPhone, if you already use one of these:** in [LiveContainer](https://livecontainer.github.io/docs/installation) tap **+**, then **Install IPA File**. In [FlekDeck](https://github.com/flekstore/FlekDeck) open **Installer**, then **Import IPA**.

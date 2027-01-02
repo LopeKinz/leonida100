@@ -48,7 +48,7 @@ struct MissionGuideScreen: View {
 
     private func header(_ guide: MissionGuide, _ play: Playthrough) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(ui("Guide active") + " · " + play.profile.displayName, systemImage: "play.fill")
+            Label(ui("Guide active") + " · " + progress.activeName, systemImage: "play.fill")
                 .font(.subheadline.weight(.bold)).foregroundStyle(.go)
             Text(guide.name).signFont(guide.name.count > 23 ? 28 : 34).foregroundStyle(.ink)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)

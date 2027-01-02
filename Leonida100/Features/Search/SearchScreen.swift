@@ -44,7 +44,7 @@ struct SearchScreen: View {
             .onChange(of: results?.query) { proxy.scrollTo("top", anchor: .top) }
         }
         .navigationTitle("Search")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .toolbarBackground(Color.page, for: .navigationBar)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Missions, places, codes")
         .autocorrectionDisabled()

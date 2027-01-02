@@ -10,7 +10,7 @@ extension ProgressStore {
 
     /// What these missions close counts as missed from now on, so the notice says so.
     func missed(by missions: [Mission], data: GameData) -> String {
-        let play = play(data), lost = missions.filter { !play.isDone($0.id) }.flatMap { play.lost(byStarting: $0) }
+        let lost = play(data).lost(byCompleting: missions)
         return lost.isEmpty ? "" : lost.count == 1 ? ui(", “%@” missed", lost[0].title) : ui(", %lld side tasks missed", lost.count)
     }
 

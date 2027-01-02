@@ -9,6 +9,7 @@ struct StartPositionSheet: View {
     @State private var chapter = 0
     @State private var starting = true
     @State private var query = ""
+    @FocusState private var isSearching: Bool
     @State private var last: Mission?
     /// What the skipped part of the story has closed: asked once the position is set.
     @State private var leftBehind: [Playthrough.Deadline] = []
@@ -53,6 +54,9 @@ struct StartPositionSheet: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(.inkSecondary)
             TextField("Mission name or number", text: $query).foregroundStyle(.ink).autocorrectionDisabled()
+                .focused($isSearching)
+                .submitLabel(.done)
+                .accessibilityIdentifier("position.search")
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
                     .accessibilityLabel("Clear")
@@ -78,7 +82,10 @@ struct StartPositionSheet: View {
         }
         if rows.isEmpty { Text("No matching missions").padding(Space.margin).foregroundStyle(.inkSecondary) }
         ForEach(rows) { mission in
-            PositionRow(mission: mission, isSelected: mission.id == last?.id, isDone: play.isDone(mission.id)) { last = mission }
+            PositionRow(mission: mission, isSelected: mission.id == last?.id, isDone: play.isDone(mission.id)) {
+                last = mission
+                isSearching = false
+            }
         }
     }
 
@@ -110,7 +117,7 @@ struct StartPositionSheet: View {
                 Text("This playthrough is already past that mission. Use another playthrough to start there.")
                     .font(.footnote).foregroundStyle(.caution)
             } else if let last {
-                Text(ui("%@ · %lld new ticks · %lld to review", last.name, count, changes.count))
+                Text(ui("%@ · New %lld · To review %lld", last.name, count, changes.count))
                     .font(.footnote.weight(.medium)).foregroundStyle(.inkSecondary)
             }
             Button(last == nil ? ui("Pick a mission") : starting ? ui("Start mission guide") : count == 0 ? ui("Already ticked") : ui("Tick %@", missions)) {
@@ -153,6 +160,7 @@ private struct PositionRow: View {
         .padding(.horizontal, Space.margin)
         .overlay(alignment: .bottom) { Hairline().padding(.leading, Space.margin + 44) }
         .accessibilityLabel("Mission \(mission.number), \(mission.name)")
+        .accessibilityIdentifier("position.mission.\(mission.number)")
         .accessibilityValue(isDone ? ui("Done") : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

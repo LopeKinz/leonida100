@@ -36,7 +36,6 @@ struct NowScreen: View {
         }
         .navigationTitle("Home")
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: progress.activeID) { if router.tab == .now { router.select(.now) } }
     }
 
     private var controls: some View {
@@ -49,12 +48,14 @@ struct NowScreen: View {
                 .frame(minHeight: 44)
             }
             .accessibilityLabel("Playthrough")
-            .accessibilityValue(progress.active.displayName)
+            .accessibilityValue(progress.activeName)
             .accessibilityHint("Opens playthroughs and settings")
+            .layoutPriority(1)
             Spacer(minLength: 0)
             Button { router.sheet = .ask } label: {
                 Label("Ask", systemImage: "bubble.left.fill")
                     .frame(minHeight: 44)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
         .font(.callout.weight(.semibold))
@@ -67,7 +68,7 @@ struct NowScreen: View {
 
     @ViewBuilder private func welcome(_ first: Mission) -> some View {
         Text("Where are you in the story?").headingFont(25).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-        Text("Choose the mission you’re playing or the last one you finished. You can review the changes first.")
+        Text("Pick your current mission or the last one you finished. Review the changes before saving.")
             .foregroundStyle(.inkSecondary).fixedSize(horizontal: false, vertical: true)
         Button { router.sheet = .position } label: { Label("Choose a mission", systemImage: "list.bullet") }
             .buttonStyle(.primary).accessibilityIdentifier("now.position")
@@ -76,12 +77,13 @@ struct NowScreen: View {
             if progress.active.activeMissionID == first.id { router.open(.missionGuide) }
         } label: { Label("Start with the Prologue", systemImage: "play.fill") }
         .buttonStyle(.secondary).accessibilityIdentifier("now.prologue")
-        Button { router.sheet = .playthroughs } label: {
-            Label("I have a Leonida backup", systemImage: "arrow.clockwise.icloud")
+        Button { router.sheet = .backups } label: {
+            Label("I have a Leonida backup", systemImage: "square.and.arrow.down")
                 .font(.callout.weight(.semibold)).foregroundStyle(.go)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.row)
+        .accessibilityIdentifier("now.backup")
     }
 
     @ViewBuilder private func action(_ step: Playthrough.NextStep, play: Playthrough) -> some View {
@@ -129,7 +131,7 @@ struct NowScreen: View {
         let deadlines = play.deadlines
         VStack(spacing: 0) {
             if case .before(_, let gate) = step {
-                HomeLink(title: gate.name, detail: play.endsChapter(gate) ? ui("Next story mission · save separately first") : ui("Next story mission"),
+                HomeLink(title: ui("Then · %@", gate.name), detail: play.endsChapter(gate) ? ui("Save in a new slot first.") : ui("Next story mission"),
                          icon: "flag.fill", id: "now.nextStory") { router.open(.mission(gate.id)) }
             }
             if !deadlines.isEmpty || !play.timelyJobs.isEmpty {
@@ -161,12 +163,20 @@ private struct ChapterHeading: View {
     let play: Playthrough
     let fresh: Bool
     @Environment(Router.self) private var router
+    @Environment(ProgressStore.self) private var progress
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let chapter = play.data.chapter(play.chapter)
         let stats = play.progress(ofChapter: play.chapter)
         VStack(alignment: .leading, spacing: 1) {
+            if progress.profiles.count > 1 {
+                Label(progress.activeName, systemImage: "person.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.inkSecondary)
+                    .lineLimit(2)
+                    .padding(.bottom, 3)
+            }
             if fresh {
                 Text("Leonida 100%").signFont(38).foregroundStyle(.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -224,8 +234,8 @@ struct HomeLink: View {
             HStack(spacing: 14) {
                 Image(systemName: icon).foregroundStyle(.go).frame(width: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
                     Text(title).font(.headline).foregroundStyle(.ink)
+                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

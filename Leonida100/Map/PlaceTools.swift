@@ -100,7 +100,7 @@ private struct SafeCodeEditor: View {
                             let digits = String(text.filter { $0.isASCII && $0.isNumber }.prefix(6))
                             if text != digits { value = digits }
                         }
-                    Text("Only for this game safe in “\(progress.active.displayName)”. Stored in your Leonida save and its backups. Never enter a real PIN.")
+                    Text("Only for this game safe in “\(progress.activeName)”. Stored in your Leonida save and its backups. Never enter a real PIN.")
                         .font(.subheadline).foregroundStyle(.inkSecondary)
                     if existing != nil {
                         Button("Remove my code", role: .destructive) { set(nil) }

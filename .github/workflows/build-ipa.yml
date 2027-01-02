@@ -108,19 +108,28 @@ jobs:
           else
             CHANGES=$(git log --no-merges --pretty='- %s (%h)' -20 "$GITHUB_SHA")
           fi
+          VERSION=$(plutil -extract CFBundleShortVersionString raw -o - Payload/Leonida100.app/Info.plist)
+          CHECKSUM=$(shasum -a 256 Leonida100.ipa | awk '{print $1}')
           {
-            echo "Unsigned IPA. How to install and update it: https://github.com/$GITHUB_REPOSITORY#install"
+            echo "**Deutsch** · [Erste Schritte](https://github.com/$GITHUB_REPOSITORY#deutsch-und-englisch) · [Daten und Quellen](https://github.com/LopeKinz/leonida100-data/tree/main/research)"
+            echo
+            echo "Exportiere zuerst ein Backup. Installiere die unsignierte IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Deine nächste Aufgabe findest du unter **Start**."
+            echo
+            echo "**English** · [Getting started](https://github.com/$GITHUB_REPOSITORY#what-it-does) · [Install and update](https://github.com/$GITHUB_REPOSITORY#install)"
+            echo
+            echo "Export a backup first. Install the unsigned IPA over your existing app with the same tool and Apple Account. Open **Home** for your next step."
             echo
             echo "## Changes"
-            echo "${CHANGES:-- No code changes (rebuild)}"
+            printf '%s\n' "${CHANGES:-- No code changes (rebuild)}" | sed 's/ \[smoke\] (/ (/g'
             echo
             echo "Build: ${{ github.run_number }} (the number in the app under Settings, About)"
             echo "Commit: $GITHUB_SHA"
             echo "Built on: ${{ matrix.runner }}, $(xcodebuild -version | sed -n 1p)"
+            echo "SHA-256: $CHECKSUM"
           } > notes.md
           # Recreate instead of replacing the asset: GitHub shows a release's creation date,
           # so a re-used release looks stale. The tag moves to the built commit; the
           # download URL stays the same.
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
           gh release create latest Leonida100.ipa --target "$GITHUB_SHA" --prerelease \
-            --title "Latest build $(date -u '+%Y-%m-%d %H:%M') UTC" --notes-file notes.md
+            --title "Leonida 100% $VERSION · Build ${{ github.run_number }}" --notes-file notes.md

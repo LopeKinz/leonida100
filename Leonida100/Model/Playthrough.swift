@@ -12,12 +12,17 @@ struct Playthrough {
     // MARK: - Checklist
 
     func count(_ category: ChecklistCategory) -> Int { profile.counts[category.id] ?? 0 }
-    var storyFinished: Bool { data.missions.last.map { isDone($0.id) } ?? false }
+    /// A single out-of-order tick must not skip the story. A player who set a later
+    /// chapter manually can leave earlier chapters unrecorded, as in isReady.
+    var storyFinished: Bool {
+        guard let finale = data.missions.last, isDone(finale.id) else { return false }
+        return data.finalePath.allSatisfy { $0.chapter < chapter || isDone($0.id) }
+    }
     func fraction(_ category: ChecklistCategory) -> Double {
         isComplete(category) ? 1 : Double(count(category)) / Double(max(category.required, 1))
     }
     func isComplete(_ category: ChecklistCategory) -> Bool {
-        (category.id == "story" && storyFinished) || count(category) >= category.required
+        category.id == "story" ? storyFinished : count(category) >= category.required
     }
 
     /// Overall 100 % progress (0...1); the category weights add up to 100.
@@ -58,12 +63,7 @@ struct Playthrough {
 
     /// Everything that has to be finished before this mission, itself included, in story order.
     func path(to mission: Mission) -> [Mission] {
-        var found: Set<String> = [], open = [mission]
-        while let next = open.popLast() {
-            if found.insert(next.id).inserted { open += prerequisites(of: next) }
-        }
-        // A previous chapter can contain a separate branch the finale never required.
-        return data.missions.filter { found.contains($0.id) }
+        data.path(to: mission)
     }
 
     func progress(ofChapter number: Int) -> (done: Int, total: Int) {
@@ -105,7 +105,9 @@ struct Playthrough {
     }
 
     /// Open missions that can be started now, in story order.
-    var nextMissions: [Mission] { data.missions.filter { $0.chapter >= chapter && !isDone($0.id) && isReady($0) } }
+    var nextMissions: [Mission] {
+        storyFinished ? [] : data.missions.filter { $0.chapter >= chapter && !isDone($0.id) && isReady($0) }
+    }
 
     // MARK: - Side quests and deadlines
 
@@ -236,6 +238,28 @@ struct Playthrough {
 
     /// Something that will be lost: a missable or a side quest with an end.
     enum Deadline: Identifiable, Sendable {
+        private var status: String? {
+            if case .missable(let warning) = self { return warning.status }
+            return nil
+        }
+
+        var priorityLabel: String {
+            switch status {
+            case "unverified": return ui("Optional tip")
+            case "disputed": return ui("Check before starting")
+            default: return ui("Do this first")
+            }
+        }
+
+        func timingLabel(before mission: Mission) -> String {
+            let before = ui("Before “%@”", mission.name)
+            switch status {
+            case "unverified": return before + " · " + ui("Not confirmed yet.")
+            case "disputed": return before + " · " + ui("Guides disagree about this one.")
+            default: return ui("You could miss this when you start “%@”.", mission.name)
+            }
+        }
+
         var isDuringMission: Bool {
             if case .missable(let warning) = self { return warning.missionPickup != nil }
             return false
@@ -300,6 +324,12 @@ struct Playthrough {
 
     /// What will be lost if the player goes through this mission without collecting it.
     func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { outcome($0) == .open } }
+
+    /// Two alternative start points can close the same task. Count it once when catching up.
+    func lost(byCompleting missions: [Mission]) -> [Deadline] {
+        var seen = Set<String>()
+        return missions.filter { !isDone($0.id) }.flatMap { lost(byStarting: $0) }.filter { seen.insert($0.id).inserted }
+    }
 
     /// Only recommend a backup in which the activity was actually available to this profile.
     func missedSince(_ earlier: Profile) -> [Deadline] {

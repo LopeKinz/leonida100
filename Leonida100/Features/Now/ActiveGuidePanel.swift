@@ -52,7 +52,7 @@ struct ActiveGuidePanel: View {
                 Text(text).font(.callout).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
             }
             if !linked.isEmpty {
-                Text(ui("%lld linked places still open", linked.count))
+                Text(linked.count == 1 ? ui("One linked place left") : ui("%lld linked places still open", linked.count))
                     .font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
             }
             Button { router.open(.missionGuide) } label: { Label("Continue guide", systemImage: "book.fill") }
@@ -63,11 +63,10 @@ struct ActiveGuidePanel: View {
 }
 
 struct TimelyJobs: View {
-    let play: Playthrough
+    let jobs: [Item]
     @Environment(Router.self) private var router
 
     var body: some View {
-        let jobs = play.timelyJobs
         if !jobs.isEmpty {
             PageSection(ui("Watch for these signals")) {
                 ForEach(jobs) { job in

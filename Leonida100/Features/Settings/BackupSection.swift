@@ -54,8 +54,8 @@ private struct BackupDialogs: View {
                     let count = progress.importFile(preview, copying: id)
                     guard count > 0 else { return false }
                     let message = id == nil
-                        ? ui("“%@” is now active. Your previous progress is in the backup history.", progress.active.displayName)
-                        : ui("“%@” is now active. Your other playthroughs are unchanged.", progress.active.displayName)
+                        ? ui("“%@” is now active. Your previous progress is in the backup history.", progress.activeName)
+                        : ui("“%@” is now active. Your other playthroughs are unchanged.", progress.activeName)
                     afterDismiss = Outcome(title: id == nil ? ui("Backup restored") : ui("Copy opened"), text: message)
                     review.preview = nil
                     return true
@@ -98,7 +98,7 @@ private struct BackupComparison: View {
                             Label("Restore full backup", systemImage: "clock.arrow.circlepath")
                         }
                     } footer: {
-                        SettingsNote(ui("Restoring all playthroughs activates “%@” and replaces matching playthroughs. A recovery copy is saved first.", preview.active.displayName))
+                        SettingsNote(ui("Restoring all playthroughs activates “%@” and replaces matching playthroughs. A recovery copy is saved first.", preview.changes.first { $0.id == preview.active.id }?.name ?? preview.active.displayName))
                     }
                 }
                 .listRowBackground(Color.surface)
@@ -177,7 +177,7 @@ private struct BackupComparison: View {
 
     @ViewBuilder private func difference(_ change: ProgressStore.ImportPreview.Change, _ before: Playthrough, _ after: Playthrough) -> some View {
         let categories = data.checklist.categories.filter { $0.id != "story" && before.count($0) != after.count($0) }
-        let label = ui("%lld new ticks · %lld removed", change.added, change.removed)
+        let label = ui("Ticks added %lld · Removed %lld", change.added, change.removed)
         if categories.isEmpty {
             if change.added > 0 || change.removed > 0 {
                 Text(label).foregroundStyle(change.removed > 0 ? Color.caution : .inkSecondary)
@@ -198,11 +198,66 @@ private struct BackupComparison: View {
     }
 }
 
-struct BackupSection: View {
+/// First launch goes straight to the two sources. Both use the same comparison and
+/// recovery safeguards as the full settings screen.
+struct RestoreBackupSheet: View {
+    let data: GameData
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ImportBackupButton(data: data)
+                    BackupHistoryLink(data: data)
+                } header: {
+                    SettingsHeader(ui("Where is your backup?"))
+                } footer: {
+                    SettingsNote(ui("Choose a Leonida file or a backup on this iPhone. You can compare the playthroughs and open one as a copy."))
+                }
+                .listRowBackground(Color.surface)
+                .listRowSeparatorTint(.hairline)
+            }
+            .foregroundStyle(.ink)
+            .pageBackground()
+            .navigationTitle("Backup")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.foregroundStyle(.ink) } }
+        }
+    }
+}
+
+private struct BackupHistoryLink: View {
+    let data: GameData
+
+    var body: some View {
+        NavigationLink { BackupsScreen(data: data) } label: { Label("Backup history", systemImage: "clock.arrow.circlepath") }
+            .accessibilityIdentifier("backup.browse")
+    }
+}
+
+private struct ImportBackupButton: View {
     let data: GameData
     @Environment(ProgressStore.self) private var progress
     @State private var isImporting = false
     @State private var review = BackupReview()
+
+    var body: some View {
+        Button { isImporting = true } label: { Label("Import a backup", systemImage: "square.and.arrow.down") }
+            .accessibilityIdentifier("backup.import")
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .success(let url): review.open(url, progress: progress)
+                case .failure: review.outcome = Outcome(title: ui("Nothing was changed"), text: ui("The file could not be opened."))
+                }
+            }
+            .background { BackupDialogs(data: data, review: $review) }
+    }
+}
+
+struct BackupSection: View {
+    let data: GameData
+    @Environment(ProgressStore.self) private var progress
     @State private var checkpoint: Outcome?
 
     var body: some View {
@@ -221,19 +276,11 @@ struct BackupSection: View {
                    presenting: checkpoint) { _ in
                 Button("OK", role: .cancel) {}
             } message: { Text($0.text) }
-            NavigationLink { BackupsScreen(data: data) } label: { Label("Backup history", systemImage: "clock.arrow.circlepath") }
-                .accessibilityIdentifier("backup.browse")
+            BackupHistoryLink(data: data)
             ShareLink(item: BackupFile(progress: progress), preview: SharePreview("Leonida 100% backup")) {
                 Label("Export a backup", systemImage: "square.and.arrow.up")
             }
-            Button { isImporting = true } label: { Label("Import a backup", systemImage: "square.and.arrow.down") }
-                .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
-                    switch result {
-                    case .success(let url): review.open(url, progress: progress)
-                    case .failure: review.outcome = Outcome(title: ui("Nothing was changed"), text: ui("The file could not be opened."))
-                    }
-                }
-                .background { BackupDialogs(data: data, review: $review) }
+            ImportBackupButton(data: data)
         } header: {
             SettingsHeader(ui("Backup"))
         } footer: {

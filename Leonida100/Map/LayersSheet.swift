@@ -89,7 +89,7 @@ struct LayersSheet: View {
             .listRowSeparatorTint(.hairline)
             .pageBackground()
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search layers")
-            .navigationTitle("Map filters")
+            .navigationTitle("Filters")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

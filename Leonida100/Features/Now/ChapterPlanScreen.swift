@@ -16,7 +16,7 @@ struct ChapterPlanScreen: View {
         DetailPage(title: ui("Chapter plan")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Chapter plan").signFont(34).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
-                Text("\(play.profile.displayName) · \(data.chapter(play.chapter)?.shortLabel ?? ui("Free roam")) · \(play.percentDone)%")
+                Text("\(progress.activeName) · \(data.chapter(play.chapter)?.shortLabel ?? ui("Free roam")) · \(play.percentDone)%")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary)
                 if play.canRoam {
                     TripResume(play: play)

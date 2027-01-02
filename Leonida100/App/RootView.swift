@@ -36,12 +36,14 @@ private struct MainTabs: View {
             .sheet(item: $router.sheet) { sheet in
                 switch sheet {
                 case .playthroughs: PlaythroughsSheet(data: data)
+                case .backups: RestoreBackupSheet(data: data)
                 case .ask: AskSheet(data: data)
                 case .position: StartPositionSheet(data: data)
                 case .recap(let chapter): ChapterRecapSheet(data: data, chapter: chapter)
                 }
             }
             .onChange(of: ObjectIdentifier(data), initial: true) { progress.adoptMarkerTicks(data) }
+            .onChange(of: progress.navigationID) { router.changedPlaythrough() }
             .onChange(of: progress.completedChapter) { _, finished in
                 guard let finished else { return }
                 progress.dismissChapterNotice()
@@ -91,6 +93,7 @@ private struct MainTabs: View {
             .toolbarBackground(Color.page, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
         }
+        .id(progress.navigationID)
     }
 }
 

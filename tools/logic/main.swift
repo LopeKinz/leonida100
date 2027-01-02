@@ -66,6 +66,7 @@ let file = sandbox.appendingPathComponent("progress.json")
         let preview = try store.previewImport(url)
         check(store.active == local && store.profiles.count == 1 && preview.active.id == added.id, "reviewing a backup does not change the active playthrough")
         check(preview.changes[0].removed == local.checked.count && preview.changes[0].added == 1 && preview.changes[1].previousName == nil, "backup compares ticks by profile id, even with identical names")
+        check(Set(preview.changes.map(\.name)).count == 2 && preview.active.name == local.name, "two identical backup names are distinguished without modifying the saved names")
     }
     let n = try store.importFile(export); check(n == 2 && store.profiles.count == 2, "import restores both profiles")
     store.flush(); try Data("broken".utf8).write(to: file); let rescued = ProgressStore(fileURL: file); rescued.flush()

@@ -63,12 +63,17 @@ extension Playthrough {
     func projectedPosition(_ missions: [Mission], starting current: Mission?) -> Playthrough {
         guard let position = current?.chapter ?? missions.map(\.chapter).max() else { return self }
         var copy = profile
-        copy.activeMissionID = current?.id
+        if let current { copy.activeMissionID = current.id }
         copy.checked.formUnion(missions.lazy.map(\.id).filter { $0 != current?.id })
         copy.counts["story"] = data.missions.filter { copy.checked.contains($0.id) }.count
         let finished = Playthrough(data: data, profile: copy).isChapterDone(position)
         let advance = finished && data.chapter(position + 1) != nil
         copy.currentChapter = max(copy.currentChapter, advance ? position + 1 : position)
+        if copy.currentChapter != chapter { copy.tripIDs = [] }
+        if copy.activeMissionID != nil {
+            let result = Playthrough(data: data, profile: copy)
+            if result.activeMission == nil && result.activeQuest == nil { copy.activeMissionID = nil }
+        }
         return Playthrough(data: data, profile: copy)
     }
 
@@ -122,6 +127,8 @@ struct ProgressFile: Codable, Sendable {
 final class ProgressStore {
     private(set) var profiles: [Profile]
     private(set) var activeID: UUID
+    /// Also changes for an in-place restore or reset, even when the profile's saved ID stays the same.
+    private(set) var navigationID = UUID()
     private(set) var saveError: String?
     private(set) var backupError: String?
     /// Only a mission tick can complete a chapter. Importing or switching a profile cannot.
@@ -183,6 +190,27 @@ final class ProgressStore {
 
     private var index: Int { profiles.firstIndex { $0.id == activeID } ?? 0 }
     var active: Profile { profiles[index] }
+
+    /// Two phones can both have a "Playthrough 1". Keep the original file and IDs
+    /// intact, distinguishing identical names in the UI and in the restore preview.
+    private static func labels(_ profiles: [Profile]) -> [UUID: String] {
+        let names = profiles.map { ($0.id, $0.displayName) }
+        let groups = Dictionary(grouping: names, by: { $0.1.lowercased() })
+        var result: [UUID: String] = [:]
+        for group in groups.values {
+            for (n, entry) in group.enumerated() {
+                result[entry.0] = group.count == 1 ? entry.1 : "\(entry.1) · \(n + 1)/\(group.count)"
+            }
+        }
+        return result
+    }
+
+    func displayName(for profile: Profile) -> String {
+        guard profiles.count > 1 else { return profile.displayName }
+        return Self.labels(profiles)[profile.id] ?? profile.displayName
+    }
+
+    var activeName: String { displayName(for: active) }
 
     var currentChapter: Int {
         get { active.currentChapter }
@@ -418,6 +446,7 @@ final class ProgressStore {
 
     func reset() {
         guard backUp("before-reset") else { return }
+        navigationID = UUID()
         change { profile in
             profile.activeMissionID = nil
             profile.safeCodes = [:]
@@ -458,17 +487,38 @@ final class ProgressStore {
         undo = nil
         completedChapter = nil
         activeID = id
+        navigationID = UUID()
         save()
     }
 
     func addProfile(named name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let profile = Profile(name: name.isEmpty ? ui("Playthrough %lld", profiles.count + 1) : String(name.prefix(40)))
+        let profile = Profile(name: name.isEmpty ? nextName() : String(name.prefix(40)))
         undo = nil
         completedChapter = nil
         profiles.append(profile)
         activeID = profile.id
+        navigationID = UUID()
         save()
+    }
+
+    /// Deleting a profile can leave a gap. Generated names must stay distinguishable
+    /// across the old German, current German and English default names.
+    private func nextName(copyOf original: String? = nil) -> String {
+        let used = Set(profiles.map { $0.displayName.lowercased() })
+        let base = original.map { String(ui("Copy of %@", String($0.prefix(30))).prefix(40)) }
+        var index = 1
+        while true {
+            let candidate: String
+            if let base {
+                let suffix = index == 1 ? "" : " (\(index))"
+                candidate = String(base.prefix(40 - suffix.count)) + suffix
+            } else {
+                candidate = ui("Playthrough %lld", index)
+            }
+            if !used.contains(candidate.lowercased()) { return candidate }
+            index += 1
+        }
     }
 
     func rename(_ id: UUID, to name: String) {
@@ -484,7 +534,10 @@ final class ProgressStore {
         undo = nil
         completedChapter = nil
         profiles.removeAll { $0.id == id }
-        if activeID == id { activeID = profiles[0].id }
+        if activeID == id {
+            activeID = profiles[0].id
+            navigationID = UUID()
+        }
         save()
     }
 
@@ -604,8 +657,8 @@ final class ProgressStore {
             let profile: Profile
             let previous: Profile?
             var id: UUID { profile.id }
-            var name: String { profile.displayName }
-            var previousName: String? { previous?.displayName }
+            let name: String
+            let previousName: String?
             var added: Int { profile.checked.subtracting(previous?.checked ?? []).count }
             var removed: Int { (previous?.checked ?? []).subtracting(profile.checked).count }
         }
@@ -646,8 +699,19 @@ final class ProgressStore {
         let updated = data.map { reconciled(incoming.profiles, data: $0) } ?? incoming.profiles
         let selected = updated.first { $0.id == incoming.activeID } ?? updated[0]
         let previous = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0) })
-        let changes = updated.map { ImportPreview.Change(profile: $0, previous: previous[$0.id]) }
+        let oldNames = Self.labels(profiles), newNames = Self.labels(merged(with: updated))
+        let changes = updated.map { ImportPreview.Change(profile: $0, previous: previous[$0.id],
+                                                         name: newNames[$0.id] ?? $0.displayName, previousName: oldNames[$0.id]) }
         return ImportPreview(profiles: updated, active: selected, changes: changes)
+    }
+
+    private func merged(with incoming: [Profile]) -> [Profile] {
+        var result = profiles
+        let indices = Dictionary(uniqueKeysWithValues: result.indices.map { (result[$0].id, $0) })
+        for profile in incoming {
+            if let i = indices[profile.id] { result[i] = profile } else { result.append(profile) }
+        }
+        return result
     }
 
     @discardableResult
@@ -661,7 +725,7 @@ final class ProgressStore {
         if let id {
             guard var copy = preview.profiles.first(where: { $0.id == id }) else { return 0 }
             copy.id = UUID()
-            copy.name = ui("Copy of %@", String(copy.name.prefix(30)))
+            copy.name = nextName(copyOf: copy.displayName)
             copy.created = Date()
             chosen = [copy]
             selected = copy.id
@@ -672,13 +736,9 @@ final class ProgressStore {
         guard backUp("before-import") else { return 0 }
         undo = nil
         completedChapter = nil
-        var result = profiles
-        let indices = Dictionary(uniqueKeysWithValues: result.indices.map { (result[$0].id, $0) })
-        for profile in chosen {
-            if let i = indices[profile.id] { result[i] = profile } else { result.append(profile) }
-        }
-        profiles = result
+        profiles = merged(with: chosen)
         activeID = selected
+        navigationID = UUID()
         save()
         return chosen.count
     }

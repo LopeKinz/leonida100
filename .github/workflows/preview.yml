@@ -63,7 +63,7 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
           TESTS=()
           if [ "$SMOKE" = true ]; then
-            for name in testHomeFlow testNavigation testActiveGuide testTrip testGermanGuide testBackupReview; do
+            for name in testHomeFlow testFirstMission testNavigation testLanguageSwitch testActiveGuide testTrip testGermanGuide testBackupReview; do
               TESTS+=("-only-testing:PreviewTests/PreviewTests/$name")
             done
           fi

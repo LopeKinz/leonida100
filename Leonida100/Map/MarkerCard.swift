@@ -149,12 +149,13 @@ struct MarkerCard: View {
 
     private func foundButton(_ outcome: Playthrough.Outcome, layer: MapLayerInfo) -> some View {
         let isFound = outcome == .done
+        let category = data.item(of: marker.point).flatMap { data.category(ofItem: $0.id) }
         return Button {
             progress.tick(marker.point, layer: layer, data: data)
             // This button can undo the change in place.
             if let undo = progress.undo { progress.dismissUndo(undo.id) }
         } label: {
-            Label { Text("Found") } icon: {
+            Label { Text(category?.doneWord ?? ui("Found")) } icon: {
                 Image(systemName: isFound ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isFound ? Color.go : outcome == .missed ? .inkSecondary : .inkOnColor)
                     .contentTransition(.symbolEffect(.replace))

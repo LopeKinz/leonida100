@@ -13,6 +13,8 @@ final class GameData: Sendable {
     let chapters: [Chapter]
     let chapterNotes: ChaptersFile
     let missions: [Mission]
+    /// The finale does not depend on every branch. Build its path once for checklist rows and map filters.
+    let finalePath: [Mission]
     let codeReports: [CodeReport]
     let missables: [Missable]
     let trophies: TrophiesFile
@@ -130,7 +132,8 @@ final class GameData: Sendable {
 
         // Lookups. Ids are unique (checked in the data repository); on a clash the first wins.
         missionsByChapter = Dictionary(grouping: missions, by: \.chapter)
-        missionBefore = Dictionary(zip(missions.dropFirst().map(\.id), missions), uniquingKeysWith: { a, _ in a })
+        let previous = Dictionary(zip(missions.dropFirst().map(\.id), missions), uniquingKeysWith: { a, _ in a })
+        missionBefore = previous
         missionAfter = Dictionary(zip(missions.map(\.id), missions.dropFirst()), uniquingKeysWith: { a, _ in a })
         missableByQuest = Dictionary(missables.flatMap { m in (m.quests ?? []).map { ($0, m) } }, uniquingKeysWith: { a, _ in a })
         decisionsByMission = Dictionary(grouping: choices.decisions.filter { $0.missionId != nil }, by: { $0.missionId ?? "" })
@@ -146,7 +149,9 @@ final class GameData: Sendable {
         trophiesByMission = Dictionary(grouping: trophies.trophies.filter { $0.autoEarn?.missions?.isEmpty == false }, by: { $0.autoEarn?.missions?.last ?? "" })
         route = StoryRoute(chapters: chapters)
         categoryByID = Self.index(checklist.categories, by: \.id)
-        missionByID = Self.index(missions, by: \.id)
+        let byID = Self.index(missions, by: \.id)
+        missionByID = byID
+        finalePath = Self.path(to: missions.last, missions: missions, byID: byID, previous: previous)
         missableByID = Self.index(missables, by: \.id)
         pickupByPin = Dictionary(missables.compactMap { m in m.missionPickup.map { ($0, m) } }, uniquingKeysWith: { first, _ in first })
         trophyByID = Self.index(trophies.trophies, by: \.id)
@@ -204,6 +209,22 @@ final class GameData: Sendable {
     func missions(in chapter: Int) -> [Mission] { missionsByChapter[chapter] ?? [] }
     func mission(after mission: Mission) -> Mission? { missionAfter[mission.id] }
     func mission(before mission: Mission) -> Mission? { missionBefore[mission.id] }
+
+    func path(to mission: Mission) -> [Mission] {
+        if mission.id == missions.last?.id { return finalePath }
+        return Self.path(to: mission, missions: missions, byID: missionByID, previous: missionBefore)
+    }
+
+    private static func path(to mission: Mission?, missions: [Mission], byID: [String: Mission], previous: [String: Mission]) -> [Mission] {
+        guard let mission else { return [] }
+        var found: Set<String> = [], open = [mission]
+        while let next = open.popLast() {
+            guard found.insert(next.id).inserted else { continue }
+            if let required = next.requires { open += required.compactMap { byID[$0] } }
+            else if let before = previous[next.id] { open.append(before) }
+        }
+        return missions.filter { found.contains($0.id) }
+    }
 
     /// Entries (side quests, shops, collectibles ...) that open after a mission or end with it.
     func itemsUnlocked(by mission: Mission) -> [Item] { itemsByUnlock[mission.id] ?? [] }

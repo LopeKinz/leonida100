@@ -158,7 +158,7 @@ private struct ChapterMenu: View {
             .accessibilityLabel("More for \(chapter.name)")
             .confirmationDialog(chapter.label, isPresented: $confirmsChapter, titleVisibility: .visible) {
                 let open = data.missions.filter { $0.chapter <= chapter.number && !progress.active.checked.contains($0.id) }
-                Button(ui("Mark all %lld up to here", open.count)) { progress.markDone(open, data: data) }
+                Button(open.count == 1 ? ui("Mark done") : ui("Mark all %lld up to here", open.count)) { progress.markDone(open, data: data) }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This includes earlier chapters. Open tasks with a deadline may be marked as missed.")

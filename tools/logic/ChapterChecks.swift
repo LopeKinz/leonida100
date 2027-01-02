@@ -61,6 +61,11 @@ import Foundation
     if case .before(let task, let gate) = play.nextStep {
         check(task.id == pool.id && [62, 63].contains(gate.number), "Home prioritises an open deadline before either branch closes it")
         let answers = AskFacts(play: play)
+        check(answers.facts(topic: nil, question: "What now?").map(\.id) == [task.id], "a short English question still returns the one current step")
+        check(answers.facts(topic: nil, question: "Welche Trophäen fehlen mir jetzt?").first?.route.map {
+            if case .trophy = $0 { return true }; return false
+        } == true, "trophies are not mistaken for a generic next action")
+        check(answers.facts(topic: nil, question: "Wie weit ist mein Fortschritt jetzt?").first?.tab == .progress, "a progress question opens Progress")
         check(answers.facts(topic: .next, question: "").map(\.id) == [task.id]
             && answers.facts(topic: nil, question: "Was mache ich als Nächstes?").map(\.id) == [task.id], "Home and Ask have one consistent next step")
     } else { check(false, "Pool Day is the first step") }
@@ -89,6 +94,14 @@ import Foundation
     go(82)
     store.setMissed([q("steal-the-gold-blammer").id], true)
     check(play.isAvailable(q("that-s-where-the-money-is")), "missing the necklace cannot block eight vaults")
+    store.reset()
+    tick(91)
+    check(!play.storyFinished && play.nextMissions.map(\.number) == [1] && play.overall < 0.01,
+          "checking only the finale cannot jump past the prologue or earn 50 percent")
+    go(61)
+    let closing = play.lost(byCompleting: [m(62), m(63)])
+    check(closing.filter { $0.id == "miss-pool-day" }.count == 1 && Set(closing.map(\.id)).count == closing.count,
+          "catching up past alternative deadlines counts a shared task once")
     go(91)
     check(play.isComplete(data.category("story")!) && play.storyDone == 90 && play.fraction(data.category("story")!) == 1, "finale gives full story weight with 90 recorded ticks")
     tick(91)
@@ -279,4 +292,8 @@ import Foundation
     store.catchUp(path, data: data, starting: during)
     check(store.active == plan.profile && play.isDone(m(67).id) && !play.isDone(during.id) && play.activeMission?.id == during.id, "position preview and current mission import agree")
     check(!play.isDone(m(46).id), "selecting an active mission leaves unrelated branches open")
+    store.catchUp([m(46)], data: data)
+    check(play.isDone(m(46).id) && play.activeMission?.id == during.id, "adding an earlier branch preserves the current guide")
+    store.catchUp([during], data: data)
+    check(play.activeMission == nil && store.active.activeMissionID == nil, "completing the current mission dismisses its guide")
 }

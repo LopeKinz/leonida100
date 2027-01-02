@@ -183,6 +183,7 @@ struct SegmentedSwitch<Value: Hashable>: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        .padding(.horizontal, 6)
                         .foregroundStyle(selected ? Color.inkOnColor : .inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background {

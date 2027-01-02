@@ -32,7 +32,7 @@ struct NextMissionCard: View {
         if play.endsChapter(mission) {
             Label("Point of no return. Save in a separate slot in GTA VI first.", systemImage: "exclamationmark.triangle.fill")
                 .font(.callout.weight(.semibold)).foregroundStyle(.caution)
-        } else if option.opens > 0 || play.nextMissions.count > 1 {
+        } else if option.opens > 0 || option.lost > 0 {
             Label(option.explanation, systemImage: "arrow.triangle.branch")
                 .font(.subheadline).foregroundStyle(option.lost == 0 ? Color.inkSecondary : .caution)
         }
@@ -67,16 +67,18 @@ struct DeadlineAction: View {
 
     private var hint: String? {
         switch task {
-        case .missable(let warning): return warning.trigger
+        case .missable(let warning):
+            if warning.status == "unverified" { return warning.note ?? warning.trigger }
+            return warning.trigger
         case .quest(let quest): return quest.timing ?? quest.trigger ?? quest.goal
         }
     }
 
     var body: some View {
-        Label("Do this first", systemImage: "hourglass").font(.headline).foregroundStyle(.caution)
+        Label(task.priorityLabel, systemImage: "hourglass").font(.headline).foregroundStyle(.caution)
         Text(task.title).signFont(task.title.count > 30 ? 28 : 32).foregroundStyle(.ink)
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-        Text(ui("You could miss this when you start “%@”.", mission.name))
+        Text(task.timingLabel(before: mission))
             .font(.callout.weight(.semibold)).foregroundStyle(.caution)
         if let hint, hint != task.title {
             Text(hint).font(.callout).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)

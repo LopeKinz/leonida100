@@ -85,7 +85,7 @@ struct ChapterPlan {
             case (1, 0): return ui("Check one open task before starting.")
             case (0, let n): return ui("Opens %lld entries without closing any open tasks.", n)
             case (let n, 0): return ui("Check %lld open tasks before starting.", n)
-            default: return ui("Check %lld open tasks first. Unlocks %lld entries.", lost, opens)
+            default: return ui("Check first · %lld. Newly available · %lld.", lost, opens)
             }
         }
     }

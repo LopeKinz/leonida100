@@ -129,7 +129,8 @@ struct ChapterListScreen: View {
 
     @ViewBuilder private func deadlines(_ play: Playthrough) -> some View {
         let all = play.deadlines
-        let signals = play.timelyJobs
+        let listed = Set(all.map(\.id))
+        let signals = play.timelyJobs.filter { !listed.contains($0.id) }
         let byMission = Dictionary(grouping: all) { play.lastChance($0)?.number ?? Int.max }
         if all.isEmpty && signals.isEmpty {
             Text("No open deadlines in this chapter.").foregroundStyle(.inkSecondary).padding(Space.margin)
@@ -142,7 +143,7 @@ struct ChapterListScreen: View {
             if !prior.isEmpty { group(prior, title: mission.map { ui("Before “%@”", $0.name) } ?? ui("Time limited")) }
             if !during.isEmpty { group(during, title: mission.map { ui("During “%@”", $0.name) } ?? ui("During the mission")) }
         }
-        TimelyJobs(play: play)
+        TimelyJobs(jobs: signals)
     }
 
     private func group(_ tasks: [Playthrough.Deadline], title: String) -> some View {
@@ -241,7 +242,7 @@ private struct CounterCard: View {
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(category.name)
-        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(category.status(value))")
+        .accessibilityValue("\(category.amountText(value)) of \(category.amountText(category.required)), \(category.status(value, isComplete: value >= category.required))")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(.category(category.id)) }
     }

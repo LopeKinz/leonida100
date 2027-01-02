@@ -75,7 +75,7 @@ struct PlaythroughsSheet: View {
         let play = progress.play(data)
         let chapter = data.chapter(play.chapter)?.shortLabel ?? ui("Chapter %lld", play.chapter)
         return VStack(alignment: .leading, spacing: 4) {
-            Text(play.profile.displayName).font(.headline)
+            Text(progress.activeName).font(.headline)
             Text(ui("%@, %lld%%", chapter, play.percentDone)).font(.subheadline).monospacedDigit().foregroundStyle(.inkSecondary)
             Text("Manage playthroughs").font(.subheadline.weight(.semibold)).foregroundStyle(.go)
         }
@@ -171,7 +171,7 @@ private struct PlaythroughsSection: View {
     var body: some View {
         Section {
             ForEach(progress.profiles) { profile in
-                PlaythroughRow(data: data, profile: profile, isActive: profile.id == progress.activeID, canDelete: progress.profiles.count > 1) {
+                PlaythroughRow(data: data, profile: profile, name: progress.displayName(for: profile), isActive: profile.id == progress.activeID, canDelete: progress.profiles.count > 1) {
                     withAnimation(.snappy) { progress.select(profile.id) }
                 } rename: {
                     draft = profile.displayName
@@ -218,7 +218,7 @@ private struct PlaythroughDialogs: View {
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("Cancel", role: .cancel) {}
             }
-            Color.clear.alert("Delete “\(deleting?.displayName ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { profile in
+            Color.clear.alert("Delete “\(deleting.map { progress.displayName(for: $0) } ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { profile in
                 Button("Delete", role: .destructive) { withAnimation(.snappy) { progress.delete(profile.id) } }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
@@ -234,6 +234,7 @@ func tickCount(_ count: Int) -> String { count == 1 ? ui("1 tick") : ui("%lld ti
 private struct PlaythroughRow: View {
     let data: GameData
     let profile: Profile
+    let name: String
     let isActive: Bool
     let canDelete: Bool
     let select: () -> Void
@@ -252,7 +253,7 @@ private struct PlaythroughRow: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(isActive ? Color.go : .road)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.displayName).font(.body.weight(.semibold)).foregroundStyle(.ink)
+                        Text(name).font(.body.weight(.semibold)).foregroundStyle(.ink)
                         Text(chapter).font(.subheadline).foregroundStyle(.inkSecondary)
                         if typeSize.isAccessibilitySize { number }
                     }
@@ -265,7 +266,7 @@ private struct PlaythroughRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(profile.displayName)
+            .accessibilityLabel(name)
             .accessibilityValue("\(chapter), \(percent)%")
             .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(.default, select)
@@ -277,7 +278,7 @@ private struct PlaythroughRow: View {
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Options for \(profile.displayName)")
+            .accessibilityLabel("Options for \(name)")
         }
         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6))
     }
@@ -330,21 +331,21 @@ private struct ResetSection: View {
     @State private var isAsking = false
 
     var body: some View {
-        let profile = progress.active
+        let profile = progress.active, name = progress.activeName
         let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.tripIDs.isEmpty
             && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }
                 .foregroundStyle(isUntouched ? Color.inkTertiary : .caution)
                 .disabled(isUntouched)
-                .alert("Reset “\(profile.displayName)”?", isPresented: $isAsking) {
+                .alert("Reset “\(name)”?", isPresented: $isAsking) {
                     Button("Reset", role: .destructive) { progress.reset() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text("This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first.")
                 }
         } footer: {
-            SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", profile.displayName))
+            SettingsNote(ui("Only “%@” is cleared. Other playthroughs stay as they are.", name))
         }
     }
 }

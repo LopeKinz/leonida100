@@ -17,8 +17,12 @@ import Foundation
     check(store.active == fresh && store.completedChapter == nil, "undo restores the chapter and withdraws the recap")
     store.toggle(m, data: data)
     let first = store.active
+    let firstScreen = store.navigationID
     store.addProfile(named: "Second")
+    let secondScreen = store.navigationID
     store.select(first.id)
+    check(firstScreen != secondScreen && ![firstScreen, secondScreen].contains(store.navigationID),
+          "opening a save even for the second time requires a fresh view")
     check(store.completedChapter == nil && store.active == first, "switching by exactly the chapter's final tick causes no recap")
     let safe = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
     store.setSafeCode("00 42", for: safe, data: data)
@@ -37,7 +41,13 @@ import Foundation
     let copied = store.importFile(preview, copying: first.id)
     check(copied == 1 && Array(store.profiles.prefix(before.count)) == before && store.activeID != first.id, "opening a copy keeps current profiles")
     check(store.active.safeCodes[safe] == "0042" && store.active.savedPlaces == [safe], "copied profile is active and includes saved markers")
+    let originalCopy = store.active
+    store.importFile(preview, copying: first.id)
+    check(store.activeID != originalCopy.id && store.active.displayName != originalCopy.displayName && store.active.safeCodes == originalCopy.safeCodes,
+          "two copies have different names and IDs, with the same private codes")
+    let beforeReset = store.navigationID
     store.reset()
+    check(beforeReset != store.navigationID, "reset invalidates the previously open mission and map")
     check(store.active.safeCodes.isEmpty && store.active.savedPlaces.isEmpty, "reset clears personal game codes and places")
     let bad = folder.appendingPathComponent("duplicate.json")
     try ProgressFile(activeID: first.id, profiles: [first, first]).encoded(readable: true).write(to: bad)
@@ -54,6 +64,15 @@ import Foundation
     check(incoming.active.counts["story"] == 1 && incoming.active.counts["vaults"] == 1 && incoming.active.counts["bankjobs"] == 4, "older backup infers absent counts and preserves explicit counts")
     store.importFile(incoming)
     check(store.active == incoming.active && store.completedChapter == nil, "restored profile agrees with the preview, without a recap")
+    let beforeRestore = store.navigationID
+    store.importFile(incoming)
+    check(store.active == incoming.active && beforeRestore != store.navigationID, "restoring the same UUID invalidates its old screens")
+    let names = ProgressStore(fileURL: folder.appendingPathComponent("names.json"))
+    let oldID = names.activeID
+    names.addProfile(named: "")
+    names.delete(oldID)
+    names.addProfile(named: "")
+    check(Set(names.profiles.map(\.displayName)).count == 2, "a gap in generated names cannot produce two identical profile names")
     let privateFile = backups.appendingPathComponent("my-notes.json")
     let privateFolder = backups.appendingPathComponent("1000000000000-before-reset.json", isDirectory: true)
     try Data("own file".utf8).write(to: privateFile)

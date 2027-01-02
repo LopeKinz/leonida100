@@ -27,6 +27,7 @@ struct AskFact: Identifiable, Sendable {
     let title: String
     let detail: String
     let route: Route?
+    var tab: AppTab? = nil
     var markerID: String? = nil
     var privateCode = false
     var exactText = false
@@ -105,8 +106,8 @@ struct AskFacts: Sendable {
             case .missable(let warning): row = fact(warning)
             case .quest(let quest): row = fact(quest)
             }
-            return [AskFact(id: row.id, kind: ui("Do this first"), title: row.title,
-                            detail: ui("Before “%@”", mission.name) + " · " + row.detail, route: row.route)]
+            return [AskFact(id: row.id, kind: task.priorityLabel, title: row.title,
+                            detail: task.timingLabel(before: mission) + " " + row.detail, route: row.route)]
         case .story(let option):
             let mission = option.mission
             let tip = play.lost(byStarting: mission).first { $0.isDuringMission }
@@ -359,8 +360,26 @@ struct AskFacts: Sendable {
             if current, let mission = play.activeMission { return leaving(mission) }
             return self.urgent() + deadlines(8)
         }
-        if !codes && !details && (!asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"]) || explicit.contains("next")) {
-            return nextStep()
+        if !codes && !details {
+            let trophiesRequested = !asked.isDisjoint(with: ["trophy", "trophie", "trophäe", "trophäen", "trophae", "trophaen", "achievement", "erfolge"])
+            if trophiesRequested, !data.trophies.trophies.contains(where: { identifies($0.name) }) {
+                let open = trophies(8)
+                if !open.isEmpty { return open }
+                return [AskFact(id: "roadmap", kind: ui("Trophies"), title: ui("The way to platinum"),
+                                detail: ui("%lld of %lld trophies earned.", play.earnedTrophies, data.trophies.trophies.count), route: .roadmap)]
+            }
+            if !asked.isDisjoint(with: ["fortschritt", "progress", "prozent", "fehlt", "percent"]) || question.contains("100%") || question.contains("100 %") {
+                let overall = AskFact(id: "overall", kind: ui("Progress"), title: ui("%lld%% complete", play.percentDone),
+                                      detail: state, route: nil, tab: .progress)
+                return [overall] + closest(4)
+            }
+            if !asked.isDisjoint(with: ["quest", "optional", "nebenmission", "nebenmissionen", "nebenjob", "nebenaufgaben"]) && current {
+                return sideQuests(6)
+            }
+            if !trophiesRequested && (!asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"])
+                || explicit.contains("next") || (explicit.contains("now") && (asked.isEmpty || explicit.contains("do")))) {
+                return nextStep()
+            }
         }
         if let guide = MissionGuide(play), !asked.isEmpty && numbers.isEmpty && (current || asked.isSubset(of: ["code", "safe", "tresor", "tresore", "tresorcode", "safecode", "türcode", "tuercode", "beute", "easteregg", "egg", "easter", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp"])) {
             if codes {
@@ -384,10 +403,6 @@ struct AskFacts: Sendable {
                 return Self.words(pin.title).intersection(specific).count >= 2
             } ?? false
             return namedPin || pins.first?.privateCode == true ? pins + clues : clues + pins
-        }
-        if !asked.isDisjoint(with: ["fortschritt", "progress", "prozent", "fehlt", "percent"]) {
-            let overall = AskFact(id: "overall", kind: ui("Progress"), title: ui("%lld%% complete", play.percentDone), detail: state, route: .chapterPlan)
-            return [overall] + closest(4)
         }
         if !asked.isDisjoint(with: ["ending", "ende"]), !asked.isDisjoint(with: ["best", "good", "beste", "besten", "gute"]) { return [bestEnding] }
         var hits: [(score: Int, fact: AskFact)] = []
@@ -443,7 +458,12 @@ struct AskFacts: Sendable {
     // MARK: - One entry
 
     private func fact(_ mission: Mission, kind: String) -> AskFact {
-        var parts = [play.isDone(mission.id) ? ui("Done.") : play.isReady(mission) ? ui("Can be started now.") : ui("Not open yet."),
+        let status: String
+        if play.isDone(mission.id) { status = ui("Done.") }
+        else if mission.chapter < play.chapter { status = ui("Earlier chapter") + "." }
+        else if play.activeMission?.id == mission.id { status = ui("Guide active") + "." }
+        else { status = play.isReady(mission) ? ui("Can be started now.") : ui("Not open yet.") }
+        var parts = [status,
                      ui("Mission %lld, played as %@.", mission.number, mission.character), mission.trigger, ui("Place: %@.", mission.location?.label ?? mission.region)]
         if let needs = mission.needs { parts.append(ui("Needs: %@", clip(needs, 140))) }
         if play.endsChapter(mission) { parts.append(ui("Point of no return of its chapter.")) }

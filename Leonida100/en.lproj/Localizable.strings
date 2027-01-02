@@ -35,6 +35,7 @@
 "%@ trophy, earned" = "%@ trophy, earned";
 "%@ · %@ · %lld%%" = "%@ · %@ · %lld%%";
 "%@ · %lld new ticks · %lld to review" = "%@ · %lld new ticks · %lld to review";
+"%@ · New %lld · To review %lld" = "%@ · New %lld · To review %lld";
 "%@ · current" = "%@ · current";
 "%@%@ %@" = "%@%@ %@";
 "%@, " = "%@, ";
@@ -213,6 +214,8 @@
 "Chapter plan" = "Chapter plan";
 "Check %lld open tasks before starting." = "Check %lld open tasks before starting.";
 "Check %lld open tasks first. Unlocks %lld entries." = "Check %lld open tasks first. Unlocks %lld entries.";
+"Check before starting" = "Check before starting";
+"Check first · %lld. Newly available · %lld." = "Check first · %lld. Newly available · %lld.";
 "Check for new data in Settings." = "Check for new data in Settings.";
 "Check it here" = "Check it here";
 "Check now" = "Check now";
@@ -227,6 +230,7 @@
 "Choice in “%@”" = "Choice in “%@”";
 "Choices" = "Choices";
 "Choices ahead" = "Choices ahead";
+"Choose a Leonida file or a backup on this iPhone. You can compare the playthroughs and open one as a copy." = "Choose a Leonida file or a backup on this iPhone. You can compare the playthroughs and open one as a copy.";
 "Choose a mission" = "Choose a mission";
 "Choose a playthrough" = "Choose a playthrough";
 "Choose a start" = "Choose a start";
@@ -332,6 +336,7 @@
 "Filters" = "Filters";
 "Find videos on YouTube" = "Find videos on YouTube";
 "Finds open stops around this place" = "Finds open stops around this place";
+"Finish the story for full credit" = "Finish the story for full credit";
 "Finish this story sequence to get back to free roam." = "Finish this story sequence to get back to free roam.";
 "Finish with open tasks?" = "Finish with open tasks?";
 "Finish your open tasks in %@ and save in a new slot before starting." = "Finish your open tasks in %@ and save in a new slot before starting.";
@@ -603,6 +608,7 @@
 "Opens the way to platinum" = "Opens the way to platinum";
 "Opens this marker on the map" = "Opens this marker on the map";
 "Opens up" = "Opens up";
+"Optional tip" = "Optional tip";
 "Options for %@" = "Options for %@";
 "Other trophies" = "Other trophies";
 "Overall progress" = "Overall progress";
@@ -616,6 +622,7 @@
 "Photo of the place" = "Photo of the place";
 "Pick a mission" = "Pick a mission";
 "Pick the last mission you finished. Every mission before it gets ticked too." = "Pick the last mission you finished. Every mission before it gets ticked too.";
+"Pick your current mission or the last one you finished. Review the changes before saving." = "Pick your current mission or the last one you finished. Review the changes before saving.";
 "Pick your last mission. Every one before it gets ticked." = "Pick your last mission. Every one before it gets ticked.";
 "Pins this mission to Now and opens the guide" = "Pins this mission to Home and opens the guide";
 "Place" = "Place";
@@ -828,6 +835,7 @@
 "The phone stays awake next to your TV while the app is open." = "The phone stays awake next to your TV while the app is open.";
 "The way to platinum" = "The way to platinum";
 "The whole road is behind you" = "The whole road is behind you";
+"Then · %@" = "Then · %@";
 "There is no verified code for this mission. Nearby safes may be unrelated." = "There is no verified code for this mission. Nearby safes may be unrelated.";
 "These are closed now. Tick the ones you did, the rest counts as missed." = "These are closed now. Tick the ones you did, the rest counts as missed.";
 "This chapter" = "This chapter";
@@ -844,6 +852,7 @@
 "This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first." = "This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first.";
 "Tick %@" = "Tick %@";
 "Tick missions and checklist entries. Trophies that follow from them appear here." = "Tick missions and checklist entries. Trophies that follow from them appear here.";
+"Ticks added %lld · Removed %lld" = "Ticks added %lld · Removed %lld";
 "Time limited" = "Time limited";
 "Time-limited" = "Time-limited";
 "Time-limited stops first, then nearby places. Check access in the game." = "Time-limited stops first, then nearby places. Check access in the game.";
@@ -897,6 +906,7 @@
 "What you tick shows up here." = "What you tick shows up here.";
 "When" = "When";
 "Where are you in the story?" = "Where are you in the story?";
+"Where is your backup?" = "Where is your backup?";
 "Where the game counts it" = "Where the game counts it";
 "Which activity is closest to done?" = "Which activity is closest to done?";
 "Which side quests are open?" = "Which side quests are open?";
@@ -958,6 +968,7 @@
 "of %@" = "of %@";
 "of %@ needed" = "of %@ needed";
 "of %lld" = "of %lld";
+"of %lld missions tracked" = "of %lld missions tracked";
 "open" = "open";
 "previous" = "previous";
 "races won" = "races won";

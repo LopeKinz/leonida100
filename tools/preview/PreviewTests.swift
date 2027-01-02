@@ -1,7 +1,7 @@
 import XCTest
 
-/// Walks through the app in the simulator and leaves pictures and an accessibility report in
-/// /tmp/preview. It asserts almost nothing: somebody looks at the pictures.
+/// Exercises the main journeys in the simulator and leaves screenshots and an accessibility
+/// report in /tmp/preview for the visual checks.
 @MainActor
 final class PreviewTests: XCTestCase {
     private let output = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PREVIEW_OUTPUT"] ?? "/tmp/preview")
@@ -14,14 +14,15 @@ final class PreviewTests: XCTestCase {
     }
 
     /// Starts the app with a prepared playthrough on a certain screen (the format of Router.save()).
-    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String = "en") throws {
+    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String? = "en") throws {
         app = XCUIApplication()
         let progress = FileManager.default.temporaryDirectory.appendingPathComponent("progress-\(UUID().uuidString).json")
         if let state { try FileManager.default.copyItem(at: states.appendingPathComponent(state + ".json"), to: progress) }
         app.launchEnvironment["PREVIEW_PROGRESS"] = progress.path
         let place: [String: Any] = ["tab": tab, "paths": [tab, path], "date": Date().timeIntervalSinceReferenceDate]
         let hex = try JSONSerialization.data(withJSONObject: place).map { String(format: "%02x", $0) }.joined()
-        app.launchArguments = ["-appLanguage", language, "-lastPlace", "<\(hex)>"]
+        app.launchArguments = ["-lastPlace", "<\(hex)>"]
+        if let language { app.launchArguments += ["-appLanguage", language] }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         XCTAssert(app.wait(for: .runningForeground, timeout: 20))
@@ -64,7 +65,7 @@ final class PreviewTests: XCTestCase {
         if button.waitForExistence(timeout: 5) { button.tap(); sleep(2) } else { print("PREVIEW: no button “\(label)”") }
     }
 
-    /// Goes to another part of a tab. The switch is at the top, and the story opens at the current mission.
+    /// Goes to another part of a tab. The switch is at the top.
     private func show(_ part: String) {
         let button = app.buttons[part].firstMatch
         for _ in 0..<6 where !(button.exists && button.isHittable) { app.swipeDown(velocity: .fast) }
@@ -112,12 +113,16 @@ final class PreviewTests: XCTestCase {
     func testNavigation() throws {
         try open("chapter1", tab: "story", language: "de")
         try picture("story-de")
-        try open("chapter1", tab: "progress", language: "de")
+        try selectTab("Fortschritt")
         try picture("progress-de")
-        try open("chapter1", tab: "now", language: "de")
+        try selectTab("Suche")
+        XCTAssertTrue(app.buttons["search.codes"].firstMatch.waitForExistence(timeout: 10))
+        try selectTab("Start")
+        XCTAssertTrue(app.buttons["now.task"].firstMatch.waitForExistence(timeout: 10))
         tap("Spielstand")
         try picture("settings-de")
-        try open("chapter1", tab: "map", language: "de")
+        try reveal("Schließen").tap()
+        try selectTab("Karte")
         try picture("map-de")
         try reveal("map.filters").tap()
         let safes = try reveal("layers.safes")
@@ -126,6 +131,58 @@ final class PreviewTests: XCTestCase {
         try reveal("layers.apply").tap()
         XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 8))
         try picture("filtered-de")
+    }
+
+    private func selectTab(_ name: String) throws {
+        let link = app.tabBars.buttons[name].firstMatch
+        guard link.waitForExistence(timeout: 8) else {
+            try picture("missing-tab")
+            throw PreviewFailure.missingButton(name)
+        }
+        link.tap()
+        XCTAssertTrue(link.isSelected, "Selected tab: \(name)")
+    }
+
+    func testLanguageSwitch() throws {
+        // A launch argument would take precedence over the player's persistent setting.
+        try open("active", tab: "now", language: nil)
+        for (settings, language, close, title) in [("Playthrough", "Deutsch", "Schließen", "Laborgebühren"),
+                                                    ("Spielstand", "English", "Close", "Lab Fees")] {
+            try reveal(settings).tap()
+            try reveal(language).tap()
+            let done = app.buttons[close].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 10))
+            if done.exists { done.tap() }
+            let labels = app.descendants(matching: .any)
+            XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.waitForExistence(timeout: 15))
+            XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", "0420")).firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["now.resume"].firstMatch.exists)
+            try picture("switched-" + (close == "Close" ? "en" : "de"))
+        }
+    }
+
+    func testFirstMission() throws {
+        try open(nil, tab: "now", language: "de")
+        try reveal("now.backup").tap()
+        XCTAssertTrue(app.buttons["backup.import"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["backup.browse"].firstMatch.exists)
+        try picture("restore-de")
+        try reveal("Schließen").tap()
+        try reveal("now.position").tap()
+        let search = app.textFields["position.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        search.tap()
+        search.typeText("5")
+        try reveal("position.mission.5").tap()
+        let choose = try reveal("position.confirm")
+        XCTAssertTrue(choose.isEnabled)
+        try picture("position-picked-de")
+        choose.tap()
+        let review = app.buttons["Weiter"].firstMatch
+        if review.waitForExistence(timeout: 3) { review.tap() }
+        XCTAssertTrue(app.staticTexts["Laborgebühren"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "0420")).firstMatch.waitForExistence(timeout: 8))
+        try picture("position-guide-de")
     }
 
     func testActiveGuide() throws {
@@ -182,6 +239,13 @@ final class PreviewTests: XCTestCase {
             expectation(for: changed, evaluatedWith: position)
             waitForExpectations(timeout: 10)
             try picture("trip-skip-de")
+            let afterSkip = position.label
+            try selectTab("Start")
+            let resume = try reveal("now.trip")
+            try picture("trip-home-de")
+            resume.tap()
+            XCTAssertTrue(position.waitForExistence(timeout: 10))
+            XCTAssertEqual(position.label, afterSkip, "Resuming must not reinsert the skipped stop")
         }
     }
 

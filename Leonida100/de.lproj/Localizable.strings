@@ -35,6 +35,7 @@
 "%@ trophy, earned" = "Trophäe der Stufe %@ erhalten";
 "%@ · %@ · %lld%%" = "%@ · %@ · %lld %%";
 "%@ · %lld new ticks · %lld to review" = "%@ · %lld neue Haken · %lld zu prüfen";
+"%@ · New %lld · To review %lld" = "%@ · Neu abgehakt %lld · Zu prüfen %lld";
 "%@ · current" = "%@ · aktuell";
 "%@%@ %@" = "%@%@ %@";
 "%@, " = "%@, ";
@@ -213,6 +214,8 @@
 "Chapter plan" = "Kapitelplan";
 "Check %lld open tasks before starting." = "Prüfe vor dem Start noch %lld offene Aufgaben.";
 "Check %lld open tasks first. Unlocks %lld entries." = "Prüfe vorher %lld offene Aufgaben. Schaltet %lld Einträge frei.";
+"Check before starting" = "Vor dem Start prüfen";
+"Check first · %lld. Newly available · %lld." = "Vorher prüfen · %lld. Neu verfügbar · %lld.";
 "Check for new data in Settings." = "Suche in den Einstellungen nach neuen Daten.";
 "Check it here" = "Hier nachsehen";
 "Check now" = "Jetzt prüfen";
@@ -227,6 +230,7 @@
 "Choice in “%@”" = "Entscheidung in „%@“";
 "Choices" = "Entscheidungen";
 "Choices ahead" = "Nächste Entscheidungen";
+"Choose a Leonida file or a backup on this iPhone. You can compare the playthroughs and open one as a copy." = "Wähle eine Leonida-Datei oder ein Backup auf diesem iPhone. Du kannst Spielstände vergleichen und einen als Kopie öffnen.";
 "Choose a mission" = "Mission auswählen";
 "Choose a playthrough" = "Spielstand auswählen";
 "Choose a start" = "Startpunkt wählen";
@@ -332,6 +336,7 @@
 "Filters" = "Filter";
 "Find videos on YouTube" = "Videos auf YouTube suchen";
 "Finds open stops around this place" = "Zeigt offene Ziele rund um diesen Ort";
+"Finish the story for full credit" = "Schließe die Story für die volle Wertung ab";
 "Finish this story sequence to get back to free roam." = "Schließe diese Missionsfolge ab, um wieder frei durch die Spielwelt zu streifen.";
 "Finish with open tasks?" = "Trotz offener Aufgaben abschließen?";
 "Finish your open tasks in %@ and save in a new slot before starting." = "Erledige erst deine offenen Aufgaben in %@ und speichere vor dem Start in einem neuen Speicherplatz.";
@@ -603,6 +608,7 @@
 "Opens the way to platinum" = "Öffnet den Weg zu Platin";
 "Opens this marker on the map" = "Zeigt diese Markierung auf der Karte";
 "Opens up" = "Das schaltest du frei";
+"Optional tip" = "Optionaler Tipp";
 "Options for %@" = "Optionen für %@";
 "Other trophies" = "Andere Trophäen";
 "Overall progress" = "Gesamtfortschritt";
@@ -616,6 +622,7 @@
 "Photo of the place" = "Foto des Ortes";
 "Pick a mission" = "Mission auswählen";
 "Pick the last mission you finished. Every mission before it gets ticked too." = "Wähle die letzte Mission, die du abgeschlossen hast. Alle Missionen davor werden ebenfalls abgehakt.";
+"Pick your current mission or the last one you finished. Review the changes before saving." = "Wähle die laufende oder zuletzt beendete Mission. Vor dem Speichern siehst du die Änderungen.";
 "Pick your last mission. Every one before it gets ticked." = "Wähle deine letzte Mission. Alle Missionen davor werden ebenfalls abgehakt.";
 "Pins this mission to Now and opens the guide" = "Heftet diese Mission unter „Start“ an und öffnet den Guide";
 "Place" = "Ort";
@@ -828,6 +835,7 @@
 "The phone stays awake next to your TV while the app is open." = "Solange die App geöffnet ist, bleibt dein Display neben dem Fernseher eingeschaltet.";
 "The way to platinum" = "Der Weg zu Platin";
 "The whole road is behind you" = "Du hast die gesamte Story gespielt";
+"Then · %@" = "Danach · %@";
 "There is no verified code for this mission. Nearby safes may be unrelated." = "Für diese Mission ist kein Code belegt. Safes in der Nähe können zu anderen Aufgaben gehören.";
 "These are closed now. Tick the ones you did, the rest counts as missed." = "Diese Aufgaben sind jetzt geschlossen. Hake ab, was du erledigt hast. Der Rest gilt als verpasst.";
 "This chapter" = "Dieses Kapitel";
@@ -844,6 +852,7 @@
 "This restarts at the Prologue and clears your progress, saved places, trip and personal safe codes for this playthrough. A backup is made first." = "Du beginnst im Prolog. Fortschritt, gemerkte Orte, Tour und persönliche Safe-Codes dieses Spielstands werden gelöscht. Die App erstellt vorher ein Backup.";
 "Tick %@" = "%@ abhaken";
 "Tick missions and checklist entries. Trophies that follow from them appear here." = "Hake Missionen und Einträge der Checkliste ab. Dadurch freigeschaltete Trophäen erscheinen hier.";
+"Ticks added %lld · Removed %lld" = "Häkchen hinzugefügt %lld · Entfernt %lld";
 "Time limited" = "Zeitlich begrenzt";
 "Time-limited" = "Zeitlich begrenzt";
 "Time-limited stops first, then nearby places. Check access in the game." = "Zuerst kommen Stopps mit Frist, dann Ziele in der Nähe. Prüfe den Zugang im Spiel.";
@@ -897,6 +906,7 @@
 "What you tick shows up here." = "Was du abhakst, erscheint hier.";
 "When" = "Zeitpunkt";
 "Where are you in the story?" = "Wo bist du in der Story?";
+"Where is your backup?" = "Wo ist dein Backup?";
 "Where the game counts it" = "Hier zählt das Spiel mit";
 "Which activity is closest to done?" = "Welche Aktivität habe ich fast abgeschlossen?";
 "Which side quests are open?" = "Welche Nebenjobs sind offen?";
@@ -958,6 +968,7 @@
 "of %@" = "von %@";
 "of %@ needed" = "von %@ benötigt";
 "of %lld" = "von %lld";
+"of %lld missions tracked" = "von %lld Missionen abgehakt";
 "open" = "offen";
 "previous" = "vorherig";
 "races won" = "Rennen gewonnen";
