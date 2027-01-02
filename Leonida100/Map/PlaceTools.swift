@@ -14,7 +14,7 @@ struct PlaceTools: View {
     var body: some View {
         let saved = progress.active.savedPlaces.contains(id)
         let mine = progress.active.safeCodes[id]
-        let code = mine ?? marker.point.code
+        let codes = marker.point.codeOptions(personal: mine)
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
         layout {
             Button {
@@ -24,14 +24,22 @@ struct PlaceTools: View {
             }
             .accessibilityValue(saved ? ui("Saved") : ui("Not saved"))
             .accessibilityAddTraits(.isToggle)
-            if let code {
-                Button {
-                    UIPasteboard.general.string = code
-                    copied = true
-                } label: {
-                    action(copied ? ui("Copied") : ui("Copy"), symbol: copied ? "checkmark" : "doc.on.doc")
+            if let first = codes.first {
+                Group {
+                    if codes.count == 1 {
+                        Button { copy(first) } label: { copyLabel }
+                    } else {
+                        Menu {
+                            ForEach(codes, id: \.self) { code in
+                                let digits = code.map(String.init).joined(separator: " ")
+                                Button(code == mine ? ui("My code · %@", code) : code) { copy(code) }
+                                    .accessibilityLabel(code == mine ? ui("My code · %@", digits) : digits)
+                            }
+                        } label: { copyLabel }
+                    }
                 }
                 .accessibilityLabel(copied ? ui("Copied") : ui("Copy code"))
+                .accessibilityIdentifier("place.copyCode")
                 .sensoryFeedback(.success, trigger: copied)
                 .task(id: copied) {
                     guard copied else { return }
@@ -59,6 +67,15 @@ struct PlaceTools: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.go)
+    }
+
+    private var copyLabel: some View {
+        action(copied ? ui("Copied") : ui("Copy"), symbol: copied ? "checkmark" : "doc.on.doc")
+    }
+
+    private func copy(_ code: String) {
+        UIPasteboard.general.string = code
+        copied = true
     }
 
     private func action(_ title: String, symbol: String) -> some View {

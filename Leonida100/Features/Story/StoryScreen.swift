@@ -79,6 +79,7 @@ private struct MissionRoad: View {
     let chapter: Chapter
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsDone = false
 
     var body: some View {
@@ -97,10 +98,14 @@ private struct MissionRoad: View {
             }
             ProgressView(value: Double(count.done), total: Double(max(1, count.total)))
                 .tint(.go).accessibilityHidden(true)
-            HStack(spacing: 10) {
+            let summary = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))
+            summary {
                 Text(ui("%lld of %lld complete", count.done, count.total))
                     .monospacedDigit().foregroundStyle(.inkSecondary)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 if count.done > 0, count.done < count.total {
                     Button {
                         showsDone.toggle()

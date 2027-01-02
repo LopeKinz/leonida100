@@ -351,13 +351,50 @@ final class PreviewTests: XCTestCase {
         try picture("safe-map-de")
     }
 
+    func testEnglishGuide() throws {
+        try open("active", tab: "now")
+        try reveal("now.resume").tap()
+        let labels = app.descendants(matching: .any)
+        for code in ["0420", "7700"] {
+            XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", code)).firstMatch.waitForExistence(timeout: 10))
+        }
+        try picture("guide-en")
+
+        try open("chapter1", tab: "now", [["chapterPlan": [String: Any]()]])
+        try reveal("plan.start").tap()
+        _ = try reveal("trip.skip")
+        try picture("trip-map-en")
+
+        try open("chapter1", tab: "search", [["codeBook": ["_0": "8046"]]])
+        try reveal("codes.map").tap()
+        let edit = try reveal("place.editCode")
+        try picture("safe-details-en")
+        edit.tap()
+        let field = app.textFields["place.codeInput"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["place.saveCode"].firstMatch.isEnabled)
+        try picture("safe-editor-en")
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { field.tap() }
+        field.typeText("0007")
+        try reveal("place.saveCode").tap()
+        try reveal("place.copyCode").tap()
+        let own = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "My code")).firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 5))
+        if own.exists {
+            XCTAssertEqual(own.label.filter(\.isNumber), "0007")
+            try picture("safe-options-en")
+            own.tap()
+        }
+    }
+
     func testOwnSafe() throws {
         try open("chapter1", tab: "search", [["codeBook": ["_0": "8046"]]], language: "de")
         try reveal("codes.map").tap()
         let edit = app.buttons["place.editCode"].firstMatch
-        let combination = app.descendants(matching: .any)["8 0 4 6"].firstMatch
+        let combination = app.descendants(matching: .any)["place.listedCode"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 12))
         XCTAssertTrue(combination.waitForExistence(timeout: 8))
+        XCTAssertEqual(combination.label, "8 0 4 6")
         try picture("safe-details-de")
         edit.tap()
         let field = app.textFields["place.codeInput"].firstMatch
@@ -371,8 +408,9 @@ final class PreviewTests: XCTestCase {
         let save = app.buttons["place.saveCode"].firstMatch
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        let mine = app.descendants(matching: .any)["Mein Code · 0 0 0 7"].firstMatch
-        XCTAssertTrue(mine.waitForExistence(timeout: 8))
+        let mine = app.descendants(matching: .any)["place.personalCode"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 4))
+        if mine.exists { XCTAssertEqual(mine.label, "Mein Code · 0 0 0 7") }
         XCTAssertTrue(combination.exists, "The player's entry must leave the fixed combination in place")
         try picture("safe-saved-de")
         let undo = app.buttons["Rückgängig"].firstMatch
@@ -381,6 +419,8 @@ final class PreviewTests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: mine)
         waitForExpectations(timeout: 5)
         XCTAssertTrue(combination.exists)
+        XCTAssertEqual(combination.label, "8 0 4 6")
+        try picture("safe-undo-de")
     }
 
     func testChapterGuide() throws {

@@ -232,6 +232,17 @@ import Foundation
           "the reported variant is searchable even for a dynamic safe")
     check(!index.search("06959").flatMap(\.hits).contains { $0.detail?.contains("0695") == true }, "typo matching never changes a combination")
     let codes = CodeBook(data: de)
+    let safes = data.points[MapLayerInfo.safes] ?? []
+    check(safes.allSatisfy { pin in
+        let publicCodes = pin.codeOptions(personal: nil)
+        let withPersonal = pin.codeOptions(personal: "0007")
+        return publicCodes.joined(separator: " / ") == (pin.code ?? "") &&
+            publicCodes.allSatisfy(Profile.validCode) && withPersonal.first == "0007" &&
+            Set(withPersonal).count == withPersonal.count && Set(withPersonal) == Set(publicCodes + ["0007"])
+    }, "copy one combination at a time for every safe, keeping leading zeros and personal codes")
+    let options = safes.first { $0.code?.contains("0541") == true }
+    check(options?.codeOptions(personal: "0541") == ["0541", "2155", "8794", "1641", "3652"],
+          "a personal code already on the list appears first and only once")
     func book(_ scope: CodeBook.Scope, _ text: String = "") -> [CodeBook.Row] {
         codes.results(scope: scope, query: text, play: Playthrough(data: de, profile: player), hideFound: false)
     }

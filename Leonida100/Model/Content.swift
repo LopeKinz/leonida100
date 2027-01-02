@@ -494,4 +494,11 @@ extension MapPoint {
     var safeCodeSummary: String {
         code.map { safeCodeLabel + " · " + $0 } ?? safeCodeLabel
     }
+
+    /// Only actual combinations can be copied. Nearby hint codes can belong to a different door.
+    func codeOptions(personal: String?) -> [String] {
+        let listed = code?.components(separatedBy: " / ") ?? []
+        var seen = Set<String>()
+        return ([personal].compactMap { $0 } + listed).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
 }

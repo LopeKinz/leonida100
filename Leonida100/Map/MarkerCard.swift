@@ -346,8 +346,9 @@ private struct MarkerFacts: View {
             let safe = marker.layer?.key == MapLayerInfo.safes
             if let id = marker.point.id, safe, let mine = progress.active.safeCodes[id] {
                 Text(ui("My code · %@", mine)).font(.title3.bold().monospacedDigit()).foregroundStyle(.go)
-                    .accessibilityLabel(ui("My code · %@", mine.map(String.init).joined(separator: " ")))
                     .textSelection(.enabled)
+                    .accessibilityLabel(ui("My code · %@", mine.map(String.init).joined(separator: " ")))
+                    .accessibilityIdentifier("place.personalCode")
             }
             if safe || marker.point.code != nil {
                 Text(safe ? marker.point.safeCodeLabel : ui("Door code"))
@@ -356,6 +357,7 @@ private struct MarkerFacts: View {
                     Text(code).font(.title2.bold().monospacedDigit()).foregroundStyle(.go)
                         .textSelection(.enabled)
                         .accessibilityLabel(code.map(String.init).joined(separator: " "))
+                        .accessibilityIdentifier("place.listedCode")
                 }
             }
             if let directions, !directions.isEmpty { Text(directions).font(.subheadline).foregroundStyle(.ink).padding(.top, 2) }
