@@ -126,4 +126,3 @@ private struct SafeCodeEditor: View {
         dismiss()
     }
 }
-

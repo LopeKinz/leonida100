@@ -22,7 +22,7 @@ struct CodeBookScreen: View {
                 Text("Safe codes").signFont(40).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.inkSecondary)
-                    TextField("Search all codes and clues", text: $query)
+                    TextField("Search all codes and clues", text: $query, prompt: Text("Search all codes and clues").foregroundColor(.inkSecondary))
                         .textInputAutocapitalization(.never).autocorrectionDisabled().foregroundStyle(.ink)
                     if !query.isEmpty {
                         Button { query = "" } label: {
