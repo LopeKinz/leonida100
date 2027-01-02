@@ -7,10 +7,12 @@ struct PrerequisiteSection: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let toGo = play.path(to: mission).filter { !play.isDone($0.id) }.count - 1
+        let toGo = play.path(to: mission).filter {
+            $0.id != mission.id && $0.chapter >= play.chapter && !play.isDone($0.id)
+        }.count
         PageSection(ui("Not open yet"), detail: toGo == 1 ? ui("1 mission to go") : ui("%lld missions to go", toGo)) {
             VStack(spacing: 0) {
-                ForEach(play.prerequisites(of: mission)) { needed in
+                ForEach(play.prerequisites(of: mission).filter { $0.chapter >= play.chapter }) { needed in
                     if play.isDone(needed.id) { row(needed, isDone: true).accessibilityElement(children: .combine).accessibilityValue("Done") } else {
                         Button { router.open(.mission(needed.id)) } label: { row(needed, isDone: false) }
                             .buttonStyle(.row)
@@ -98,6 +100,7 @@ struct NoReturnBand: View {
 struct PreparationSection: View {
     let data: GameData
     let mission: Mission
+    var shownInGuide: Set<String> = []
     @Environment(ProgressStore.self) private var progress
 
     private enum Stop: Identifiable {
@@ -114,12 +117,13 @@ struct PreparationSection: View {
 
     /// The text is part of the id: after an update that adds or moves a hint, a tick must not end up on another one.
     private var hints: [Stop] {
-        distinct(mission.missables ?? []).map { .hint(id: mission.hintID($0), text: data.text($0)) }
+        distinct(mission.missables ?? []).filter { !shownInGuide.contains(mission.hintID($0)) }
+            .map { .hint(id: mission.hintID($0), text: data.text($0)) }
     }
 
     var body: some View {
         let play = progress.play(data), endsChapter = play.endsChapter(mission)
-        let deadlines = play.endings(with: mission)
+        let deadlines = play.endings(with: mission).filter { !shownInGuide.contains($0.id) }
         let before = deadlines.filter { !$0.isDuringMission }.map(Stop.deadline) + (endsChapter ? hints : [])
         let during = deadlines.filter(\.isDuringMission).map(Stop.deadline) + (endsChapter ? [] : hints)
         if !before.isEmpty {

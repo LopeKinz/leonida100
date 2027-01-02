@@ -4,6 +4,14 @@ name: Preview in the simulator
 
 on:
   workflow_dispatch:
+    inputs:
+      device:
+        description: Test device
+        type: choice
+        default: iPhone-17-Pro
+        options:
+          - iPhone-17-Pro
+          - iPhone-SE-3rd-generation
 
 permissions:
   contents: read
@@ -16,14 +24,9 @@ jobs:
   pictures:
     runs-on: macos-latest
     timeout-minutes: 85
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: iPhone 17 Pro
-            type: com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
-          - device: iPhone SE (3rd generation)
-            type: com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      DEVICE: ${{ inputs.device }}
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +52,7 @@ jobs:
       - name: Simulator
         run: |
           RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS'][-1])")
-          echo "UDID=$(xcrun simctl create preview '${{ matrix.type }}' "$RUNTIME")" >> "$GITHUB_ENV"
+          echo "UDID=$(xcrun simctl create preview "com.apple.CoreSimulator.SimDeviceType.$DEVICE" "$RUNTIME")" >> "$GITHUB_ENV"
 
       - name: Walk through the app
         run: |
@@ -67,7 +70,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: preview-${{ matrix.device }}
+          name: preview-${{ inputs.device }}
           path: |
             /tmp/preview
             xcodebuild.log

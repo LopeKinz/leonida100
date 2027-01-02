@@ -24,6 +24,8 @@ func testGuidePaths(_ en: GameData, german de: GameData) {
     for index in 0...en.missions.count {
         if index > 0 { player.checked.insert(en.missions[index - 1].id) }
         player.currentChapter = en.missions[min(en.missions.count - 1, index)].chapter
+        // Take the balcony invitation while it is open. The skipped branches are tested separately.
+        if index == 61 { player.checked.insert("miss-pool-day") }
         // A completed side job may immediately unlock another job without advancing the story.
         while true {
             let a = Playthrough(data: en, profile: player), b = Playthrough(data: de, profile: player)

@@ -95,9 +95,12 @@ struct NowScreen: View {
         case .trip(let trip):
             if let id = trip.remaining.first, let pin = data.marker(id) {
                 Label("Next stop", systemImage: "location.north.fill").font(.headline).foregroundStyle(.go)
-                Text(data.item(of: pin.point)?.title ?? pin.point.displayTitle ?? pin.layer.name)
+                Text(trip.goals[id].flatMap(data.item)?.title ?? data.item(of: pin.point)?.title ?? pin.point.displayTitle ?? pin.layer.name)
                     .signFont(32).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
                 Text(trip.progressText).foregroundStyle(.inkSecondary)
+                if let end = trip.destination {
+                    Label(end.name, systemImage: "flag.checkered").font(.subheadline.weight(.semibold)).foregroundStyle(.ink)
+                }
                 Button { router.showOnMap(.trip(trip.ids, selected: id)) } label: {
                     Label("Resume trip", systemImage: "map.fill")
                 }
@@ -110,6 +113,8 @@ struct NowScreen: View {
             DeadlineAction(play: play, task: task, mission: mission)
         case .story(let option):
             NextMissionCard(play: play, option: option)
+        case .activity(let target):
+            ActivityCard(play: play, target: target)
         case .checklist(let category):
             let amount = category.amountText(play.count(category)), goal = category.amountText(category.required)
             Label("Next for 100%", systemImage: "checklist").font(.headline).foregroundStyle(.go)
@@ -135,6 +140,10 @@ struct NowScreen: View {
             if case .before(_, let gate) = step {
                 HomeLink(title: ui("Then · %@", gate.name), detail: play.endsChapter(gate) ? ui("Save in a new slot first.") : ui("Next story mission"),
                          icon: "flag.fill", id: "now.nextStory") { router.open(.mission(gate.id)) }
+            }
+            if case .activity = step, let option = play.missionOptions.first {
+                HomeLink(title: ui("Story · %@", option.mission.name), detail: ui("Next story mission"),
+                         icon: "flag.fill", id: "now.nextStory") { router.open(.mission(option.id)) }
             }
             if !deadlines.isEmpty || !play.timelyJobs.isEmpty {
                 HomeLink(title: ui("Missable tasks"), icon: "hourglass", id: "now.deadlines") { router.open(.chapterList(.deadlines)) }
@@ -183,7 +192,9 @@ private struct ChapterHeading: View {
                 Text("Leonida 100%").signFont(38).foregroundStyle(.ink)
                     .accessibilityAddTraits(.isHeader)
             } else {
-                Text(play.storyFinished ? ui("Story done") : chapter?.shortLabel ?? ui("Chapter %lld", play.chapter))
+                let part = chapter?.shortLabel ?? ui("Chapter %lld", play.chapter)
+                let progressText = play.storyFinished ? ui("%lld%% complete", play.percentDone) : ui("%lld of %lld missions", stats.done, stats.total)
+                Text((play.storyFinished ? ui("Story done") : part) + " · " + progressText)
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.inkSecondary)
                 if play.chapter > 0 && !play.storyFinished {
                     Text(chapter?.name ?? "").signFont(29).foregroundStyle(.ink)
@@ -191,8 +202,15 @@ private struct ChapterHeading: View {
                 }
                 let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 14))
                 layout {
-                    Text(play.storyFinished ? ui("%lld%% complete", play.percentDone) : ui("%lld of %lld missions", stats.done, stats.total))
-                        .font(.subheadline).foregroundStyle(.inkSecondary)
+                    Button { router.sheet = .goal } label: {
+                        Label(ui("Goal · %@", play.profile.playGoal.shortLabel), systemImage: "target")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.go)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityLabel("Play goal")
+                    .accessibilityValue(play.profile.playGoal.title)
+                    .accessibilityIdentifier("now.goal")
                     Button { router.sheet = .position } label: {
                         Label("Change mission", systemImage: "pencil")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.go)

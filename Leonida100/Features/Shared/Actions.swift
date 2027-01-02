@@ -18,7 +18,7 @@ extension ProgressStore {
     func tick(_ item: Item, at spot: CGPoint? = nil, data: GameData) {
         leaveTrail(item, at: spot, data: data)
         ticking(item.title, isDone: active.checked.contains(item.id), isClosed: play(data).isClosed(item),
-                word: data.category(ofItem: item.id)?.isCollected == true ? ui("found") : ui("done")) { toggle(item, data: data) }
+                word: data.category(ofItem: item.id)?.isCollected == true ? ui("found") : ui("done")) { toggle(item, at: spot, data: data) }
     }
 
     func tick(_ missable: Missable, data: GameData) {

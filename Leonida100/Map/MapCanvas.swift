@@ -56,7 +56,7 @@ private struct MarkerCanvas: View {
         Canvas { context, size in
             _ = revision
             drawSpawns(context, size, camera, spawns)
-            if let trip { drawLegs(trip, in: context, camera: camera, size: size) }
+            if let trip { drawLegs(trip, from: selection, in: context, camera: camera, size: size) }
             let view = camera.visible(in: size, margin: 30)
             field.forEach(in: view, zoom: camera.zoom) { node in
                 guard view.contains(CGPoint(x: node.x, y: node.y)) else { return }
@@ -67,12 +67,12 @@ private struct MarkerCanvas: View {
             }
             for marker in focused where marker.id != selection?.id {
                 let center = camera.screen(marker.position, in: size)
-                draw(marker, context, at: center, play: play)
+                draw(marker, context, at: center, play: play, trip: trip)
                 context.stroke(MapArt.circle(center, 21), with: .color(.caution), lineWidth: 2)
             }
             if let selection {
                 let center = camera.screen(selection.position, in: size)
-                draw(selection, context, at: center, play: play)
+                draw(selection, context, at: center, play: play, trip: trip)
                 context.stroke(MapArt.circle(center, 26), with: .color(.well.opacity(0.7)), lineWidth: 6)
                 context.stroke(MapArt.circle(center, 26), with: .color(.caution), lineWidth: 3)
             }
@@ -80,8 +80,12 @@ private struct MarkerCanvas: View {
         }
     }
 
-    private func drawLegs(_ trip: ChapterTrip, in context: GraphicsContext, camera: MapCamera, size: CGSize) {
-        let coordinates = trip.remaining.compactMap(data.marker).map { camera.screen($0.position, in: size) }
+    private func drawLegs(_ trip: ChapterTrip, from selection: MapMarker?, in context: GraphicsContext, camera: MapCamera, size: CGSize) {
+        var coordinates = trip.remaining.compactMap(data.marker).map { camera.screen($0.position, in: size) }
+        if coordinates.isEmpty, let selection, trip.ids.contains(selection.id) {
+            coordinates.append(camera.screen(selection.position, in: size))
+        }
+        if let end = trip.destination?.location { coordinates.append(camera.screen(end.point, in: size)) }
         guard let first = coordinates.first, coordinates.count > 1 else { return }
         var line = Path()
         line.move(to: first)
@@ -104,9 +108,11 @@ private struct MarkerCanvas: View {
         }
     }
 
-    private func draw(_ marker: MapMarker, _ context: GraphicsContext, at center: CGPoint, play: Playthrough) {
+    private func draw(_ marker: MapMarker, _ context: GraphicsContext, at center: CGPoint, play: Playthrough, trip: ChapterTrip?) {
         if let layer = marker.layer {
-            let image = MarkerSprites.shared.marker(layer, play.outcome(at: marker.point), data: data)
+            let state: Playthrough.Outcome = play.isGuideLocationOnly(marker.point, focus: model.focus)
+                ? .open : play.outcome(at: marker.point, goals: trip?.goals ?? [:])
+            let image = MarkerSprites.shared.marker(layer, state, data: data)
             context.draw(Image(uiImage: image), at: center)
         } else {
             MapArt.pin(context, at: center)
@@ -155,7 +161,7 @@ struct SpokenMap: View {
                 let trip = model.itinerary(play) ?? model.preview(play)
                 if let target = model.spokenFocus {
                     let marker = target.marker
-                    markerElement(marker, state: marker.layer == nil ? nil : play.outcome(at: marker.point), trip: trip)
+                    markerElement(marker, state: marker.layer == nil ? nil : play.outcome(at: marker.point, goals: trip?.goals ?? [:]), trip: trip)
                         .position(target.position)
                         .accessibilitySortPriority(1)
                         .accessibilityIdentifier("map.spokenFocus")
@@ -175,15 +181,19 @@ struct SpokenMap: View {
     }
 
     private func markerElement(_ marker: MapMarker, state: Playthrough.Outcome?, trip: ChapterTrip?) -> some View {
-        let name = marker.name(data), kind = marker.layer?.name
+        let locationOnly = progress.play(data).isGuideLocationOnly(marker.point, focus: model.focus)
+        let name = locationOnly ? (marker.point.displayTitle ?? ui("Mission location"))
+            : (trip?.goals[marker.id].flatMap(data.item)?.title ?? marker.name(data))
+        let kind = locationOnly ? nil : marker.layer?.name
+        let value = state.map { $0 == .done ? ui("Found") : $0 == .missed ? ui("Missed") : ui("Open") } ?? ""
         let label = [trip?.positionText(of: marker.id), name, kind == name ? nil : kind].compactMap { $0 }.joined(separator: ", ")
         return area
             .accessibilityLabel(label)
-            .accessibilityValue(state.map { $0 == .done ? ui("Found") : $0 == .missed ? ui("Missed") : ui("Open") } ?? "")
+            .accessibilityValue(locationOnly ? ui("Location only") : value)
             .accessibilityAction { model.open(marker) }
             .accessibilityActions {
                 // One that stands for several entries has a tick for each of them on its card.
-                if let layer = marker.layer, data.items(at: marker.point).isEmpty {
+                if !locationOnly, let layer = marker.layer, data.items(at: marker.point).isEmpty {
                     Button(state == .done ? ui("Mark as open") : ui("Mark as found")) { progress.tick(marker.point, layer: layer, data: data) }
                 }
             }

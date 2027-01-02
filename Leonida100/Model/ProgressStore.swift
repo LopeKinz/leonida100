@@ -12,11 +12,19 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
     var counts: [String: Int] = [:]
     var currentChapter = 0
     var activeMissionID: String?
+    var playGoal: PlayGoal = .story
+    /// Optional suggestions put aside for this chapter. Deadlines still apply.
+    var later: Set<String> = []
+    /// Only a pin the player actually checked. Never inferred from a counter or the phone's GPS.
+    var lastFindID: String?
     /// Personal combinations from this game only. Keep leading zeroes, including in backups.
     var safeCodes: [String: String] = [:]
     var savedPlaces: [String] = []
     /// A started trip keeps its order. It is not replaced when a recommendation changes.
     var tripIDs: [String] = []
+    var tripMissionID: String?
+    /// At a venue with many challenges only the one the player chose is part of the trip.
+    var tripGoals: [String: String] = [:]
     var created = Date()
 
     init(name: String) { self.name = name }
@@ -32,6 +40,9 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
         counts = (try c.decodeIfPresent([String: Int].self, forKey: .counts) ?? [:]).mapValues { min(max($0, 0), 1_000_000_000) }
         currentChapter = max(0, try c.decodeIfPresent(Int.self, forKey: .currentChapter) ?? 0)
         activeMissionID = try c.decodeIfPresent(String.self, forKey: .activeMissionID)
+        playGoal = try c.decodeIfPresent(String.self, forKey: .playGoal).flatMap(PlayGoal.init(rawValue:)) ?? .story
+        later = try c.decodeIfPresent(Set<String>.self, forKey: .later) ?? []
+        lastFindID = try c.decodeIfPresent(String.self, forKey: .lastFindID)
         safeCodes = (try c.decodeIfPresent([String: String].self, forKey: .safeCodes) ?? [:])
             .filter { $0.key.hasPrefix("map-") && Self.validCode($0.value) }
         var seen = Set<String>()
@@ -43,7 +54,30 @@ struct Profile: Codable, Identifiable, Equatable, Sendable {
             tripIDs.append(id)
             if tripIDs.count == 12 { break }
         }
+        if !tripIDs.isEmpty {
+            tripMissionID = try c.decodeIfPresent(String.self, forKey: .tripMissionID)
+            tripGoals = (try c.decodeIfPresent([String: String].self, forKey: .tripGoals) ?? [:])
+                .filter { seen.contains($0.key) }
+        }
         created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date()
+    }
+
+    mutating func clearTrip() {
+        tripIDs = []
+        tripGoals = [:]
+        tripMissionID = nil
+    }
+
+    mutating func leaveChapter() {
+        clearTrip()
+        later = []
+        lastFindID = nil
+    }
+
+    mutating func recordFind(at pin: String?, isFound: Bool) {
+        guard let pin else { return }
+        if isFound { lastFindID = pin }
+        else if lastFindID == pin { lastFindID = nil }
     }
 
     /// Only the generated name follows the interface language. The saved name is never rewritten.
@@ -69,7 +103,8 @@ extension Playthrough {
         let finished = Playthrough(data: data, profile: copy).isChapterDone(position)
         let advance = finished && data.chapter(position + 1) != nil
         copy.currentChapter = max(copy.currentChapter, advance ? position + 1 : position)
-        if copy.currentChapter != chapter { copy.tripIDs = [] }
+        if copy.currentChapter != chapter { copy.leaveChapter() }
+        if let destination = copy.tripMissionID, copy.checked.contains(destination) { copy.tripMissionID = nil }
         if copy.activeMissionID != nil {
             let result = Playthrough(data: data, profile: copy)
             if result.activeMission == nil && result.activeQuest == nil { copy.activeMissionID = nil }
@@ -235,23 +270,49 @@ final class ProgressStore {
         set { if newValue >= 0, newValue != active.currentChapter { change { $0.currentChapter = newValue } } }
     }
 
-    func startTrip(_ ids: [String], data: GameData) {
-        guard Playthrough(data: data, profile: active).canRoam else { return }
+    func setGoal(_ goal: PlayGoal) {
+        guard active.playGoal != goal else { return }
+        change { $0.playGoal = goal }
+    }
+
+    func suggestLater(_ id: String) {
+        change { $0.later.insert(id) }
+    }
+
+    func restoreSuggestions() {
+        change { $0.later.removeAll() }
+    }
+
+    func startTrip(_ ids: [String], data: GameData, missionID: String? = nil, goals: [String: String] = [:]) {
+        let play = Playthrough(data: data, profile: active)
+        guard play.canRoam else { return }
         var seen = Set<String>()
-        let ids = ids.filter { data.marker($0) != nil && seen.insert($0).inserted }
-        guard !ids.isEmpty else { return }
-        change { $0.tripIDs = Array(ids.prefix(12)) }
+        let stops = Array(ids.filter { data.marker($0) != nil && seen.insert($0).inserted }.prefix(12))
+        guard !stops.isEmpty else { return }
+        let destination = missionID.flatMap { id in play.nextMissions.first { $0.id == id && $0.location != nil } }
+        change { profile in
+            profile.tripIDs = stops
+            profile.tripMissionID = destination?.id
+            profile.tripGoals = goals.filter { id, goal in
+                guard stops.contains(id), let pin = data.marker(id) else { return false }
+                return data.items(at: pin.point).contains { $0.id == goal }
+            }
+        }
     }
 
     /// Skipping is not finding. The place remains available for another trip.
     func skipStop(_ id: String) {
         guard active.tripIDs.contains(id) else { return }
-        change { $0.tripIDs.removeAll { $0 == id } }
+        change { profile in
+            profile.tripIDs.removeAll { $0 == id }
+            profile.tripGoals[id] = nil
+            if profile.tripIDs.isEmpty { profile.clearTrip() }
+        }
     }
 
     func endTrip() {
         guard !active.tripIDs.isEmpty else { return }
-        change { $0.tripIDs = [] }
+        change { $0.clearTrip() }
     }
 
     func toggleSavedPlace(_ markerID: String) {
@@ -269,7 +330,10 @@ final class ProgressStore {
     }
 
     func startMission(_ mission: Mission, data: GameData) { startMission(id: mission.id, data: data) }
-    func startMission(_ quest: Item, data: GameData) { startMission(id: quest.id, data: data) }
+    func startMission(_ quest: Item, data: GameData) {
+        guard Playthrough(data: data, profile: active).isAvailable(quest) else { return }
+        startMission(id: quest.id, data: data)
+    }
 
     private func startMission(id: String, data: GameData) {
         guard active.activeMissionID != id else { return }
@@ -294,7 +358,10 @@ final class ProgressStore {
         let i = index
         let previousChapter = profiles[i].currentChapter
         edit(&profiles[i])
-        if profiles[i].currentChapter != previousChapter { profiles[i].tripIDs = [] }
+        if profiles[i].currentChapter != previousChapter { profiles[i].leaveChapter() }
+        if let destination = profiles[i].tripMissionID, profiles[i].checked.contains(destination) {
+            profiles[i].tripMissionID = nil
+        }
         if !profiles[i].missed.isDisjoint(with: profiles[i].checked) { profiles[i].missed.subtract(profiles[i].checked) }
         if let id = profiles[i].activeMissionID {
             if profiles[i].checked.contains(id) || profiles[i].missed.contains(id) {
@@ -309,8 +376,11 @@ final class ProgressStore {
     }
 
     /// Ticks or unticks a plain id (missable, trophy, map marker) that has no counter.
-    func toggle(_ id: String) {
-        change { $0.checked.formSymmetricDifference([id]) }
+    func toggle(_ id: String, pin: String? = nil) {
+        change {
+            $0.checked.formSymmetricDifference([id])
+            $0.recordFind(at: pin, isFound: $0.checked.contains(id))
+        }
     }
 
     /// Marks these as missed or takes that back. What is ticked stays done.
@@ -319,10 +389,12 @@ final class ProgressStore {
     }
 
     /// Ticks or unticks an entry that counts towards a category (and, say, a vault towards bank jobs).
-    func toggle(_ id: String, in category: ChecklistCategory, amount: Int = 1) {
+    func toggle(_ id: String, in category: ChecklistCategory, amount: Int = 1, pin: String? = nil) {
         change { profile in
             let step = profile.checked.contains(id) ? -amount : amount
             profile.checked.formSymmetricDifference([id])
+            profile.recordFind(at: pin, isFound: profile.checked.contains(id))
+            if profile.checked.contains(id) { profile.later.remove(id) }
             for target in [category.id] + (category.countsTowards ?? []) {
                 profile.counts[target] = max(0, (profile.counts[target] ?? 0) + step)
             }
@@ -349,6 +421,9 @@ final class ProgressStore {
         let lastChapter = data.chapters.map(\.number).max() ?? 0
         var profiles = profiles
         for (i, items) in finds.enumerated() {
+            for (pin, hint) in data.hintByPin where profiles[i].checked.remove(pin) != nil {
+                profiles[i].checked.insert(hint)
+            }
             for (category, removed) in data.movedMarkers {
                 let retired = removed.filter { profiles[i].checked.contains($0.id) }
                 guard !retired.isEmpty else { continue }
@@ -389,9 +464,10 @@ final class ProgressStore {
             .flatMap { data.items(in: $0.id) }.filter { profile.checked.contains($0.id) }.reduce(0) { $0 + ($1.amount ?? 1) }
     }
 
-    func toggle(_ item: Item, data: GameData) {
+    func toggle(_ item: Item, at spot: CGPoint? = nil, data: GameData) {
         guard let category = data.category(ofItem: item.id) else { return toggle(item.id) }
-        toggle(item.id, in: category, amount: item.amount ?? 1)
+        let pin = spot.flatMap { location in data.markers(of: item).first { $0.position == location }?.point.id }
+        toggle(item.id, in: category, amount: item.amount ?? 1, pin: pin)
     }
 
     func toggle(_ mission: Mission, data: GameData) {
@@ -420,6 +496,7 @@ final class ProgressStore {
                 let keys = [missable.id, pin]
                 if profile.checked.isDisjoint(with: keys) { profile.checked.formUnion(keys) }
                 else { profile.checked.subtract(keys) }
+                profile.recordFind(at: pin, isFound: profile.checked.contains(pin))
             }
             return
         }
@@ -433,14 +510,15 @@ final class ProgressStore {
     /// album) the entry follows once the last marker of its layer is found.
     func toggle(_ point: MapPoint, layer: MapLayerInfo, data: GameData) {
         if let id = point.id, let pickup = data.missionPickup(at: id) { return toggle(pickup, data: data) }
-        if let item = data.item(of: point) { return toggle(item, data: data) }
+        if let id = point.id, let hint = data.hintByPin[id] { return toggle(hint, pin: id) }
+        if let item = data.item(of: point) { return toggle(item, at: CGPoint(x: point.x, y: point.y), data: data) }
         // One that stands for several entries has no tick of its own.
         guard let id = point.id, data.items(at: point).isEmpty else { return }
-        guard layer.collectible, let set = data.album(layer) else { return toggle(id) }
+        guard layer.collectible, let set = data.album(layer) else { return toggle(id, pin: id) }
         let members = (data.points[layer.key] ?? []).compactMap(\.id)
         // Only the last marker moves the entry: one ticked as a whole stays ticked.
         let wasComplete = members.allSatisfy(active.checked.contains)
-        toggle(id)
+        toggle(id, pin: id)
         let isComplete = members.allSatisfy(active.checked.contains)
         if isComplete != wasComplete, active.checked.contains(set.id) == wasComplete { toggle(set, data: data) }
     }
@@ -469,7 +547,8 @@ final class ProgressStore {
             profile.activeMissionID = nil
             profile.safeCodes = [:]
             profile.savedPlaces = []
-            profile.tripIDs = []
+            profile.playGoal = .story
+            profile.leaveChapter()
             profile.checked = []
             profile.missed = []
             profile.counts = [:]
@@ -680,6 +759,25 @@ final class ProgressStore {
             let previousName: String?
             var added: Int { profile.checked.subtracting(previous?.checked ?? []).count }
             var removed: Int { (previous?.checked ?? []).subtracting(profile.checked).count }
+
+            /// Equal totals can hide different codes, places or a new goal at the same venue.
+            var codeChanges: (replaced: Int, removed: Int) {
+                var replaced = 0, removed = 0
+                for (id, value) in previous?.safeCodes ?? [:] {
+                    if let incoming = profile.safeCodes[id] {
+                        if incoming != value { replaced += 1 }
+                    } else { removed += 1 }
+                }
+                return (replaced, removed)
+            }
+
+            var removedPlaces: Int { Set(previous?.savedPlaces ?? []).subtracting(profile.savedPlaces).count }
+
+            var changesTrip: Bool {
+                guard let previous, !previous.tripIDs.isEmpty else { return false }
+                return previous.tripIDs != profile.tripIDs || previous.tripMissionID != profile.tripMissionID
+                    || previous.tripGoals != profile.tripGoals
+            }
         }
     }
 

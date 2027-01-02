@@ -32,7 +32,7 @@ struct EntryScreen: View {
             if let tip = item.tip ?? category?.tip, !tip.isEmpty { TipLine(text: tip).padding(.horizontal, Space.margin).padding(.top, 20) }
             let linked = (item.guidePoints ?? []).compactMap(data.marker)
             if !linked.isEmpty {
-                PageSection(ui("Related places and finds")) { GuidePins(data: data, markers: linked) }
+                PageSection(ui("Related places and finds")) { GuidePins(data: data, markers: linked, guided: true) }
             }
             if let facts = item.trivia, !facts.isEmpty {
                 PageSection(ui("Did you know?")) {
@@ -265,7 +265,8 @@ private struct EntryOpening: View {
         let next = categoryID == "optional" ? data.items(in: "optional").filter { $0.prerequisites.contains(item.id) } : []
         let opens = item.chapterNote.map { repeats($0, mission) ? nil : $0 } ?? (mission == nil ? data.chapter(item.chapter).map { ui("Opens in %@.", $0.label) } : nil)
         let trigger = item.trigger.flatMap { repeats($0, mission) ? nil : $0 }
-        if opens != nil || trigger != nil || mission != nil || !previous.isEmpty || !next.isEmpty {
+        let event = play.requiredInvitation(for: item)
+        if opens != nil || trigger != nil || mission != nil || event != nil || !previous.isEmpty || !next.isEmpty {
             PageSection(ui("How it opens")) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let opens { Fact(label: ui("When"), symbol: "calendar", text: opens) }
@@ -273,6 +274,12 @@ private struct EntryOpening: View {
                     if let mission {
                         FactLink(label: ui("Opens after mission %lld", mission.number), symbol: "book.fill", text: mission.name, isDone: play.isDone(mission.id)) {
                             router.open(.mission(mission.id))
+                        }
+                    }
+                    if let event {
+                        FactLink(label: play.isGone(event) ? ui("Was missed, so this one does not open") : ui("Do this first"),
+                                 symbol: "calendar", text: event.title, isDone: play.isDone(event)) {
+                            router.open(.missable(event.id))
                         }
                     }
                     if play.outcome(item) == .missed, let lost = play.missedPart(before: item) {

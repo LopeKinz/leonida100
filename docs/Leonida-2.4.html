@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Leonida 2.4 · Kurzanleitung / Quick guide</title>
+<style>
+:root{--water:#0c1828;--card:#172b40;--well:#081423;--ink:#f6faff;--copy:#c4d3e5;--go:#62e4c4;--gold:#ffd07b;--line:#405a73;--sky:#8cc8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--water);color:var(--copy);font:1rem/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+main{width:min(100%,48rem);margin:auto;padding:max(1rem,env(safe-area-inset-top)) max(1.1rem,env(safe-area-inset-right)) max(1.8rem,env(safe-area-inset-bottom)) max(1.1rem,env(safe-area-inset-left))}
+input[type=radio]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:hidden}
+#de:checked ~ main [lang=en],#en:checked ~ main [lang=de]{display:none}
+header,.brand,.switch,.back,nav a{display:flex;align-items:center}
+header{justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.brand{font-weight:780;letter-spacing:-.02em;color:var(--ink);gap:.6rem}
+.brand small{display:block;color:var(--copy);font-size:.77rem;letter-spacing:.03em;font-weight:600}
+.brand svg{height:2.55rem;width:2.55rem;flex:none}
+.switch{border:1px solid var(--line);border-radius:1rem;padding:.13rem;background:var(--well)}
+label{display:grid;place-items:center;min-height:44px;min-width:3rem;padding:.2rem .65rem;font-size:.92rem;font-weight:680;cursor:pointer;border-radius:.85rem}
+#de:checked ~ main label[for=de],#en:checked ~ main label[for=en]{background:var(--go);color:var(--well)}
+#de:focus-visible ~ main label[for=de],#en:focus-visible ~ main label[for=en],a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,p,ol,ul{margin:0}
+h1,h2{color:var(--ink);font-weight:780;line-height:1.08;letter-spacing:-.032em;text-wrap:balance}
+h1{font-size:clamp(2rem,7.7vw,3.3rem);margin:1.6rem 0 1.15rem;max-width:19ch}
+h2{font-size:clamp(1.35rem,5vw,1.8rem);margin-bottom:.8rem}
+h2 small{display:block;font:700 .83rem/1.5 ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase;color:var(--go);margin-bottom:.4rem}
+b,strong{color:var(--ink);font-weight:680}
+a{color:var(--go);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:hover{text-decoration:underline}
+section,aside{border-radius:1.25rem;background:var(--card);padding:clamp(1rem,4vw,1.6rem);scroll-margin-top:.75rem}
+aside{background:var(--well);border-left:4px solid var(--go);border-radius:0 1rem 1rem 0}
+aside strong{display:block;color:var(--go);font-size:1.14rem;margin-bottom:.4rem;line-height:1.36}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));gap:.3rem .9rem;margin:1.25rem 0 1.6rem}
+nav a,.back{min-height:44px;gap:.45rem;font-weight:630;text-decoration:none}
+nav a{border-bottom:1px solid var(--line);padding:.4rem 0;color:var(--ink)}
+nav a i{font:650 .83rem ui-monospace,monospace;color:var(--go)}
+section{margin-top:.9rem}
+section:target{outline:2px solid var(--go);outline-offset:2px}
+section>div>p+p,ol+p,p+ol,ul+p,p+ul{margin-top:.8rem}
+section .path{color:var(--go);font-weight:670;margin:0 0 .85rem}
+ol,ul{padding-inline-start:1.3rem}
+li{padding-inline-start:.18rem}
+li::marker{font-weight:650;color:var(--go)}
+li+li{margin-top:.6rem}
+.note{padding-top:.75rem;border-top:1px solid var(--line);font-size:.94rem}
+.note b{color:var(--gold)}
+.ask{padding:.75rem .9rem;border-radius:.85rem;background:var(--well)}
+.ask b{color:var(--sky);display:block;font-size:.9rem;margin-bottom:.2rem}
+.back{display:inline-flex;font-size:.93rem;margin:.5rem 0 -.5rem}
+footer{padding-top:1.3rem;font-size:.94rem}
+footer p+p{margin-top:.55rem}
+@media(min-width:36rem){nav{grid-template-columns:repeat(3,1fr)}}
+@media print{
+ :root{--water:#fff;--well:#fff;--copy:#222;--ink:#000;--go:#045e50;--gold:#824b00;--line:#bbb;--sky:#093e66;--card:#fff}
+ body{font-size:10pt}main{width:100%;padding:0}nav,.switch,.back,.brand svg{display:none}
+ section,aside{break-inside:avoid;padding:0;border-left:0}section{border-top:1px solid var(--line);border-radius:0;padding-top:.7rem}
+ h1{font-size:19pt;max-width:none}h2{font-size:14pt}.ask{padding:0}.note{border:0;padding:0}
+}
+</style>
+</head>
+<body>
+<input type="radio" name="language" id="de" lang="de" checked>
+<input type="radio" name="language" id="en" lang="en">
+<main id="top">
+<header>
+<div class="brand">
+<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+<rect width="48" height="48" rx="14" fill="#172b40"/>
+<path d="M8 16h31M8 32h31M16 8v32M32 8v32" stroke="#405a73"/>
+<path d="M12 35h9a5.5 5.5 0 0 0 0-11h-2a5.5 5.5 0 0 1 0-11h13" stroke="#62e4c4" stroke-width="3.3" stroke-linecap="round"/>
+<circle cx="11" cy="35" r="3.5" fill="#f6faff"/>
+<circle cx="34" cy="13" r="5" fill="#ffd07b" stroke="#172b40" stroke-width="2"/>
+</svg>
+<div>Leonida 2.4<small lang="de">Kurzanleitung</small><small lang="en">Quick guide</small></div>
+</div>
+<div class="switch"><label for="de">Deutsch</label><label for="en">English</label></div>
+</header>
+<h1 lang="de">Was mache ich als Nächstes?</h1>
+<h1 lang="en">What should I do next?</h1>
+<aside>
+<p lang="de"><strong>Start → Ziel · Story → Kapitel ausreizen</strong>Auf <b>Start</b> siehst du oben den nächsten Schritt. Ein laufender Guide, deine Tour und dringende Warnungen haben Vorrang. Beim ersten Start legst du zuerst deinen <a href="#position">Spielstand</a> fest.</p>
+<p lang="en"><strong>Home → Goal · Story → Make the most of this chapter</strong>The main card on <b>Home</b> shows your next step. An active guide, a trip in progress and urgent warnings take priority. On first launch, set up your <a href="#position">playthrough</a> first.</p>
+</aside>
+<nav aria-label="Kurzanleitung / Quick guide">
+<a href="#position"><i>01</i><span lang="de">Spielstand</span><span lang="en">Playthrough</span></a>
+<a href="#goal"><i>02</i><span lang="de">Kapitel</span><span lang="en">Chapter</span></a>
+<a href="#trip"><i>03</i><span lang="de">Tour</span><span lang="en">Trip</span></a>
+<a href="#guide"><i>04</i><span lang="de">Mission</span><span lang="en">Mission</span></a>
+<a href="#codes"><i>05</i><span>Codes</span></a>
+<a href="#backup"><i>06</i><span>Backup</span></a>
+</nav>
+<section id="position">
+<div lang="de">
+<h2><small>01 · Spielstand</small>Wo bist du gerade?</h2>
+<p class="path">Start → Mission auswählen</p>
+<p>Suche nach Name oder Nummer. Mit <b>Spiele ich gerade</b> startest du den Guide. Mit <b>Zuletzt beendet</b> hakst du auch die ausgewählte Mission ab. Beide Varianten übernehmen die nötigen Voraufgaben. Prüfe die Vorschau vor dem Speichern.</p>
+<p>Du fängst neu an? Wähle <b>Mit dem Prolog starten</b>. Für eine Sicherung gibt es <b>Ich habe ein Leonida-Backup</b>. Später kannst du deine Position mit <b>Mission wählen</b> ändern.</p>
+<p class="note"><b>Dein Fortschritt</b> richtet sich nach deinen Häkchen in Leonida. Die App hat keinen Zugriff auf die Konsole oder deinen GPS-Standort.</p>
+</div>
+<div lang="en">
+<h2><small>01 · Playthrough</small>Where are you in the story?</h2>
+<p class="path">Home → Choose a mission</p>
+<p>Search by name or number. Choose <b>Playing now</b> to open the guide. <b>Last finished</b> checks off the selected mission too. Both options mark the required earlier missions as complete. Review the changes before saving.</p>
+<p>Starting fresh? Pick <b>Start with the Prologue</b>. For a saved file, choose <b>I have a Leonida backup</b>. Later you can update your position with <b>Change mission</b>.</p>
+<p class="note"><b>Your progress</b> comes from what you check off in Leonida. The app has no access to your console or GPS location.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="goal">
+<div lang="de">
+<h2><small>02 · Kapitel</small>Welches Ziel passt jetzt?</h2>
+<p class="path">Start → Ziel</p>
+<ul>
+<li><b>Kapitel ausreizen</b> zeigt zeitkritische Nebenjobs und die Voraufgaben, die du jetzt erledigen kannst.</li>
+<li><b>100&nbsp;% erreichen</b> bevorzugt fast fertige Kategorien und Aufgaben, die doppelt zählen.</li>
+<li><b>Story weiterspielen</b> schlägt eine verfügbare Mission vor, die möglichst viele Chancen offenhält.</li>
+</ul>
+<p>Mit <b>Später</b> stellst du einen Nebenjob zurück, mit <b>Andere Kategorie</b> die ganze Kategorie. Unter <b>Ziel</b> holst du sie zurück. Beim Kapitelwechsel passiert das automatisch.</p>
+<p class="note"><b>Vor dem Kapitelwechsel</b> prüfst du unter <b>Start → Was du verpassen kannst</b> offene Fristen. Speichere bei einer Warnung in GTA VI auf einem eigenen Speicherplatz.</p>
+<p class="ask"><b>Start → Fragen</b>Wie viele Flamingos fehlen mir für 100&nbsp;%?</p>
+</div>
+<div lang="en">
+<h2><small>02 · Chapter</small>Which goal fits now?</h2>
+<p class="path">Home → Goal</p>
+<ul>
+<li><b>Make the most of this chapter</b> shows time-sensitive side quests and the prerequisites you can tackle now.</li>
+<li><b>Reach 100%</b> favors nearly complete categories and tasks that count twice.</li>
+<li><b>Follow the story</b> suggests an available mission that keeps your options open.</li>
+</ul>
+<p>Use <b>Later</b> to put off a side quest or <b>Another category</b> to set aside a category. Bring them back under <b>Goal</b>. They return automatically when the chapter changes.</p>
+<p class="note"><b>Before changing chapters</b>, check <b>Home → Missable tasks</b> for open deadlines. If you see a warning, save in a separate slot in the game.</p>
+<p class="ask"><b>Home → Ask</b>How many stunts do I need for 100%?</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="trip">
+<div lang="de">
+<h2><small>03 · Tour</small>Was liegt auf dem Weg?</h2>
+<p class="path">Start → Kapitelplan → Tour anpassen</p>
+<ol>
+<li>Wähle in der freien Welt einen <b>Startpunkt</b>, etwa deinen letzten abgehakten Fund. Wähle als <b>Ziel</b> eine verfügbare Mission.</li>
+<li>Setze den <b>Schwerpunkt</b> zum Beispiel auf <b>Nur 100&nbsp;%</b>, <b>Safe-Codes</b> oder <b>Easter Eggs</b>. Begrenze die Tour auf 3, 6 oder 12 Stopps.</li>
+<li>Prüfe die <b>Tourvorschau</b> und starte die Tour. Mit <b>Start → Tour fortsetzen</b> geht es zum nächsten offenen Stopp.</li>
+</ol>
+<p class="note"><b>Max. Umweg</b> gilt für alle Stopps zusammen. 750&nbsp;m sind also insgesamt 750&nbsp;m zusätzliche Luftlinie. Ohne Ziel gilt ein Radius. Beim Kapitelwechsel endet die Tour. Der letzte Fund entfällt als Startpunkt. Deine Häkchen bleiben.</p>
+</div>
+<div lang="en">
+<h2><small>03 · Trip</small>What’s on the way?</h2>
+<p class="path">Home → Chapter plan → Customize trip</p>
+<ol>
+<li>In free roam, pick your <b>Start point</b>, such as your last checked find. Choose an available mission as your <b>Destination</b>.</li>
+<li>Set <b>Focus</b> to <b>100% only</b>, <b>Safe codes</b> or <b>Easter eggs</b>, for example. Limit the trip to 3, 6 or 12 stops.</li>
+<li>Check <b>Trip preview</b> and start the trip. <b>Home → Resume trip</b> takes you to the next open stop.</li>
+</ol>
+<p class="note"><b>Max detour</b> covers all stops together. Choosing 750&nbsp;m allows 750&nbsp;m of extra straight-line distance in total. Without a destination, a radius applies. Changing chapters clears your trip and last starting point. Your checks stay.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="guide">
+<div lang="de">
+<h2><small>04 · Mission</small>Was darf ich jetzt nicht verpassen?</h2>
+<p class="path">Start → Guide fortsetzen</p>
+<p>Öffne eine verfügbare Mission oder einen Nebenjob und tippe auf <b>Missionsguide starten</b>. Je nach Mission findest du <b>Missionscodes</b>, <b>Passende Orte und Funde</b> und <b>Tipps zur Mission</b>. Prüfe die einmaligen Chancen unter <b>Vor dem Abschluss</b>. <b>Rund um den Startpunkt</b> zeigt optionale Orte im Umkreis von 300&nbsp;m.</p>
+<p>Nutze <b>Karte → Mein Ziel</b> für den nächsten Schritt. Fehlt der Knopf, tippe oben links auf <b>Karte</b>.</p>
+<p class="note"><b>Guide beenden</b> lässt die Mission offen. Tippe erst auf <b>Mission abschließen</b>, wenn du sie im Spiel beendet hast.</p>
+<p class="ask"><b>Start → Fragen</b>Was ist in der Nähe meiner aktuellen Mission?</p>
+</div>
+<div lang="en">
+<h2><small>04 · Mission</small>What could I miss right now?</h2>
+<p class="path">Home → Continue guide</p>
+<p>Open an available mission or side quest and tap <b>Start mission guide</b>. Look for <b>Mission codes</b>, <b>Related places and finds</b> and <b>Mission tips</b> when available. Check one-time opportunities under <b>Before you finish</b>. <b>Around the start</b> lists optional places within 300&nbsp;m.</p>
+<p>Use <b>Map → My goal</b> for the next step. If the button is hidden, tap <b>Map</b> in the top left.</p>
+<p class="note"><b>Stop guide</b> leaves the mission open. Tap <b>Complete mission</b> once you finish it in the game.</p>
+<p class="ask"><b>Home → Ask</b>What is still open near my mission start?</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="codes">
+<div lang="de">
+<h2><small>05 · Codes</small>Welchen Code brauche ich?</h2>
+<p class="path">Suche → Safe-Codes → Aktuelle Codes</p>
+<p>Wenn passende Einträge offen sind, siehst du die Codes und Hinweise für deinen Guide oder deine Tour samt Zielmission. Suche auch nach einer Missionsnummer wie <b>#5</b>. Für Türcodes öffne <b>Tresore mit Code → Türen und Rätsel</b>.</p>
+<p>Bei mehreren Kombinationen wählst du unter <b>Kopieren</b> eine aus. Bei einem wechselnden Code folgst du den Hinweisen im Spiel. Speichere die gefundene Kombination am Tresor unter <b>… → Mein Code</b>. Führende Nullen bleiben erhalten.</p>
+<p class="note"><b>Nur Spielcodes eingeben.</b> Eigene Safe-Codes stehen im exportierten Backup im Klartext.</p>
+</div>
+<div lang="en">
+<h2><small>05 · Codes</small>Which code do I need?</h2>
+<p class="path">Search → Safe codes → Current codes</p>
+<p>When relevant entries are open, you’ll see codes and clues for your guide or your trip and its destination. You can also search by mission number, such as <b>#5</b>. For door codes, open <b>Safes with codes → Doors and puzzles</b>.</p>
+<p>If several combinations are listed, pick one under <b>Copy</b>. For variable codes, follow the clues in the game. Store the combination you found under <b>… → My code</b> on the safe. Leading zeros are preserved.</p>
+<p class="note"><b>Enter game codes only.</b> Exported backups contain personal safe codes in plain text.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<section id="backup">
+<div lang="de">
+<h2><small>06 · Backup</small>Wie behalte ich meinen Fortschritt?</h2>
+<p class="path">Start → Zahnrad → Backup-Verlauf</p>
+<p>Öffne eine der letzten acht Sicherungen. Für Dateien wähle unter dem Zahnrad <b>Backup importieren</b>. Prüfe unter <b>Weitere Details</b> das Spielziel, den nächsten Schritt und das Tourziel.</p>
+<p><b>Als Kopie öffnen</b> behält alle aktuellen Spielstände. Bei <b>Gesamtes Backup wiederherstellen</b> werden übereinstimmende Spielstände ersetzt. Achte auf Warnungen zu geänderten Codes, gemerkten Orten und Touren.</p>
+<p class="note">Sichere vor dem Update deinen Spielstand unter <b>Start → Zahnrad → Backup exportieren</b>. Installiere die neue Version mit demselben Werkzeug und Apple Account über die vorhandene App. Das Löschen der App entfernt die lokalen Spielstände.</p>
+</div>
+<div lang="en">
+<h2><small>06 · Backup</small>How do I keep my progress?</h2>
+<p class="path">Home → Gear icon → Backup history</p>
+<p>Open one of the last eight backups. For files, tap the gear icon and choose <b>Import a backup</b>. Open <b>More details</b> for your goal, next step and trip destination.</p>
+<p><b>Open as a copy</b> keeps all current playthroughs. <b>Restore full backup</b> replaces matching playthroughs. Check warnings about changed codes, saved places and trips.</p>
+<p class="note"><b>Before updating</b>, use <b>Home → Gear icon → Export a backup</b>. Install the new version over the existing app with the same tool and Apple Account. Deleting the app removes local playthroughs.</p>
+</div>
+<a class="back" href="#top">↑ <span lang="de">Übersicht</span><span lang="en">Overview</span></a>
+</section>
+<footer>
+<p lang="de">App-Sprache ändern unter <b>Start → Zahnrad → Sprache</b>. Deine Häkchen bleiben erhalten.</p>
+<p lang="en">Change the app language under <b>Home → Gear icon → Language</b>. Your progress stays intact.</p>
+<p>Leonida 2.4 · iPhone · iOS 17+</p>
+</footer>
+</main>
+</body>
+</html>

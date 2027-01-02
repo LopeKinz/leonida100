@@ -51,6 +51,45 @@ struct NextMissionCard: View {
     }
 }
 
+struct ActivityCard: View {
+    let play: Playthrough
+    let target: ActivitySuggestion
+    @Environment(ProgressStore.self) private var progress
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let category = target.category
+        let job = category.id == "optional"
+        Label(job ? ui("Side quest") : ui("Next for 100%"), systemImage: job ? "flag.fill" : "checklist")
+            .font(.headline).foregroundStyle(.go)
+        Text(target.title).signFont(target.title.count > 25 ? 28 : 33).foregroundStyle(.ink)
+            .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+        if !play.isComplete(category) {
+            Text(category.name + " · " + ui("%@ of %@", category.amountText(play.count(category)), category.amountText(category.required)))
+                .font(.subheadline.weight(.medium)).foregroundStyle(.inkSecondary)
+        }
+        Text(target.reason).font(.body).foregroundStyle(.ink).fixedSize(horizontal: false, vertical: true)
+        if job, let item = target.item {
+            if let trigger = item.trigger, trigger != target.reason && item.timing == nil {
+                Text(trigger).font(.callout).foregroundStyle(.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            MissionGuideButton(id: item.id) { progress.startMission(item, data: play.data) }
+        } else {
+            Button { router.open(target.route) } label: { Label("View task", systemImage: "arrow.right") }
+                .buttonStyle(.primary)
+        }
+        if play.canPostpone(target) {
+            HomeActions(title: job ? ui("Later") : ui("Another category"), symbol: "arrow.uturn.right", focus: target.mapFocus) {
+                progress.undoable(ui("Set aside for this chapter")) { progress.suggestLater(target.laterID) }
+            }
+        } else if let focus = target.mapFocus {
+            Button { router.showOnMap(focus) } label: { Label("Map", systemImage: "map") }
+                .buttonStyle(.secondary)
+                .accessibilityIdentifier("now.map")
+        }
+    }
+}
+
 struct DeadlineAction: View {
     let play: Playthrough
     let task: Playthrough.Deadline

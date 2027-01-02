@@ -111,15 +111,19 @@ struct MissionFinishButton: View {
     @Environment(Router.self) private var router
     @State private var confirms = false
 
-    private var openTasks: [String] {
+    private var warning: String? {
         let play = progress.play(data)
-        return play.endings(with: mission).filter { play.outcome($0) == .open }.map(\.title)
-    }
-
-    private var warning: String {
-        let names = openTasks
-        let examples = names.count > 2 ? ui("%@, %@, plus %lld more", names[0], names[1], names.count - 2) : names.joined(separator: ui(" and "))
-        return ui("Open tasks with a deadline may be marked as missed.") + "\n\n" + examples
+        let names = play.lost(byStarting: mission).map(\.title)
+        let reminders = play.guideChecks(mission).filter { $0.pickup == nil && $0.outcome == .open }
+        var paragraphs: [String] = []
+        if !names.isEmpty {
+            let examples = names.count > 2 ? ui("%@, %@, plus %lld more", names[0], names[1], names.count - 2) : names.joined(separator: ui(" and "))
+            paragraphs.append(ui("Open tasks with a deadline may be marked as missed.") + "\n" + examples)
+        }
+        if !reminders.isEmpty {
+            paragraphs.append(ui("Before you finish") + "\n" + reminders.map(\.text).joined(separator: "\n"))
+        }
+        return paragraphs.isEmpty ? nil : paragraphs.joined(separator: "\n\n")
     }
 
     private func finish() {
@@ -129,7 +133,7 @@ struct MissionFinishButton: View {
 
     var body: some View {
         Button {
-            if openTasks.isEmpty { finish() } else { confirms = true }
+            if warning == nil { finish() } else { confirms = true }
         } label: {
             Label(title, systemImage: "checkmark").frame(minHeight: 44)
         }
@@ -137,7 +141,7 @@ struct MissionFinishButton: View {
             Button("Complete mission") { finish() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(warning)
+            Text(warning ?? "")
         }
     }
 }

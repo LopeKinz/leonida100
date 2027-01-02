@@ -3,8 +3,14 @@ import Foundation
 /// Codes, passwords and reports with separate destinations. A clue about a door near a
 /// safe is searchable, but is never copied into that safe's combination field.
 struct CodeBook: Sendable {
+    /// Door and puzzle clues can be longer than a personal safe combination.
+    static func isClueNumber(_ token: String) -> Bool {
+        (4...8).contains(token.utf8.count) && token.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
     enum Scope: String, CaseIterable {
         case safes = "Safes with codes"
+        case current = "Current codes"
         case own = "My safe codes"
         case mission = "Mission codes"
         case other = "Doors and puzzles"
@@ -62,7 +68,7 @@ struct CodeBook: Sendable {
         }
         for report in data.codeReports {
             list.append(Row(id: report.id, scope: .reports, name: report.name, codes: report.codes,
-                            report: report, words: [data.text.alias(report.name)]))
+                            report: report, words: [data.text.alias(report.name), data.text.alias(report.note)]))
         }
         func add(_ id: String, _ name: String, _ context: String, _ direct: [String]?, _ linked: [String]?, route: Route) {
             var codes = direct ?? []
@@ -74,7 +80,7 @@ struct CodeBook: Sendable {
             }
             guard !codes.isEmpty else { return }
             list.append(Row(id: id, scope: .mission, name: name, context: context, codes: codes,
-                            route: route, words: [data.text.alias(name)]))
+                            route: route, words: [data.text.alias(name)] + codes.map { data.text.alias($0) }))
         }
         for m in data.missions { add(m.id, m.name, "#\(m.number) · \(m.region)", m.guideCodes, m.guidePoints, route: .mission(m.id)) }
         for q in data.items(in: "optional") { add(q.id, q.title, q.region ?? ui("Side quest"), q.guideCodes, q.guidePoints, route: .item(q.id)) }
@@ -83,6 +89,13 @@ struct CodeBook: Sendable {
 
     func results(scope: Scope, query: String, play: Playthrough, hideFound: Bool) -> [Row] {
         let words = SearchIndex.plain(query).split(separator: " ").map(String.init)
+        if words.isEmpty && scope == .current { return current(play) }
+        // “Mission 5” and “#5” are precise lookups, not all entries containing a 5.
+        let digits = words.first == "mission" && words.count == 2 ? words.last : (query.hasPrefix("#") && words.count == 1 ? words.first : nil)
+        if let digits, digits.count <= 3, let number = Int(digits) {
+            guard let mission = play.data.missions.first(where: { $0.number == number }) else { return [] }
+            return rows.filter { $0.id == mission.id }
+        }
         let personal = play.profile.safeCodes
         let hits = rows.filter { row in
             if words.isEmpty {
@@ -93,7 +106,7 @@ struct CodeBook: Sendable {
                 default: guard row.scope == scope else { return false }
                 }
             } else if !words.allSatisfy({ word in
-                if Profile.validCode(word) { return personal[row.id] == word || row.searchable.contains(" \(word) ") }
+                if Self.isClueNumber(word) { return personal[row.id] == word || row.searchable.contains(" \(word) ") }
                 return row.searchable.contains(word)
             }) { return false }
             if hideFound, let marker = play.data.marker(row.id), play.isFound(marker.point) { return false }
@@ -106,5 +119,48 @@ struct CodeBook: Sendable {
             return row.report != nil ? 3 : 4
         }
         return hits.sorted { priority($0) < priority($1) }
+    }
+
+    /// Keep guide order and remove checked locks. Personal combinations are read from
+    /// the current profile by the row view, never stored in the shared code index.
+    private func current(_ play: Playthrough) -> [Row] {
+        let data = play.data
+        var result: [Row] = [], seen = Set<String>()
+        func pin(_ marker: GameData.PlacedMarker, context: String) {
+            let point = marker.point
+            guard let id = point.id, play.outcome(at: point) == .open,
+                  point.code != nil || point.hintCodes?.isEmpty == false || play.profile.safeCodes[id] != nil,
+                  seen.insert(id).inserted else { return }
+            result.append(Row(id: id, scope: .current, name: point.displayTitle ?? marker.layer.name,
+                              context: context, words: []))
+        }
+        func mission(_ id: String, _ guide: MissionGuide, route: Route) {
+            // Some pin descriptions already give the job-specific clue, e.g. Mall Rats.
+            // Do not repeat that combination as a second, unlocated device.
+            let clues = Set(guide.linked.flatMap { $0.point.hintCodes ?? [] })
+            let devices = guide.codes.filter { line in
+                SearchIndex.plain(line).split(separator: " ").allSatisfy { !clues.contains(String($0)) }
+            }
+            if !devices.isEmpty {
+                result.append(Row(id: id, scope: .current, name: guide.name, codes: devices, route: route, words: []))
+            }
+            for marker in guide.openLinked { pin(marker, context: guide.name) }
+        }
+        if let id = play.profile.activeMissionID, let guide = MissionGuide(play) {
+            mission(id, guide, route: .missionGuide)
+        } else if play.canRoam, !play.profile.tripIDs.isEmpty {
+            let trip = ChapterTrip(play: play)
+            for id in trip.remaining {
+                if let marker = data.marker(id) { pin(marker, context: trip.positionText(of: id) ?? ui("Active trip")) }
+            }
+            if let end = trip.destination {
+                var preview = play.profile
+                preview.activeMissionID = end.id
+                if let guide = MissionGuide(Playthrough(data: data, profile: preview)) {
+                    mission(end.id, guide, route: .mission(end.id))
+                }
+            }
+        }
+        return result
     }
 }

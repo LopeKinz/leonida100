@@ -3,7 +3,7 @@ name: Build unsigned IPA
 on:
   push:
     branches: [main]
-    paths-ignore: ["*.md", "docs/**"]
+    paths: ["Leonida100/**", "project.yml"]
   workflow_dispatch:
 
 permissions:
@@ -16,13 +16,9 @@ concurrency:
 
 jobs:
   build:
-    # GitHub's macOS pools are often congested; build on every image in parallel and
-    # take whichever IPA is ready first.
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-latest, macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,28 +74,25 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Leonida100-ipa-${{ matrix.runner }}
+          name: Leonida100-ipa
           path: Leonida100.ipa
           if-no-files-found: error
 
       # Direct download link without login, e.g. on the iPhone:
       # https://github.com/<owner>/<repo>/releases/download/latest/Leonida100.ipa
-      # First runner to finish a commit publishes it; later runners of the same commit
-      # see the commit id in the release notes and leave the release alone.
       - name: Publish to "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # An older build that finishes late must not replace a newer one. A newer commit that
-          # only changes what paths-ignore lists starts no build, so it must not stop this one.
+          # Documentation and test-only commits do not supersede this package.
           git fetch -q origin main
-          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude,glob)*.md' ':(exclude,glob)docs/**'; then
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- Leonida100 project.yml; then
             echo "main has newer code than $GITHUB_SHA; not publishing."
             exit 0
           fi
           PREV=$(gh release view latest --json body --jq .body 2>/dev/null | sed -n 's/^Commit: \([0-9a-f]\{40\}\).*/\1/p' | head -1)
           if [ "$PREV" = "$GITHUB_SHA" ]; then
-            echo "Commit $GITHUB_SHA is already published by another runner; not overwriting."
+            echo "Commit $GITHUB_SHA is already published. Keeping the current download."
             exit 0
           fi
           # Changelog = commits since the previously published build (last 20 if unknown).
@@ -124,7 +117,7 @@ jobs:
             echo
             echo "Build: ${{ github.run_number }} (the number in the app under Settings, About)"
             echo "Commit: $GITHUB_SHA"
-            echo "Built on: ${{ matrix.runner }}, $(xcodebuild -version | sed -n 1p)"
+            echo "Built on: macos-latest, $(xcodebuild -version | sed -n 1p)"
             echo "SHA-256: $CHECKSUM"
           } > notes.md
           # Recreate instead of replacing the asset: GitHub shows a release's creation date,

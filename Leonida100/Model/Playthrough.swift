@@ -40,12 +40,17 @@ struct Playthrough {
     /// Whole hours, rounded up, so that every screen shows the same number.
     var hoursToGo: Int { Int(remainingHours.rounded(.up)) }
 
+    func categoryGate(_ category: ChecklistCategory) -> Mission? {
+        guard let mission = data.mission(category.unlockedBy), !hasPassed(mission) else { return nil }
+        return mission
+    }
+
     /// Activities that are unlocked in the current chapter and not finished yet.
     var openActivities: [ChecklistCategory] {
         guard canRoam else { return [] }
         return data.checklist.categories.filter { category in
             guard category.id != "story", category.id != "optional",
-                  (category.unlockChapter ?? 1) <= chapter, !isComplete(category) else { return false }
+                  (category.unlockChapter ?? 1) <= chapter, categoryGate(category) == nil, !isComplete(category) else { return false }
             let entries = data.items(in: category.id)
             return entries.isEmpty || entries.contains(where: recommendable)
         }
@@ -111,9 +116,27 @@ struct Playthrough {
 
     // MARK: - Side quests and deadlines
 
+    /// Pool Day is recorded as a missable. Eddie's later invitation depends on it.
+    func requiredInvitation(for item: Item) -> Missable? {
+        guard let id = item.afterEvent, let event = data.missable(id), (event.quests ?? []).isEmpty else { return nil }
+        return event
+    }
+
+    /// Older backups can be in the middle of the invited quest without a separate
+    /// tick for the conversation. Resume it without adding that tick to the save.
+    private func pendingInvitation(for item: Item) -> Missable? {
+        guard let event = requiredInvitation(for: item), !isDone(event) else { return nil }
+        if profile.activeMissionID == item.id && !profile.missed.contains(event.id) { return nil }
+        return event
+    }
+
     /// Open right now: unlocked by its mission (else by chapter), its chain has got this far, and not gone yet.
     func isAvailable(_ item: Item) -> Bool {
         if isDone(item.id) || isGone(item) { return false }
+        if pendingInvitation(for: item) != nil { return false }
+        // The Starlet Motel has no home console.
+        if chapter == 2, data.category(ofItem: item.id)?.id == "videogames",
+           item.points?.contains(where: { $0.hasPrefix("map-ogm-safehouse-") }) == true { return false }
         guard item.prerequisites.allSatisfy(isDone) else { return false }
         if item.character == "Jason & Lucia", hasPassed(data.mission("m67-making-gainz")),
            !hasPassed(data.mission("m82-vcia-takedown")) { return false }
@@ -123,7 +146,7 @@ struct Playthrough {
     }
 
     func isReachable(_ item: Item) -> Bool {
-        guard item.chapter == nil && item.unlockedBy == nil else { return isAvailable(item) }
+        guard item.chapter == nil && item.unlockedBy == nil && item.afterEvent == nil else { return isAvailable(item) }
         // Most collectibles do not say when they open: those are there from the start.
         return !isDone(item.id) && !isGone(item) && item.prerequisites.allSatisfy(isDone)
     }
@@ -182,7 +205,9 @@ struct Playthrough {
     /// The story has moved past the mission that ends it.
     func isPast(_ item: Item) -> Bool { hasPassed(lastChance(item)) }
     /// The story ended it, or the part before it was missed.
-    func isClosed(_ item: Item) -> Bool { isPast(item) || missedPart(before: item) != nil }
+    func isClosed(_ item: Item) -> Bool {
+        isPast(item) || missedPart(before: item) != nil || pendingInvitation(for: item).map(isGone) == true
+    }
     func isClosed(_ missable: Missable) -> Bool {
         let quests = quests(of: missable)
         return hasPassed(lastChance(missable)) || !quests.isEmpty && quests.allSatisfy(isClosed)
@@ -226,7 +251,7 @@ struct Playthrough {
         return isDone(missable.id)
     }
 
-    private func hasPassed(_ mission: Mission?) -> Bool {
+    func hasPassed(_ mission: Mission?) -> Bool {
         guard let mission else { return false }
         return isDone(mission.id) || mission.chapter < chapter
     }
@@ -368,7 +393,9 @@ struct Playthrough {
     func endsChapter(_ mission: Mission) -> Bool { data.chapter(mission.chapter)?.pointOfNoReturn == mission.name }
 
     /// Worth a separate save: it ends free roam or something can still be lost.
-    func deservesBackupSave(_ mission: Mission) -> Bool { endsChapter(mission) || !lost(byStarting: mission).isEmpty }
+    func deservesBackupSave(_ mission: Mission) -> Bool {
+        endsChapter(mission) || !lost(byStarting: mission).isEmpty || guideChecks(mission).contains { $0.outcome == .open }
+    }
 
     // MARK: - Trophies
 
@@ -425,9 +452,22 @@ struct Playthrough {
         return (profile.savedPlaces + additional).compactMap(data.marker)
     }
 
+    var lastFind: GameData.PlacedMarker? {
+        guard let id = profile.lastFindID, let pin = data.marker(id),
+              isFound(pin.point) || data.items(at: pin.point).contains(where: { isDone($0.id) }) else { return nil }
+        return pin
+    }
+
     func isFound(_ point: MapPoint) -> Bool { data.isFound(point, checked: profile.checked) }
+    /// Only a trip can narrow a venue to a single planned challenge.
+    func outcome(at point: MapPoint, goals: [String: String]) -> Outcome {
+        if let id = point.id, let item = goals[id].flatMap(data.item) { return outcome(item) }
+        return outcome(at: point)
+    }
+
     func outcome(at point: MapPoint) -> Outcome {
         if let id = point.id, let pickup = data.missionPickup(at: id) { return outcome(pickup) }
+        if let id = point.id, let hint = data.hintByPin[id], !isDone(id) { return outcome(ofHint: hint) }
         return isFound(point) ? .done : data.item(of: point).map(isGone) == true ? .missed : .open
     }
 

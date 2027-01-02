@@ -19,7 +19,9 @@ struct CategoryScreen: View {
         let query: String
         let isFastest: Bool
         let player: UUID
-        let updated: String
+        let chapter: Int
+        let data: ObjectIdentifier
+        let pending: Set<String>
     }
 
     private var isStory: Bool { category.id == "story" }
@@ -53,13 +55,19 @@ struct CategoryScreen: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .background { CategoryChanges(data: data, category: category, onBulkChange: refresh) }
-            .onChange(of: Choice(filter: filter, query: query, isFastest: isFastest, player: progress.activeID, updated: data.manifest.updated),
+            .onChange(of: Choice(filter: filter, query: query, isFastest: isFastest, player: progress.activeID,
+                                 chapter: progress.currentChapter, data: ObjectIdentifier(data), pending: pending),
                       initial: true) { refresh() }
             .task(id: isSearching) {
                 guard isSearching, (try? await Task.sleep(for: .milliseconds(80))) != nil else { return }
                 withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo("entries", anchor: .top) }
             }
         }
+    }
+
+    private var pending: Set<String> {
+        guard isFastest, !isStory, query.isEmpty else { return [] }
+        return CategoryLister(play: progress.play(data), category: category).pendingIDs
     }
 
     @ViewBuilder private var list: some View {

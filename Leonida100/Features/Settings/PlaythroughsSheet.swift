@@ -333,6 +333,7 @@ private struct ResetSection: View {
     var body: some View {
         let profile = progress.active, name = progress.activeName
         let isUntouched = profile.activeMissionID == nil && profile.safeCodes.isEmpty && profile.savedPlaces.isEmpty && profile.tripIDs.isEmpty
+            && profile.playGoal == .story && profile.later.isEmpty
             && profile.checked.isEmpty && profile.missed.isEmpty && profile.counts.isEmpty && profile.currentChapter == 0
         Section {
             Button("Reset this playthrough", role: .destructive) { isAsking = true }

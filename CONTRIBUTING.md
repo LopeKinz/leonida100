@@ -6,7 +6,7 @@ For the app, please [open an issue](https://github.com/LopeKinz/leonida100/issue
 
 ## Build without a Mac
 
-A push to `main` runs [`build-ipa.yml`](.github/workflows/build-ipa.yml). It fetches and checks the data, generates the Xcode project from [`project.yml`](project.yml) with XcodeGen, builds on three runners, each with its newest Xcode, and publishes the first IPA that is ready as the `latest` release. Changes to the text files here or to `docs` build nothing.
+A change to the app or `project.yml` on `main` runs [`build-ipa.yml`](.github/workflows/build-ipa.yml). It fetches and checks the data, generates the Xcode project from [`project.yml`](project.yml) with XcodeGen, builds once on `macos-latest` with its newest Xcode and publishes the IPA as the `latest` release. Changes to the text files here or to `docs` build nothing.
 
 In a fork, switch on GitHub Actions first. The build then ends up in the releases of your fork.
 
@@ -27,4 +27,4 @@ Code signing is off. For a real iPhone, delete the three lines that start with `
 
 - `bash tools/logic/run.sh data` compiles the app's rules (missions, deadlines, trophies, percentages, saving) and runs them against the data you cloned into `data`, on any computer with Swift.
 - `bash tools/logic/run.sh data --all-paths` also walks every reachable combination of story missions, checking deadlines, the recommended action and its map destination in German and English.
-- Use **Actions → Preview in the simulator → Run workflow** when a full interface check is needed. [`preview.yml`](.github/workflows/preview.yml) runs only on request, covers two iPhone sizes and saves screenshots and an accessibility report. Ordinary pushes and IPA downloads do not start a simulator.
+- Use **Actions → Preview in the simulator → Run workflow** when a full interface check is needed. [`preview.yml`](.github/workflows/preview.yml) runs only on request for the selected iPhone size and saves screenshots and an accessibility report. Ordinary pushes and IPA downloads do not start a simulator.
