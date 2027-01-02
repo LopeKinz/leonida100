@@ -224,6 +224,7 @@ struct GuidePinRow: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var showTools = false
+    @State private var editingSafe: SafeCodeEditor.Target?
 
     var body: some View {
         let point = marker.point
@@ -264,8 +265,11 @@ struct GuidePinRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Place actions")
             }
-            if showTools { PlaceTools(data: data, marker: marker, id: id) }
+            if showTools { PlaceTools(data: data, marker: marker, id: id, editingSafe: $editingSafe) }
         }
         .padding(.vertical, 10)
+        .sheet(item: $editingSafe) { target in
+            SafeCodeEditor(data: data, target: target).id(progress.activeID)
+        }
     }
 }

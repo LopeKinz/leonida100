@@ -5,10 +5,10 @@ struct PlaceTools: View {
     let data: GameData
     let marker: GameData.PlacedMarker
     let id: String
+    @Binding var editingSafe: SafeCodeEditor.Target?
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var edit = false
     @State private var copied = false
 
     var body: some View {
@@ -40,7 +40,9 @@ struct PlaceTools: View {
                 }
             }
             if marker.layer.key == MapLayerInfo.safes {
-                Button { edit = true } label: {
+                Button {
+                    editingSafe = .init(id: id, title: marker.point.displayTitle ?? marker.layer.name, existing: mine)
+                } label: {
                     action(ui("My code"), symbol: mine == nil ? "key" : "key.fill")
                 }
                 .accessibilityLabel(mine == nil ? ui("Add my safe code") : ui("Edit my safe code"))
@@ -57,10 +59,6 @@ struct PlaceTools: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.go)
-        .sheet(isPresented: $edit) {
-            SafeCodeEditor(data: data, id: id, title: marker.point.displayTitle ?? marker.layer.name, existing: mine)
-                .id(progress.activeID)
-        }
     }
 
     private func action(_ title: String, symbol: String) -> some View {
@@ -74,11 +72,15 @@ struct PlaceTools: View {
     }
 }
 
-private struct SafeCodeEditor: View {
+struct SafeCodeEditor: View {
+    struct Target: Identifiable {
+        let id: String
+        let title: String
+        let existing: String?
+    }
+
     let data: GameData
-    let id: String
-    let title: String
-    let existing: String?
+    let target: Target
     @Environment(ProgressStore.self) private var progress
     @Environment(\.dismiss) private var dismiss
     @State private var value = ""
@@ -88,7 +90,7 @@ private struct SafeCodeEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(title).headingFont(26).foregroundStyle(.ink)
+                    Text(target.title).headingFont(26).foregroundStyle(.ink)
                     TextField("4 to 6 digits", text: $value, prompt: Text("4 to 6 digits").foregroundColor(.inkSecondary))
                         .accessibilityIdentifier("place.codeInput")
                         .keyboardType(.numberPad)
@@ -102,7 +104,7 @@ private struct SafeCodeEditor: View {
                         }
                     Text("Only for this game safe in “\(progress.activeName)”. Stored in your Leonida save and its backups. Never enter a real PIN.")
                         .font(.subheadline).foregroundStyle(.inkSecondary)
-                    if existing != nil {
+                    if target.existing != nil {
                         Button("Remove my code", role: .destructive) { set(nil) }
                             .frame(minHeight: 44)
                     }
@@ -116,19 +118,18 @@ private struct SafeCodeEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { set(value) }
-                        .disabled(!Profile.validCode(value) || value == existing)
+                        .disabled(!Profile.validCode(value) || value == target.existing)
                         .accessibilityIdentifier("place.saveCode")
                 }
             }
         }
-        .presentationDetents([.medium, .large])
         .presentationBackground(.page)
-        .onAppear { value = existing ?? ""; focused = true }
+        .onAppear { value = target.existing ?? ""; focused = true }
     }
 
     private func set(_ code: String?) {
         progress.undoable(code == nil ? ui("Code removed") : ui("Code saved")) {
-            progress.setSafeCode(code, for: id, data: data)
+            progress.setSafeCode(code, for: target.id, data: data)
         }
         dismiss()
     }

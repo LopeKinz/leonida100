@@ -14,6 +14,7 @@ struct MarkerCard: View {
     /// Falls back by itself, also when a scroll view takes the drag over.
     @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.25))) private var pull: CGFloat = 0
     @State private var isPhotoLarge = false
+    @State private var editingSafe: SafeCodeEditor.Target?
 
     /// The entry, else the list the marker counts for (a shooting range hosts 18 challenges).
     private var route: Route? { marker.route ?? entry.map { .item($0.id) } ?? marker.layer?.category.map { .category($0) } }
@@ -56,6 +57,11 @@ struct MarkerCard: View {
         .onChange(of: model.focus) { findNext() }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { close() }
+        // The keyboard can switch ViewThatFits to its scrolling child. Keep the editor
+        // attached to the card so that change never dismisses or refocuses the sheet.
+        .sheet(item: $editingSafe) { target in
+            SafeCodeEditor(data: data, target: target).id(progress.activeID)
+        }
     }
 
     private func header(play: Playthrough, outcome: Playthrough.Outcome) -> some View {
@@ -109,7 +115,7 @@ struct MarkerCard: View {
                     .id("\(marker.id) \(progress.activeID)")
             }
             if let id = marker.point.id, let placed = data.marker(id) {
-                PlaceTools(data: data, marker: placed, id: id).id(id)
+                PlaceTools(data: data, marker: placed, id: id, editingSafe: $editingSafe).id(id)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

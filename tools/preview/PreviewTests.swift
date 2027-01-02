@@ -360,7 +360,11 @@ final class PreviewTests: XCTestCase {
         edit.tap()
         let field = app.textFields["place.codeInput"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8))
-        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        if !keyboard.waitForExistence(timeout: 4) { field.tap() }
+        try picture("safe-editor-de")
+        XCTAssertTrue(field.isHittable)
+        if keyboard.exists { XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY) }
         field.typeText("0007")
         let save = app.buttons["place.saveCode"].firstMatch
         XCTAssertTrue(save.isEnabled)
@@ -368,6 +372,7 @@ final class PreviewTests: XCTestCase {
         let mine = app.descendants(matching: .any)["Mein Code · 0 0 0 7"].firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 8))
         XCTAssertTrue(combination.exists, "The player's entry must leave the fixed combination in place")
+        try picture("safe-saved-de")
         let undo = app.buttons["Rückgängig"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         if undo.exists { undo.tap() }
