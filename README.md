@@ -10,61 +10,91 @@ A free, unofficial iPhone app for GTA 6 on PS5 and Xbox, from first mission to l
 
 <a href="https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa"><img src="docs/download.png" height="54" alt="Download for iPhone"></a>
 
-Not in the App Store: [how to install it](#install).<br>iOS 17+, English and German. No ads, no tracking.
+[How to install or update](#install) · Unsigned IPA<br>iOS 17+, English and German. No ads, no tracking.
 
-[What it does](#what-it-does) &emsp; [Is it safe?](#is-it-safe) &emsp; [Report a mistake](#found-a-mistake)
+[Erste Schritte](#deutsch-und-englisch) &emsp; [What it does](#what-it-does) &emsp; [Is it safe?](#is-it-safe) &emsp; [Report a mistake](#found-a-mistake)
 
 </div>
+
+<p align="center">
+  <img src="docs/now.webp" width="32%" alt="Start mit einer Empfehlung und der nächsten Storymission">
+  <img src="docs/mission.webp" width="32%" alt="Laufende Mission mit beiden Türcodes und den zugehörigen Orten">
+  <img src="docs/map.webp" width="32%" alt="Aktive Tour mit nummerierten Stopps und Details zum nächsten Ziel">
+  <img src="docs/story.webp" width="32%" alt="Story mit den offenen Missionen des Kapitels">
+  <img src="docs/progress.webp" width="32%" alt="Checkliste mit Fortschritt und verbleibenden Aufgaben">
+  <img src="docs/codes.webp" width="32%" alt="Nachschlagewerk für Tresore, Codes und Hinweise">
+</p>
+
+<details>
+<summary>English screenshots</summary>
+
+<p align="center">
+  <img src="docs/home-en.webp" width="32%" alt="Home shows the next task and the reason it matters">
+  <img src="docs/story-en.webp" width="32%" alt="The current chapter and its open missions">
+  <img src="docs/trophies.webp" width="32%" alt="Trophies and achievements still within reach">
+</p>
+
+</details>
+
+<p align="center"><sub>Tap a screenshot to enlarge it. Map imagery by Rockstar Games, via <a href="https://jeanropke.github.io/GTAVIMap/">GTAVIMap</a> by Jean Ropke.</sub></p>
+
+<details>
+<summary>Video tour of an earlier version · Rundgang durch eine ältere Version</summary>
 
 <video src="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc"></video>
 
 <p align="center"><sub>Earlier interface. Starts muted and shows missions up to early Chapter 2.<br>Not loading? <a href="https://github.com/user-attachments/assets/ff9fa3d6-34c9-4189-9efa-ec8cdd70c4bc">Open it here</a>. &emsp; <a href="https://github.com/user-attachments/assets/e24ba040-84da-4208-96fb-c4ca156bcb9c">Auf Deutsch ansehen</a></sub></p>
 
-<p align="center">
-  <img src="docs/now.webp" width="32%" alt="What’s next? The next mission, where it starts and a warning that it is a point of no return">
-  <img src="docs/mission.webp" width="32%" alt="What will I lose? A mission page that lists what you lose and what you keep">
-  <img src="docs/map.webp" width="32%" alt="Where is it? The map of Leonida with the number of markers in each area">
-  <img src="docs/progress.webp" width="32%" alt="How far am I? 13.4 percent done, 121 hours to go, and the checklist below">
-  <img src="docs/trophies.webp" width="32%" alt="What’s left? Trophies by grade, and the ones within reach">
-  <img src="docs/story.webp" width="32%" alt="Where was I? The missions along a road, with the current one marked">
-</p>
-
-<p align="center"><sub>Tap a picture to enlarge it.<br>Map imagery: Rockstar Games, via <a href="https://jeanropke.github.io/GTAVIMap/">GTAVIMap</a> by Jean Ropke.</sub></p>
+</details>
 
 ## Deutsch und Englisch
 
-Version 2.3 enthält alle 91 Storymissionen, 93 Nebenaufträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
+**Update auf 2.3** · Exportiere vor dem Wechsel ein Backup und installiere die neue IPA mit demselben Werkzeug und Apple Account über die vorhandene App. Beim Löschen gehen die lokalen Spielstände verloren.
+
+Die [Kurzanleitung zum Herunterladen](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.3.html) zeigt die wichtigsten Schritte auf Deutsch und Englisch. Speichere die HTML-Datei und öffne sie im Browser. Über das Menü springst du direkt zu einer Ansicht. Der Rundgang enthält Beispiele aus Kapitel 1.
+
+<details>
+<summary>Erste Installation auf dem iPhone</summary>
+
+Du brauchst iOS 17 oder neuer. Die [IPA](https://github.com/LopeKinz/leonida100/releases/download/latest/Leonida100.ipa) ist unsigniert. Installiere sie mit deinem gewohnten Signierwerkzeug. Wenn du bereits LiveContainer nutzt, wähle dort **+ → Install IPA File**. Am PC oder Mac kannst du zum Beispiel [Sideloadly](https://sideloadly.io/) verwenden. Die [englische Anleitung](#install) erklärt die einzelnen Schritte.
+
+Bei einer kostenlosen persönlichen Signatur kann nach sieben Tagen eine neue Signatur nötig sein. Installiere die App dann erneut über die vorhandene Version. Bei einem Wechsel des Werkzeugs oder des Apple Accounts sicherst du vorher alle Spielstände mit **Backup exportieren** und lädst sie danach mit **Backup importieren**. Eigene Safe-Codes für GTA VI stehen im Backup im Klartext.
+
+</details>
+
+Version 2.3 enthält alle 91 Storymissionen, 93 Nebenjobs und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
 
 1. Öffne **Start**. Beginne mit dem Prolog, öffne ein Leonida-Backup oder tippe auf **Mission auswählen**. Gib den Namen oder die Nummer ein. **Spiele ich gerade** lässt diese Mission offen. **Zuletzt beendet** hakt sie mit ihren Voraussetzungen ab. Du siehst die Änderungen vorab.
-2. Folge dem großen türkisfarbenen Knopf. Ein laufender Guide oder eine begonnene Tour hat Vorrang. Bei gleicher Frist stehen bestätigte Aufgaben vor optionalen Tipps. **Fragen** beantwortet zum Beispiel „Was verpasse ich vor Mission 20?“.
+2. Folge dem großen türkisfarbenen Knopf. Ein laufender Guide oder eine begonnene Tour hat Vorrang. Bei gleicher Frist stehen bestätigte Aufgaben vor optionalen Tipps. Probiere unter **Fragen** „Was verpasse ich vor Mission 20?“
 3. Mit **Guide beenden** bleibt die Mission offen. Tippe erst auf **Mission abschließen**, wenn du im Spiel fertig bist. Über **Start → Mission wählen** kannst du deine Position wieder anpassen.
 
 | Was möchtest du tun? | Wohin tippen? |
 |---|---|
 | Sprache wechseln | **Start → Zahnrad → Deutsch** oder **English**. Dein Fortschritt bleibt erhalten. |
-| Codes und Funde für die laufende Mission sehen | **Start → Guide fortsetzen**. Weitere Orte in der Nähe stehen getrennt unter dem Guide. |
-| Vor dem Kapitelwechsel möglichst viel erledigen | **Start → Was du verpassen kannst**. In der freien Welt schlägt **Kapitelplan** eine Tour vor. Unter **Tour anpassen** wählst du bis zu zwölf Stopps. Überspringen setzt kein Häkchen. |
-| Zum nächsten Ziel springen | **Karte → Mein Ziel**. Wenn eine genaue Position fehlt, öffnet sich die Beschreibung oder die Umgebung. Die Entfernungen sind Luftlinien. |
-| Tresore und Türcodes suchen | **Suche → Safe-Codes**. Tippe auf die Zahl neben dem Kartensymbol für die passenden Orte. Eigene Codes speicherst du beim Tresor. Bei Passwörtern kann die Spielsprache entscheidend sein. |
+| Codes und Funde für die laufende Mission sehen | **Start → Guide fortsetzen**. Unter **Rund um den Startpunkt** findest du zusätzliche offene Orte im Umkreis von 300 m. |
+| Vor dem Kapitelwechsel möglichst viel erledigen | Prüfe **Start → Was du verpassen kannst**. In der freien Welt planst du unter **Kapitelplan → Tour anpassen** bis zu zwölf Stopps. Mit dem nächsten Kapitel endet die Tour. Häkchen und gemerkte Orte bleiben erhalten. |
+| Zum nächsten Ziel springen | **Karte → Mein Ziel**. Fehlt der Knopf, tippe oben links auf **Karte**. Ohne genaue Position siehst du die Beschreibung oder die Umgebung. Entfernungen sind Luftlinien. |
+| Tresore und Türcodes suchen | **Suche → Safe-Codes**. Für Türen wähle **Tresore mit Code → Türen und Rätsel**. Die Zahl am Kartensymbol öffnet Treffer mit bekanntem Standort. Bei Passwörtern kann die Spielsprache entscheidend sein. |
+| Einen eigenen Code speichern | Tippe in der Liste beim Tresor auf **… → Mein Code**. Gibt es mehrere Kombinationen, kannst du unter **Kopieren** eine davon auswählen. |
 | Andere Missionen und Entscheidungen ansehen | **Story → Kapitel**. Das Blättern ändert deinen Spielstand nicht. |
-| Prüfen, was für 100 % fehlt | **Fortschritt → Checkliste**. Unter **Trophäen** steht der Weg zu Platin. |
-| Eine verpasste Gelegenheit wiederfinden | **Start → Zahnrad → Backup-Verlauf → Als Kopie öffnen**. Die App zeigt, in welcher Sicherung die Aktivität zuletzt offen war. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI. |
+| Prüfen, was für 100 % fehlt | **Fortschritt → Checkliste**. **Schnell zu 100 %** zeigt zuerst verfügbare Kategorien mit dem größten Fortschritt pro Stunde. Unter **Trophäen** steht der Weg zu Platin. |
+| Eine verpasste Gelegenheit wiederfinden | **Start → Zahnrad → Backup-Verlauf** zeigt dir, in welcher Sicherung die Aktivität zuletzt offen war. Wähle die Sicherung und tippe auf **Als Kopie öffnen**. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI. |
 
 Die [Kapitelübersicht](https://github.com/LopeKinz/leonida100-data/blob/main/research/GTA-VI-Spielguide.md) und der [zweisprachige Offline-Guide](https://github.com/LopeKinz/leonida100-data/raw/refs/heads/main/research/Leonida-Guide.html) enthalten Spoiler. Speichere die HTML-Datei und öffne sie im Browser.
 
-Select **Home → Save and settings → English** to switch back. The app reads your Leonida playthroughs and backups locally. It works independently of the console. New content without a translation falls back to English.
+To switch back, tap the gear at the top of **Start** and choose **English**. The app reads your Leonida playthroughs and backups locally. It works independently of the console. New content without a translation falls back to English.
 
 ## What it does
 
-Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story missions and the 55 trophies (achievements on Xbox).
+Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story missions and the 55 trophies (achievements on Xbox). For a walkthrough, [download the offline quick guide](https://github.com/LopeKinz/leonida100/raw/refs/heads/main/docs/Leonida-2.3.html), open it in a browser and select **EN**. The examples include early Chapter 1 spoilers.
 
 - **Your next step.** Home and Ask give you the same recommendation. Resume your active guide or trip first. Otherwise, check the most urgent task you can still do before advancing the story. You can always pick a different mission from Story.
-- **In a mission.** Tap **Start mission guide** on Home, a ready mission or an open side quest. It stays pinned to your playthrough until you finish it or tap **Stop guide**. Mission codes, finds and tips are separate from optional places within 300 m of the starting pin.
-- **Chapter plan.** In free roam, open **Customize trip** to select 3, 6 or 12 stops around a mission or map pin. Focus on 100%, codes, Easter eggs or your saved places. The planner minimizes total straight-line distance for the selected stops, subject to earlier deadlines coming first. A started trip keeps its order between launches. Mark finds, skip a stop or undo the change. The distance is a straight-line estimate.
-- **Safe codes.** Search by name, area or combination, including leading zeros. Tap the map count to see the matching places. Each safe explains whether a code is fixed, variable, reported, determined in game, unnecessary or unknown. Your own 4–6 digit combinations belong to the current playthrough and are included in backups.
+- **In a mission.** Tap **Start mission guide** on Home, a ready mission or an open side quest. It stays pinned until you finish it or tap **Stop guide**. Open **Around the start** to see additional places within 300 m of the starting pin.
+- **Chapter plan.** In free roam, open **Customize trip** to select up to 3, 6 or 12 stops around a mission or map pin. Focus on 100%, codes, Easter eggs or your saved places. The planner prioritizes deadlines and finds the shortest straight-line route through the selected stops. Use **Home → Resume trip** to continue. Reaching a new chapter ends the trip and preserves your checkmarks and saved places.
+- **Safe codes.** Search by name, area or combination, including leading zeros. For doors, select **Safes with codes → Doors and puzzles**. Tap the map count to see matches with a known location. Each safe explains whether its code is fixed, variable, reported, determined in game, unnecessary or unknown. Tap **… → My code** to save four to six digits for your playthrough. Backups include your codes in plain text. If several combinations are listed, tap **Copy** to choose one.
 - **Review a backup.** Compare chapter, ticks, counters, trophies, codes, remaining stops and lost opportunities before restoring. The newest eight copies are available under Backup history. Open one playthrough as a copy to keep your current saves.
 - **A warning in time.** Every point of no return lists what you lose and what you keep, and tells you when a separate save is worth it. Missed something anyway? Mark it: it leaves your plan but stays on record.
-- **The whole map.** **My goal** opens your current task, mission or trip. **Filters** controls day view and over 20,000 markers for collectibles, robberies, Easter eggs, vehicles and more. Tick off what you find. If it counts for 100%, your checklist, percentage and trophies update.
+- **The whole map.** **My goal** opens your current task, mission or trip. If it is hidden, tap **Map** at the top left. Use **Filters** to switch to day view or narrow down over 20,000 markers. Tick off your finds to update the relevant checklist items, percentage and trophies.
 - **Only what counts.** Each category shows how many are missing and how many you can skip: 100 of the 125 flamingos are enough. **Fastest 100%** puts the quickest gains first.
 - **Trophies and platinum.** Many trophies tick themselves as you finish missions and reach counts. A three-step plan leads to platinum.
 - **Choices and endings.** What each option leads to, a flowchart for every chapter and a plan for the best ending. What is still ahead of you stays hidden until you open it, and so do the endings.

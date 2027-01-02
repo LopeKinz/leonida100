@@ -343,10 +343,14 @@ struct Playthrough {
         endings(with: mission).filter { outcome($0) == .open }
     }
 
-    /// Two alternative start points can close the same task. Count it once when catching up.
+    /// A batch may both resolve a task and pass its deadline. Report only tasks still
+    /// missed afterwards, once even if two alternative start points close them.
     func lost(byCompleting missions: [Mission]) -> [Deadline] {
+        let after = projectedPosition(missions, starting: nil)
         var seen = Set<String>()
-        return missions.filter { !isDone($0.id) }.flatMap { lost(byStarting: $0) }.filter { seen.insert($0.id).inserted }
+        return missions.filter { !isDone($0.id) }.flatMap { lost(byStarting: $0) }.filter {
+            seen.insert($0.id).inserted && after.outcome($0) == .missed
+        }
     }
 
     /// Only recommend a backup in which the activity was actually available to this profile.

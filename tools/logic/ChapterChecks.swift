@@ -73,6 +73,10 @@ import Foundation
     tick(23)
     check(play.canRoam && play.openActivities.contains { $0.id == "stunts" }, "activities with no exact start can be scheduled after free roam resumes")
     check(play.lost(byStarting: m(29)).contains { $0.id == "miss-ambulance-chaser" }, "remind about ambulance before Slam Dunk")
+    let throughCheckout = play.path(to: m(33))
+    check(play.lost(byCompleting: [m(29)]).contains { $0.id == "miss-ambulance-chaser" } &&
+          !play.lost(byCompleting: throughCheckout).contains { $0.id == "miss-ambulance-chaser" },
+          "catching up through Checking Out resolves the ambulance before its deadline in the same batch")
     tick(24)
     check(!play.lost(byStarting: m(29)).contains { $0.id == "miss-ambulance-chaser" }, "the mission itself dismisses an ambulance warning")
     for (number, name) in [(23,"paradise-lost"), (34,"t-s-ass-drug-money"), (61,"vice-city-baby")] {
@@ -252,6 +256,9 @@ import Foundation
     check(book(.all, "3101").first?.report?.id == "report-olympian" && ask("9790").first?.route != nil && ask("9790").first?.markerID == nil, "reports with no reliable coordinates never create a waypoint")
     check(book(.own).isEmpty && book(.all, "06959").isEmpty, "no personal codes by default or partial number matches")
     let personal = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
+    let single = ShownMarkers(own: ["keypad_doors"], focus: .stops([personal], selected: personal), data: data)
+    check(single.layers.isEmpty && single.single.isEmpty,
+          "a single result has only the unclustered focus pin without unrelated map layers")
     let code = "000039"
     player.safeCodes[personal] = code
     check(ask("Meine Safe-Codes").map(\.markerID) == [personal] && ask("My safe codes", data: data).map(\.markerID) == [personal],

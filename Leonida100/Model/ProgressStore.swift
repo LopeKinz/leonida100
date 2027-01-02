@@ -93,6 +93,9 @@ extension Playthrough {
 /// Everything the user owns, as written to Documents/progress.json and used for export/import.
 struct ProgressFile: Codable, Sendable {
     static let currentVersion = 1
+    // Several playthroughs with many saved map pins can exceed 5 MB. Apply the same
+    // bounded size to startup, backups, exports and the result of a merge.
+    static let byteLimit = 16_000_000
     var version = Self.currentVersion
     var activeID: UUID
     var profiles: [Profile]
@@ -103,6 +106,7 @@ struct ProgressFile: Codable, Sendable {
     }
 
     static func read(_ body: Data) throws -> ProgressFile {
+        guard body.count <= byteLimit else { throw CocoaError(.fileReadTooLarge) }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var file = try decoder.decode(ProgressFile.self, from: body)
@@ -117,7 +121,11 @@ struct ProgressFile: Codable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = readable ? [.prettyPrinted, .sortedKeys] : [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return try encoder.encode(self)
+        let body = try encoder.encode(self)
+        if body.count <= Self.byteLimit { return body }
+        // Whitespace alone must never make a valid save impossible to back up.
+        if readable { return try encoded(readable: false) }
+        throw CocoaError(.fileReadTooLarge)
     }
 }
 
@@ -161,15 +169,25 @@ final class ProgressStore {
 
     init(fileURL: URL = ProgressStore.defaultURL) {
         self.fileURL = fileURL
-        if let body = try? Data(contentsOf: fileURL), let file = try? ProgressFile.read(body) {
+        do {
+            let file = try Self.readBackup(fileURL)
             profiles = file.profiles
             activeID = file.activeID
             // First start of a version that makes backups: keep what the older one wrote.
             if !FileManager.default.fileExists(atPath: backupFolder.path) { backUp("before-update") }
-        } else {
+        } catch {
             let first = Profile(name: ui("Playthrough 1"))
             profiles = [first]
             activeID = first.id
+            // An oversized or temporarily inaccessible file may be a valid save. Never
+            // move it aside, export an empty replacement or overwrite it on backgrounding.
+            let code = (error as? CocoaError)?.code
+            if code == .fileReadTooLarge || (FileManager.default.fileExists(atPath: fileURL.path) &&
+                !(error is DecodingError) && code != .fileReadCorruptFile) {
+                keepOriginal = true
+                saveError = ui("The original save is protected. Check storage and reopen the app before continuing.")
+                return
+            }
             // A file that exists but cannot be read is kept aside instead of being overwritten.
             if FileManager.default.fileExists(atPath: fileURL.path) {
                 let name = fileURL.deletingPathExtension().lastPathComponent + ".unreadable-\(UUID().uuidString).json"
@@ -641,6 +659,7 @@ final class ProgressStore {
 
     /// Writes a dated copy for the share sheet.
     func exportFile() throws -> URL {
+        guard !keepOriginal else { throw CocoaError(.fileReadNoPermission) }
         let stamp = ISO8601DateFormatter().string(from: Date()).prefix(10)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Leonida100-progress-\(stamp).json")
         try file.encoded(readable: true).write(to: url, options: .atomic)
@@ -684,12 +703,17 @@ final class ProgressStore {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         #endif
         guard url.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
-        let limit = 5_000_000
-        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > limit {
+        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > ProgressFile.byteLimit {
             throw CocoaError(.fileReadTooLarge)
         }
-        let body = try Data(contentsOf: url, options: .mappedIfSafe)
-        guard body.count <= limit else { throw CocoaError(.fileReadTooLarge) }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var body = Data()
+        while body.count <= ProgressFile.byteLimit {
+            let size = min(256 * 1024, ProgressFile.byteLimit + 1 - body.count)
+            guard let part = try handle.read(upToCount: size), !part.isEmpty else { break }
+            body.append(part)
+        }
         return try ProgressFile.read(body)
     }
 
@@ -733,10 +757,16 @@ final class ProgressStore {
             chosen = preview.profiles
             selected = preview.active.id
         }
+        let result = merged(with: chosen)
+        // Two readable files can produce a merged save that cannot be reopened.
+        guard (try? ProgressFile(activeID: selected, profiles: result).encoded(readable: false)) != nil else {
+            backupError = ui("The file is too large to be a backup from this app.")
+            return 0
+        }
         guard backUp("before-import") else { return 0 }
         undo = nil
         completedChapter = nil
-        profiles = merged(with: chosen)
+        profiles = result
         activeID = selected
         navigationID = UUID()
         save()

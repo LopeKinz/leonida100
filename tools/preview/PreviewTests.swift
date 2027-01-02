@@ -294,7 +294,6 @@ final class PreviewTests: XCTestCase {
 
     func testBackupReview() throws {
         try open("chapter4", tab: "now")
-        tap("now.settings")
         try reviewManualBackup()
         _ = try reveal("Open as a copy")
         try picture("backup-review")
@@ -302,7 +301,6 @@ final class PreviewTests: XCTestCase {
 
     func testOpenBackupCopy() throws {
         try open("active", tab: "now", language: "de")
-        try reveal("now.settings").tap()
         try reviewManualBackup()
         let copy = try reveal("Als Kopie öffnen")
         try picture("backup-review-de")
@@ -320,6 +318,17 @@ final class PreviewTests: XCTestCase {
     }
 
     private func reviewManualBackup() throws {
+        let settings = app.buttons["now.settings"].firstMatch
+        let create = app.buttons["backup.create"].firstMatch
+        guard settings.waitForExistence(timeout: 20) else { throw PreviewFailure.missingButton("now.settings") }
+        settings.tap()
+        // A slow simulator can discard the first tap while launching. Retry only
+        // the non-mutating navigation, never the action that creates a backup.
+        if !create.waitForExistence(timeout: 8), settings.isHittable { settings.tap() }
+        guard create.waitForExistence(timeout: 12) else {
+            try picture("missing-settings")
+            throw PreviewFailure.missingButton("backup.create")
+        }
         let make = try reveal("backup.create")
         make.tap()
         let ok = app.alerts.buttons["OK"].firstMatch

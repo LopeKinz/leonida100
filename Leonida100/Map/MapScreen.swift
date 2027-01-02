@@ -90,8 +90,8 @@ struct MapScreen: View {
                 case .tripPreview(let ids, _): model.show(.tripPreview(ids, selected: selected), data: data)
                 default: model.show(focus, data: data)
                 }
-            } else if let id = model.selection?.id, let pin = data.marker(id) {
-                model.selection = MapMarker(pin.point, layer: pin.layer)
+            } else if let id = model.selection?.id {
+                model.selection = data.marker(id).map { MapMarker($0.point, layer: $0.layer) }
             }
         }
         .onChange(of: router.scrollToTop[.map]) { model.showWholeState() }

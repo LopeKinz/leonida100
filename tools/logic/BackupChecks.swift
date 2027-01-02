@@ -90,4 +90,41 @@ import Foundation
     store.flush()
     let reloaded = ProgressStore(fileURL: url)
     check(reloaded.activeID == store.activeID && reloaded.active.safeCodes == store.active.safeCodes, "flush writes the latest snapshot")
+    try testBackupBounds(in: root.appendingPathComponent("large-backup-checks", isDirectory: true))
+}
+
+@MainActor private func testBackupBounds(in folder: URL) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("progress.json")
+    var p = Profile(name: "Large save")
+    p.checked = ["padding"]
+    let size = try ProgressFile(activeID: p.id, profiles: [p]).encoded(readable: false).count
+    // Keep a single unknown ID so this checks the exact byte boundary independently of map changes.
+    p.checked = [String(repeating: "x", count: ProgressFile.byteLimit - size + "padding".utf8.count)]
+    let body = try ProgressFile(activeID: p.id, profiles: [p]).encoded(readable: true)
+    check(body.count == ProgressFile.byteLimit, "pretty-printing falls back to compact JSON near the import limit")
+    try body.write(to: url)
+    let store = ProgressStore(fileURL: url)
+    let checkpoint = store.checkpoint()
+    let export = try store.exportFile()
+    let preview = try store.previewImport(export)
+    let history = store.backups().map(\.url)
+    check(checkpoint && store.activeID == p.id && preview.active.checked == p.checked &&
+          history.first.flatMap { try? store.previewImport($0) }?.active.checked == p.checked,
+          "large saves open directly and both manual backups and exports can be restored")
+    check(store.importFile(preview, copying: p.id) == 0 && store.profiles.count == 1 && store.backupError != nil,
+          "opening a copy cannot silently produce an unreadable merged save")
+    store.toggle("another tick")
+    store.flush()
+    store.reset()
+    check(store.saveError != nil && store.backupError != nil && !store.checkpoint() && (try? store.exportFile()) == nil &&
+          store.active.checked.contains("another tick") && store.backups().map(\.url) == history && (try? Data(contentsOf: url)) == body,
+          "oversized changes cannot rotate backups, erase in-memory progress or replace the last readable file")
+    let oversized = body + Data(" ".utf8)
+    try oversized.write(to: url)
+    let protected = ProgressStore(fileURL: url)
+    protected.flush()
+    check(protected.saveError != nil && (try? protected.previewImport(url)) == nil && !protected.checkpoint() &&
+          (try? protected.exportFile()) == nil && (try? Data(contentsOf: url)) == oversized,
+          "direct startup and import reject the same oversized file without overwriting it")
 }

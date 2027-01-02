@@ -35,7 +35,8 @@ struct ShownMarkers: Sendable {
     init(own: Set<String>, focus: MapFocus?, data: GameData) {
         switch focus {
         case .stops(let ids, _) where ids.count == 1:
-            layers = own
+            // MapModel draws the one focused pin without clustering it.
+            break
         case .stops(let ids, _), .trip(let ids, _), .tripPreview(let ids, _):
             for id in ids {
                 if let marker = data.marker(id) { single[marker.layer.key, default: []].insert(id) }

@@ -52,6 +52,10 @@ struct MarkerCard: View {
             isPhotoLarge = false
             findNext()
         }
+        .onChange(of: ObjectIdentifier(data)) {
+            entry = marker.entry(data)
+            findNext()
+        }
         .onChange(of: progress.active.checked) { findNext() }
         .onChange(of: progress.active.missed) { findNext() }
         .onChange(of: model.focus) { findNext() }
@@ -120,7 +124,7 @@ struct MarkerCard: View {
             if outcome == .missed { MissedLabel() }
             if !hosted.isEmpty {
                 HostedEntries(data: data, items: hosted, asked: asked, spot: marker.position, checked: progress.active.checked)
-                    .id("\(marker.id) \(progress.activeID)")
+                    .id("\(marker.id) \(progress.activeID) \(ObjectIdentifier(data))")
             }
             if !isSafe { placeTools }
         }
