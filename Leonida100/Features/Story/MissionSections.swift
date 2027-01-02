@@ -124,7 +124,8 @@ struct PreparationSection: View {
         let during = deadlines.filter(\.isDuringMission).map(Stop.deadline) + (endsChapter ? [] : hints)
         if !before.isEmpty {
             let outcomes = before.map { outcome($0, play) }, isBehind = outcomes.map { $0 != .open }
-            PageSection(ui("Do this first"), detail: count(outcomes)) {
+            let confirmed = deadlines.contains { !$0.isDuringMission && $0.priority == 0 } || (endsChapter && !hints.isEmpty)
+            PageSection(confirmed ? ui("Do this first") : ui("Check before starting"), detail: count(outcomes)) {
                 VStack(spacing: 0) {
                     ForEach(Array(before.enumerated()), id: \.element.id) { i, stop in
                         let above: RoadPiece = i == 0 ? .none : isBehind[i - 1] ? .lit : .open, below: RoadPiece = isBehind[i] ? .lit : .open

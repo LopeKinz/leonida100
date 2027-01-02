@@ -67,8 +67,8 @@ struct MarkerCard: View {
     private func header(play: Playthrough, outcome: Playthrough.Outcome) -> some View {
         let active = model.itinerary(play)
         return HStack(spacing: 10) {
-            if let trip = active ?? model.preview(play), let index = trip.ids.firstIndex(of: marker.id) {
-                Text(ui("Stop %lld of %lld", index + 1, trip.ids.count))
+            if let trip = active ?? model.preview(play), let position = trip.positionText(of: marker.id) {
+                Text(position)
                     .accessibilityIdentifier("trip.position")
                     .foregroundStyle(.go)
                 Spacer(minLength: 0)

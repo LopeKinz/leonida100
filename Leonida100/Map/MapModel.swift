@@ -284,12 +284,16 @@ final class MapModel {
 
     func open(_ node: MarkerField.Node) {
         if node.count == 1 {
-            selection = field.marker(of: node)
-            reveal()
+            open(field.marker(of: node))
         } else {
             let members = field.members(of: node)
             if field.isInseparable(node) { pile = Pile(markers: members) } else { selection = nil; fly(to: members.map(\.position), zoom: MapZoom.range) }
         }
+    }
+
+    func open(_ marker: MapMarker) {
+        selection = marker
+        reveal()
     }
 
     func tap(at point: CGPoint) {
@@ -304,7 +308,7 @@ final class MapModel {
         }
         for marker in focusMarkers {
             let d = distance(marker.point.x, marker.point.y)
-            if d <= best { best = d; hit = { self.selection = marker; self.reveal() } }
+            if d <= best { best = d; hit = { self.open(marker) } }
         }
         if hit == nil {
             spawns.forEach(in: area, zoom: camera.zoom) { dot in
@@ -321,11 +325,21 @@ final class MapModel {
         if let hit { hit() } else { selection = nil }
     }
 
+    /// The start of a mission or a single search result can sit outside the current layers.
+    /// It must remain selectable by VoiceOver after closing its card.
+    var spokenFocus: (marker: MapMarker, position: CGPoint)? {
+        guard focusMarkers.count == 1, let marker = focusMarkers.first,
+              restingCamera.visible(in: size).contains(marker.position) else { return nil }
+        return (marker, restingCamera.screen(marker.position, in: size))
+    }
+
     /// What VoiceOver reads: markers and clusters of the resting view, nearest to the middle first.
     var spokenNodes: [(node: MarkerField.Node, position: CGPoint)] {
         let camera = restingCamera, area = camera.visible(in: size)
+        let focusedID = spokenFocus?.marker.id
         var result: [(node: MarkerField.Node, position: CGPoint)] = []
         field.forEach(in: area, zoom: camera.zoom) { node in
+            if let focusedID, node.count == 1, field.marker(of: node).id == focusedID { return }
             if area.contains(CGPoint(x: node.x, y: node.y)) { result.append((node, camera.screen(node.x, node.y, in: size))) }
         }
         func distance(_ p: CGPoint) -> Double { hypot(p.x - size.width / 2, p.y - size.height / 2) }

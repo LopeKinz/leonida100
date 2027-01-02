@@ -134,9 +134,16 @@ struct SpokenMap: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isSpeaking
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitching
 
+    private var usesAccessibleMap: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["PREVIEW_SPOKEN_MAP"] == "1" { return true }
+        #endif
+        return isSpeaking || isSwitching
+    }
+
     var body: some View {
         ZStack {
-            if isSpeaking || isSwitching {
+            if usesAccessibleMap {
                 // An element of its own: actions on the container could not be reached.
                 Color.clear
                     .accessibilityElement()
@@ -144,8 +151,17 @@ struct SpokenMap: View {
                     .accessibilityZoomAction { model.zoom(by: $0.direction == .zoomIn ? 1 : -1) }
                     .accessibilityAction(named: "Zoom in") { model.zoom(by: 1) }
                     .accessibilityAction(named: "Zoom out") { model.zoom(by: -1) }
+                let play = progress.play(data)
+                let trip = model.itinerary(play) ?? model.preview(play)
+                if let target = model.spokenFocus {
+                    let marker = target.marker
+                    markerElement(marker, state: marker.layer == nil ? nil : play.outcome(at: marker.point), trip: trip)
+                        .position(target.position)
+                        .accessibilitySortPriority(1)
+                        .accessibilityIdentifier("map.spokenFocus")
+                }
                 ForEach(model.spokenNodes, id: \.node.first) { node, position in
-                    element(node).position(position)
+                    element(node, trip: trip).position(position)
                 }
             }
         }
@@ -154,20 +170,28 @@ struct SpokenMap: View {
         .accessibilityScrollAction { model.scroll($0) }
     }
 
-    @ViewBuilder private func element(_ node: MarkerField.Node) -> some View {
-        let area = Color.clear.frame(width: 44, height: 44).accessibilityElement().accessibilityAddTraits(.isButton)
-        if node.count == 1 {
-            let marker = model.field.marker(of: node), isFound = node.found == 1, name = marker.name(data), kind = model.field.layer(of: node).name
-            area
-                .accessibilityLabel(name == kind ? name : "\(name), \(kind)")
-                .accessibilityValue(isFound ? ui("Found") : node.missed == 1 ? ui("Missed") : ui("Open"))
-                .accessibilityAction { model.open(node) }
-                .accessibilityActions {
-                    // One that stands for several entries has a tick for each of them on its card.
-                    if let layer = marker.layer, data.items(at: marker.point).isEmpty {
-                        Button(isFound ? ui("Mark as open") : ui("Mark as found")) { progress.tick(marker.point, layer: layer, data: data) }
-                    }
+    private var area: some View {
+        Color.clear.frame(width: 44, height: 44).accessibilityElement().accessibilityAddTraits(.isButton)
+    }
+
+    private func markerElement(_ marker: MapMarker, state: Playthrough.Outcome?, trip: ChapterTrip?) -> some View {
+        let name = marker.name(data), kind = marker.layer?.name
+        let label = [trip?.positionText(of: marker.id), name, kind == name ? nil : kind].compactMap { $0 }.joined(separator: ", ")
+        return area
+            .accessibilityLabel(label)
+            .accessibilityValue(state.map { $0 == .done ? ui("Found") : $0 == .missed ? ui("Missed") : ui("Open") } ?? "")
+            .accessibilityAction { model.open(marker) }
+            .accessibilityActions {
+                // One that stands for several entries has a tick for each of them on its card.
+                if let layer = marker.layer, data.items(at: marker.point).isEmpty {
+                    Button(state == .done ? ui("Mark as open") : ui("Mark as found")) { progress.tick(marker.point, layer: layer, data: data) }
                 }
+            }
+    }
+
+    @ViewBuilder private func element(_ node: MarkerField.Node, trip: ChapterTrip?) -> some View {
+        if node.count == 1 {
+            markerElement(model.field.marker(of: node), state: node.found == 1 ? .done : (node.missed == 1 ? .missed : .open), trip: trip)
         } else {
             area
                 .accessibilityLabel("\(node.count) places")

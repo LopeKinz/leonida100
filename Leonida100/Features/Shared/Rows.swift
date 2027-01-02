@@ -138,6 +138,9 @@ struct DeadlineStop: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(deadline.title).font(.body.weight(.semibold)).foregroundStyle(isOpen ? .ink : .inkTertiary)
+                        if let note = deadline.sourceNote, isOpen {
+                            Text(note).font(.subheadline.weight(.semibold)).foregroundStyle(.caution)
+                        }
                         if let detail, isOpen { Text(detail).font(.subheadline).foregroundStyle(.inkSecondary) }
                         if outcome == .missed { Text("Missed").font(.subheadline).foregroundStyle(.inkTertiary) }
                         if trophy != nil, isOpen { CautionTag(text: ui("Trophy at risk"), symbol: "trophy.fill").padding(.top, 3) }
@@ -152,7 +155,8 @@ struct DeadlineStop: View {
             .buttonStyle(.row)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([deadline.title, isOpen ? detail : nil, trophy != nil && isOpen ? ui("Trophy at risk") : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([deadline.title, isOpen ? deadline.sourceNote : nil, isOpen ? detail : nil,
+                             trophy != nil && isOpen ? ui("Trophy at risk") : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(outcome.spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { router.open(deadline.route) }

@@ -21,6 +21,14 @@ import Foundation
     let atTouristTrap = play.deadlines.filter { play.lastChance($0)?.number == 20 }
     check(atTouristTrap.contains { $0.priority == 0 } && atTouristTrap.last?.priority == 2 &&
           atTouristTrap.map(\.priority) == atTouristTrap.map(\.priority).sorted(), "confirmed tasks come before optional tips at the same deadline")
+    let before = play.endings(with: m(20))
+    check(before.map(\.priority) == before.map(\.priority).sorted() && confirmed.sourceNote == nil &&
+          disputed.sourceNote == ui("Guides disagree about this one.") && suggestion.sourceNote == ui("Not confirmed yet."),
+          "the chapter list and mission preparation use the same order and warnings")
+    let warning = ui("Not confirmed yet.")
+    let replies = AskFacts(play: play).facts(topic: .leaving(m(20).id), question: "")
+    check(replies.first { $0.id == "miss-mags-jason-house" }?.detail.components(separatedBy: warning).count == 2,
+          "a mission-specific answer flags an unconfirmed missable exactly once")
     store.reset()
     let backdrop = data.mapOverview.pixels
     check(backdrop.count == 4 * MapOverview.side * MapOverview.side && backdrop == de.mapOverview.pixels,
@@ -302,6 +310,8 @@ import Foundation
     let firstPin = data.marker(route[0])!
     store.toggle(firstPin.point, layer: firstPin.layer, data: data)
     let remaining = ChapterTrip(play: play)
+    check(remaining.positionText(of: route[1]) == ui("Stop %lld of %lld", 2, 4) && remaining.positionText(of: "absent") == nil,
+          "the map and spoken stop number keep the same position after finding an earlier stop")
     check(remaining.ids == route && remaining.remaining == Array(route.dropFirst()) && remaining.next(after: route.last) == route[1], "the route stays stable, wraps and skips found places")
     store.undoable("skip") { store.skipStop(route[1]) }
     check(ChapterTrip(play: play).ids.count == 3 && !play.isFound(data.marker(route[1])!.point), "skipping never checks a pin")

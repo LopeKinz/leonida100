@@ -14,7 +14,7 @@ final class PreviewTests: XCTestCase {
     }
 
     /// Starts the app with a prepared playthrough on a certain screen (the format of Router.save()).
-    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String? = "en", offlineMap: Bool = false) throws {
+    private func open(_ state: String?, tab: String, _ path: [[String: Any]] = [], textSize: String? = nil, language: String? = "en", offlineMap: Bool = false, spokenMap: Bool = false) throws {
         app = XCUIApplication()
         // Backups are siblings of progress.json. Keep each simulated launch independent.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("preview-\(UUID().uuidString)", isDirectory: true)
@@ -23,6 +23,7 @@ final class PreviewTests: XCTestCase {
         if let state { try FileManager.default.copyItem(at: states.appendingPathComponent(state + ".json"), to: progress) }
         app.launchEnvironment["PREVIEW_PROGRESS"] = progress.path
         if offlineMap { app.launchEnvironment["PREVIEW_MAP_OFFLINE"] = "1" }
+        if spokenMap { app.launchEnvironment["PREVIEW_SPOKEN_MAP"] = "1" }
         let place: [String: Any] = ["tab": tab, "paths": [tab, path], "date": Date().timeIntervalSinceReferenceDate]
         let hex = try JSONSerialization.data(withJSONObject: place).map { String(format: "%02x", $0) }.joined()
         app.launchArguments = ["-lastPlace", "<\(hex)>"]
@@ -105,7 +106,8 @@ final class PreviewTests: XCTestCase {
             undo.tap()
         }
         try reveal("now.deadlines").tap()
-        sleep(2)
+        let tip = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Noch nicht bestätigt.")).firstMatch
+        XCTAssertTrue(tip.waitForExistence(timeout: 8))
         try picture("deadlines-de")
         try open("ready", tab: "now", language: "de")
         try picture("next-de")
@@ -403,6 +405,19 @@ final class PreviewTests: XCTestCase {
         try open("chapter1", tab: "progress", [["item": ["_0": "drones-hamlet-deep-roots-trial-1"]]])
         tap("Show on map"); sleep(4); try picture("map-hosted")
         tap("Trial 1: Deep Roots"); try picture("map-hosted-tapped")
+    }
+
+    func testMapFocusLabels() throws {
+        try open("ready", tab: "now", language: "de", spokenMap: true)
+        try reveal("now.map").tap()
+        try reveal("map.closeCard").tap()
+        let target = app.descendants(matching: .any)["map.spokenFocus"].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        if target.exists {
+            XCTAssertTrue(target.label.contains("Laborgebühren"))
+            XCTAssertFalse(target.frame.isEmpty)
+        }
+        try picture("map-focus-label-de")
     }
 
     func testMapWithoutTiles() throws {

@@ -291,6 +291,12 @@ struct ChapterTrip {
         return remaining.count == 1 ? ui("One stop left") : ui("%lld of %lld stops left", remaining.count, ids.count)
     }
 
+    /// Keep a completed stop's number stable, including when reading the map aloud.
+    func positionText(of id: String) -> String? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        return ui("Stop %lld of %lld", index + 1, ids.count)
+    }
+
     func next(after id: String?) -> String? {
         guard let id, let index = ids.firstIndex(of: id) else { return remaining.first }
         return (Array(ids.dropFirst(index + 1)) + ids.prefix(index)).first { remaining.contains($0) }

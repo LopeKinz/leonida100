@@ -103,7 +103,7 @@ struct AskFacts: Sendable {
         case .before(let task, let mission):
             let row: AskFact
             switch task {
-            case .missable(let warning): row = fact(warning)
+            case .missable(let warning): row = fact(warning, includeDeadline: false)
             case .quest(let quest): row = fact(quest, includeDeadline: false)
             }
             return [AskFact(id: row.id, kind: task.priorityLabel, title: row.title,
@@ -473,10 +473,13 @@ struct AskFacts: Sendable {
         return AskFact(id: mission.id, kind: kind, title: mission.name, detail: parts.joined(separator: " "), route: .mission(mission.id))
     }
 
-    private func fact(_ missable: Missable) -> AskFact {
+    private func fact(_ missable: Missable, includeDeadline: Bool = true) -> AskFact {
         let state = play.isDone(missable) ? ui("Done.") : play.isGone(missable) ? ui("The chance is gone.") : ui("Still open.")
+        let deadline = Playthrough.Deadline.missable(missable)
+        let info = [state, includeDeadline ? deadline.sourceNote : nil, includeDeadline ? sentence(missable.deadline) : nil,
+                    missable.trigger.map { clip($0, 160) }, clip(missable.consequence, 160)]
         return AskFact(id: missable.id, kind: ui("Can be missed"), title: missable.title,
-                       detail: "\(state) \(missable.deadline). \(clip(missable.trigger ?? "", 160)) \(clip(missable.consequence, 160))", route: .missable(missable.id))
+                       detail: info.compactMap { $0 }.joined(separator: " "), route: .missable(missable.id))
     }
 
     private func fact(_ item: Item) -> AskFact { fact(item, includeDeadline: true) }
@@ -487,9 +490,13 @@ struct AskFacts: Sendable {
         let isLocked = isQuest ? !play.isAvailable(item) : (item.chapter ?? category?.unlockChapter ?? 0) > play.chapter
         var parts = [play.isDone(item.id) ? ui("Done.") : play.isGone(item) ? ui("The chance is gone.") : isLocked ? ui("Not open yet.") : ui("Still open.")]
         if let timing = item.timing { parts.append(timing) }
-        if includeDeadline, let end = data.mission(item.availableUntil) {
+        if includeDeadline {
             let deadline = Playthrough.Deadline.quest(item)
-            parts.append(deadline.priority == 0 ? ui("Gone once “%@” starts.", end.name) : deadline.timingLabel(before: end))
+            if let end = data.mission(item.availableUntil) {
+                parts.append(deadline.priority == 0 ? ui("Gone once “%@” starts.", end.name) : deadline.timingLabel(before: end))
+            } else if isQuest, let note = deadline.sourceNote {
+                parts.insert(note, at: 1)
+            }
         }
         if let place = item.location ?? item.region { parts.append(ui("Place: %@", sentence(clip(place, 120)))) }
         if let text = item.goal ?? item.trigger ?? item.tip { parts.append(clip(text, 180)) }

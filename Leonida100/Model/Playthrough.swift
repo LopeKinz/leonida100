@@ -262,13 +262,17 @@ struct Playthrough {
             }
         }
 
-        func timingLabel(before mission: Mission) -> String {
-            let before = ui("Before “%@”", mission.name)
+        var sourceNote: String? {
             switch status {
-            case "unverified": return before + " · " + ui("Not confirmed yet.")
-            case "disputed": return before + " · " + ui("Guides disagree about this one.")
-            default: return ui("You could miss this when you start “%@”.", mission.name)
+            case "unverified": return ui("Not confirmed yet.")
+            case "disputed": return ui("Guides disagree about this one.")
+            default: return nil
             }
+        }
+
+        func timingLabel(before mission: Mission) -> String {
+            if let sourceNote { return ui("Before “%@”", mission.name) + " · " + sourceNote }
+            return ui("You could miss this when you start “%@”.", mission.name)
         }
 
         var isDuringMission: Bool {
@@ -320,8 +324,9 @@ struct Playthrough {
         let items = data.itemsEnding(with: mission)
         // Some quests carry their deadline only in the missable that describes them.
         let others = missables.filter(isSideQuest).flatMap { $0.quests ?? [] }.compactMap(data.item).filter { quest in !items.contains { $0.id == quest.id } }
-        return missables.filter { !isSideQuest($0) }.map(Deadline.missable)
+        let all = missables.filter { !isSideQuest($0) }.map(Deadline.missable)
             + (items.filter { data.missable(quest: $0.id).map(isSideQuest) != false } + others).map(Deadline.quest)
+        return all.sorted { $0.priority < $1.priority }
     }
 
     /// What was not done in these chapters before the story took it away.
@@ -335,7 +340,7 @@ struct Playthrough {
 
     /// What will be lost if the player goes through this mission without collecting it.
     func lost(byStarting mission: Mission) -> [Deadline] {
-        endings(with: mission).filter { outcome($0) == .open }.sorted { $0.priority < $1.priority }
+        endings(with: mission).filter { outcome($0) == .open }
     }
 
     /// Two alternative start points can close the same task. Count it once when catching up.
