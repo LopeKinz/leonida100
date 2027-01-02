@@ -140,6 +140,14 @@ import Foundation
     for text in ["Welcher Code in meiner aktuellen Mission?", "Code für Laborgebühren", "Lab Fees safe code", "Mission 5 Code", "0420"] {
         check(ask(text).first?.detail.contains("0420") == true, "local question includes exact door code for \(text)")
     }
+    check(ask("Welchen Code brauche ich jetzt?").first?.detail.contains("0420") == true, "current code beats an unrelated next-step recommendation")
+    check(ask("Fleeca safe in Ocean Beach", data: data).first?.markerID?.hasPrefix("map-native_keypad_safes-") == true,
+          "a specific branch outranks bank-wide examples in English")
+    check(ask("Fleeca Safe in Ocean Beach").first?.markerID?.hasPrefix("map-native_keypad_safes-") == true,
+          "a place name is not automatically a story title")
+    check(ask("Mission Ocean Beach").first?.id == m(60).id, "an explicit mission title still finds the story")
+    check(ask("Mission 999 Code").isEmpty, "no unrelated code for an invalid mission number")
+    check(ask("Meine Safe-Codes").isEmpty, "an empty personal list never falls back to generic combinations")
     check(ask("What is the code for the Kingpin Bowling safe?", data: data).first?.detail.contains("0300") == true, "named safe outranks active mission")
     check(ask("Wie funktioniert ein Quantencomputer?").isEmpty, "no invented answer to unsupported questions")
     check(ask("Passwort Laptop").first?.detail.contains("Königin") == true && ask("Laptop password", data: data).first?.detail.contains("Queen") == true, "language-specific laptop choices without a mission name")
@@ -165,6 +173,8 @@ import Foundation
     let personal = data.points[MapLayerInfo.safes]!.first { $0.codeStatus == "dynamic" }!.id!
     let code = "000039"
     player.safeCodes[personal] = code
+    check(ask("Meine Safe-Codes").map(\.markerID) == [personal] && ask("My safe codes", data: data).map(\.markerID) == [personal],
+          "direct questions about saved combinations respect the profile")
     check(book(.own).map(\.id) == [personal] && book(.all, code).first?.id == personal, "own combinations are only resolved for the current player")
     check(index.search(code, personal: player.safeCodes).first?.hits.first?.markerID == personal, "code search is profile specific")
     check(index.search(code).flatMap(\.hits).allSatisfy { $0.markerID != personal }, "the index stores no private combinations")
@@ -172,8 +182,41 @@ import Foundation
     check(privateAnswer.first?.markerID == personal && privateAnswer.first?.privateCode == true, "personal code locates only its own marker")
     check(!AskFacts.prompt(state: "", facts: privateAnswer, question: "safe").contains(code), "private combinations never enter model facts")
     check(ask("Was verpasse ich vor Mission 20?").contains { $0.id == "miss-balcony-meditation" }, "ask selects a named deadline")
+    check(ask("Was verpasse ich in dieser Mission?").map(\.id) == ask("Was verpasse ich vor Mission 5?").map(\.id),
+          "the active deadline question uses the same mission as the guide")
+    check(data.missions.allSatisfy { mission in
+        ask("Mission #\(mission.number)").first?.route == .mission(mission.id)
+    }, "every numbered story mission has a direct local answer")
 
     print("personal routes")
+    let alley = [CGPoint(x: 1, y: 0), CGPoint(x: -2, y: 0), CGPoint(x: 3, y: 0), CGPoint(x: 4, y: 0)]
+    check(ChapterPlan.visitOrder(from: .zero, points: alley, deadlines: [9, 9, 9, 9]) == [1, 0, 2, 3],
+          "the shorter complete route can start further away than the nearest stop")
+    check(ChapterPlan.visitOrder(from: .zero, points: alley, deadlines: [9, 9, 1, 1]) == [2, 3, 0, 1],
+          "earlier deadlines take priority over a shorter trip")
+    // Independent exhaustive check for an open tour with ties, urgent stops and a distant start.
+    func brute(_ points: [CGPoint], _ deadlines: [Int], from here: CGPoint, left: Set<Int>) -> Double {
+        guard let due = left.map({ deadlines[$0] }).min() else { return 0 }
+        return left.filter { deadlines[$0] == due }.map { i in
+            StoryRoute.distance(here, points[i]) + brute(points, deadlines, from: points[i], left: left.subtracting([i]))
+        }.min()!
+    }
+    let testStops = [CGPoint(x: 4, y: 8), CGPoint(x: -2, y: -7), CGPoint(x: 3, y: 4),
+                     CGPoint(x: 0, y: -4), CGPoint(x: -7.5, y: 3), CGPoint(x: 9, y: -1)]
+    let origin = CGPoint(x: 20, y: 4)
+    for due in [[3, 3, 3, 3, 3, 3], [4, 4, 5, 3, 5, 3], [6, 5, 4, 3, 2, 1]] {
+        let path = ChapterPlan.visitOrder(from: origin, points: testStops, deadlines: due)
+        let locations = [origin] + path.map { testStops[$0] }
+        let length = zip(locations, locations.dropFirst()).reduce(0.0) { $0 + StoryRoute.distance($1.0, $1.1) }
+        let best = brute(testStops, due, from: origin, left: Set(testStops.indices))
+        check(Set(path).count == 6 && path.map { due[$0] } == due.sorted() && abs(best - length) < 0.00001,
+              "planner matches exhaustive route comparison for \(due)")
+    }
+    let repeated = Array(repeating: CGPoint.zero, count: 12)
+    check(ChapterPlan.visitOrder(from: .zero, points: repeated, deadlines: Array(repeating: 3, count: 12)) == Array(0..<12),
+          "twelve overlapping pins are each visited once in stable order")
+    check(ChapterPlan.visitOrder(from: .zero, points: [], deadlines: []).isEmpty,
+          "an empty selection has no legs")
     go(26)
     let secret = ChapterPlan(play: play, focus: .secrets, radius: 3000, limit: 3)
     check(secret.stops.count == 3 && secret.stops.allSatisfy { $0.marker.layer.group == "easter_eggs" }, "short Easter egg trip")

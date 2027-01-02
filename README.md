@@ -31,14 +31,14 @@ Not in the App Store: [how to install it](#install).<br>iOS 17+, English and Ger
 
 <p align="center"><sub>Tap a picture to enlarge it.<br>Map imagery: Rockstar Games, via <a href="https://jeanropke.github.io/GTAVIMap/">GTAVIMap</a> by Jean Ropke.</sub></p>
 
-## Deutsch und English
+## Deutsch und Englisch
 
 Version 2.2 enthält alle 91 Storymissionen, 93 Nebenaufträge und 55 Trophäen auf Deutsch und Englisch. Die deutschen Namen stammen aus deutschsprachigen Spielführern und Trophäenlisten. Einige sind redaktionell übersetzt. Eigennamen von Personen und Orten bleiben erhalten. Die [Namensliste](https://github.com/LopeKinz/leonida100-data/blob/main/research/DE-EN.md) zeigt beide Sprachen nebeneinander.
 
 1. Unter **Jetzt** oben links den Spielstand öffnen. Unter **Einstellungen → Sprache** Deutsch oder Englisch wählen. Beim Wechsel bleiben Spielstand und Tour erhalten.
 2. Unter **Story-Stand festlegen** die letzte abgeschlossene oder die laufende Mission angeben. Die Vorschau zeigt, was sich ändert. Parallel verfügbare Missionen musst du nur abhaken, wenn du sie gespielt hast.
 3. **Missionsguide starten** hält die Mission unter **Jetzt** bereit. Frag zum Beispiel „Was verpasse ich vor Mission 20?“ oder „Welcher Code in meiner aktuellen Mission?“. Auch die englischen Originalnamen funktionieren in der deutschen Suche.
-4. Unter **Jetzt → Kapitelplan** Startpunkt, Umkreis und Schwerpunkt wählen. Die Tour behält ihre Reihenfolge. Überspringen setzt kein Häkchen.
+4. Unter **Jetzt → Kapitelplan** Startpunkt, Umkreis und Schwerpunkt wählen. Die App plant dringende Ziele zuerst und sucht für die gewählten Stopps die kürzeste Reihenfolge nach Luftlinie. Die gestartete Tour behält ihre Reihenfolge. Überspringen setzt kein Häkchen.
 5. Unter **Suche → Safe-Codes** stehen Kombinationen mit ihrem jeweiligen Status. Eine eigene Kombination kannst du direkt beim Tresor speichern. Bei sprachabhängigen Passwörtern muss die App-Sprache zur Spielsprache passen.
 6. Unter **Automatische Backups** siehst du, in welcher Sicherung eine inzwischen verpasste Aktivität zuletzt offen war. **Als Kopie öffnen** erhält deinen jetzigen Stand. Zum Nachspielen brauchst du den passenden Spielstand in GTA VI.
 
@@ -50,7 +50,7 @@ Leonida 100% covers all 35 categories of the game's 100% checklist, the 91 story
 
 - **Your next step.** Pick the last completed mission or the one you are playing by name or number. Review prerequisite missions and deadlines before changing your progress. A parallel branch can remain open.
 - **In a mission.** Tap **Start mission guide** on Now, a ready mission or an open side quest. It stays pinned to your playthrough until you finish it or tap **Stop guide**. Mission codes, finds and tips are separate from optional places within 300 m of the starting pin.
-- **Chapter plan.** In free roam, select 3, 6 or 12 stops around a mission or map pin. Focus on 100%, codes, Easter eggs or your saved places. A started trip keeps its order between launches. Mark finds, skip a stop or undo the change. The distance is a straight-line estimate.
+- **Chapter plan.** In free roam, select 3, 6 or 12 stops around a mission or map pin. Focus on 100%, codes, Easter eggs or your saved places. The planner minimizes total straight-line distance for the selected stops, subject to earlier deadlines coming first. A started trip keeps its order between launches. Mark finds, skip a stop or undo the change. The distance is a straight-line estimate.
 - **Safe codes.** Search by name, area or combination, including leading zeros. Each safe explains whether a code is fixed, variable, reported, determined in game, unnecessary or unknown. Your own 4–6 digit combinations belong to the current playthrough and are included in backups.
 - **Review a backup.** Compare chapter, ticks, counters, trophies, codes, remaining stops and lost opportunities before restoring. The newest eight copies are available under Automatic backups. Open one playthrough as a copy to keep your current saves.
 - **A warning in time.** Every point of no return lists what you lose and what you keep, and tells you when a separate save is worth it. Missed something anyway? Mark it: it leaves your plan but stays on record.

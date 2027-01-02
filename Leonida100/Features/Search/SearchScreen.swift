@@ -52,7 +52,7 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color.page, for: .navigationBar)
-        .searchable(text: $query, placement: placement, prompt: "Missions, items, places, safe codes")
+        .searchable(text: $query, placement: placement, prompt: "Missions, places, codes")
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember() }
         .onChange(of: progress.activeID) {

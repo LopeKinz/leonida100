@@ -196,7 +196,7 @@ struct AskFacts: Sendable {
     }
 
     private func codeFacts(_ identifiers: [String]?, _ combinations: [String]?, title: String, route: Route) -> [AskFact] {
-        let links = (identifiers ?? []).compactMap(data.marker).filter { $0.point.code != nil || $0.layer.key == MapLayerInfo.safes }
+        let links = (identifiers ?? []).compactMap(data.marker).filter { $0.point.code != nil || $0.point.hintCodes != nil || $0.layer.key == MapLayerInfo.safes }
         let here = links.compactMap(pinFact)
         let texts = combinations ?? []
         guard !texts.isEmpty else { return here }
@@ -246,8 +246,8 @@ struct AskFacts: Sendable {
     }
 
     private func atPins(asked: Set<String>, eggs: Bool) -> [AskFact] {
-        let terms = asked.subtracting(["show", "codes", "code", "safe", "tresor", "tresorcode", "safecode", "kombination",
-                                       "türcode", "door", "zeige", "zeig", "mir", "gibt", "einen", "ein", "eine", "einem", "hier",
+        let terms = asked.subtracting(["show", "codes", "code", "safe", "tresor", "tresore", "tresorcode", "safecode", "kombination",
+                                       "türcode", "tuercode", "door", "zeige", "zeig", "mir", "gibt", "einen", "ein", "eine", "einem", "hier",
                                        "easter", "egg", "easteregg", "password", "passwort", "meine", "mein", "my", "öffnen", "open"])
         let numbers = terms.filter { Profile.validCode($0) }
         var result: [(Int, GameData.PlacedMarker)] = []
@@ -282,7 +282,7 @@ struct AskFacts: Sendable {
     private func answers(to question: String) -> [AskFact] {
         let asked = Self.words(question)
         let numbers = asked.filter(Profile.validCode)
-        let codes = !numbers.isEmpty || !asked.isDisjoint(with: ["code", "safe", "tresor", "tresorcode", "safecode", "passwort", "password", "türcode", "kombination", "laptop", "computer", "garagencode", "pin"])
+        let codes = !numbers.isEmpty || !asked.isDisjoint(with: ["code", "safe", "tresor", "tresore", "tresorcode", "safecode", "passwort", "password", "türcode", "tuercode", "kombination", "laptop", "computer", "garagencode", "pin"])
         let eggs = !asked.isDisjoint(with: ["easter", "easteregg", "egg", "geheimnis", "eastereggs"])
         let details = eggs || !asked.isDisjoint(with: ["beute", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp", "hinweise", "find", "trivia", "versteckt", "hidden"])
         let urgent = !asked.isDisjoint(with: ["deadline", "miss", "missable", "lose", "verpasse", "verpassen", "verpassbar", "verpassbare", "frist", "verliere", "vorher", "zuerst", "ablauf"])
@@ -299,8 +299,15 @@ struct AskFacts: Sendable {
                 return !tokens.isEmpty && tokens.isSubset(of: asked) && (tokens.count > 1 || question.localizedStandardContains(title))
             }
         }
+        if let number, !data.missions.contains(where: { $0.number == number }) { return [] }
+        // Some titles are also districts. A local safe search for Ocean Beach should
+        // not be answered with a plot summary for the mission named Ocean Beach.
+        let wantsPlace = (codes || eggs) && !explicit.contains("mission") && !explicit.contains("story")
         let mission = data.missions.first { $0.number == number } ?? data.missions
-            .filter { identifies($0.name) }.max { $0.name.count < $1.name.count }
+            .filter { m in
+                guard identifies(m.name) else { return false }
+                return !wantsPlace || !data.mapPlaces.contains { $0.name == m.name }
+            }.max { $0.name.count < $1.name.count }
         if let m = mission {
             if urgent { return leaving(m) }
             let links = codes ? codeFacts(m.guidePoints, m.guideCodes, title: m.name, route: .mission(m.id)) : []
@@ -315,16 +322,27 @@ struct AskFacts: Sendable {
             return links + more + [fact(job)]
         }
 
+        let wantsOwn = explicit.contains { ["my", "meine", "meinen", "eigene", "eigenen", "gespeicherte", "saved"].contains($0) }
+        if codes, wantsOwn, numbers.isEmpty, !explicit.contains("mission"),
+           !asked.isDisjoint(with: ["safe", "tresor", "tresore", "safecode", "tresorcode", "code"]) {
+            return play.personalPlaces.filter { pin in
+                pin.point.id.flatMap { play.profile.safeCodes[$0] } != nil
+            }.compactMap(pinFact)
+        }
         if !asked.isDisjoint(with: ["route", "trip", "plan", "nearby", "nähe", "umgebung", "tour", "kapitelplan"]) {
+            if eggs { return ChapterPlan(play: play, focus: .secrets).stops.prefix(6).compactMap { pinFact($0.marker) } }
             if codes { return ChapterPlan(play: play, focus: .codes).stops.prefix(6).compactMap { pinFact($0.marker) } }
             return self.urgent() + tripFacts() + deadlines(2)
         }
-        if urgent { return self.urgent() + deadlines(8) }
-        if !asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"]) || explicit.contains("next") {
+        let current = !asked.isDisjoint(with: ["current", "active", "aktuell", "aktiven", "aktuelle", "aktuellen", "aktueller", "aktiver", "gerade", "dieser", "laufenden", "momentan", "jetzt"])
+        if urgent {
+            if current, let mission = play.activeMission { return leaving(mission) }
+            return self.urgent() + deadlines(8)
+        }
+        if !codes && !details && (!asked.isDisjoint(with: ["nächste", "nächstes", "nächsten", "weiter", "jetzt", "zunächst"]) || explicit.contains("next")) {
             return guideFacts() + self.urgent() + next(3) + deadlines(2)
         }
-        let current = !asked.isDisjoint(with: ["current", "active", "aktuell", "aktiven", "aktuelle", "aktuellen", "aktueller", "aktiver", "gerade", "dieser", "laufenden", "momentan"])
-        if let guide = MissionGuide(play), !asked.isEmpty && numbers.isEmpty && (current || asked.isSubset(of: ["code", "safe", "tresor", "tresorcode", "safecode", "türcode", "beute", "easteregg", "egg", "easter", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp"])) {
+        if let guide = MissionGuide(play), !asked.isEmpty && numbers.isEmpty && (current || asked.isSubset(of: ["code", "safe", "tresor", "tresore", "tresorcode", "safecode", "türcode", "tuercode", "beute", "easteregg", "egg", "easter", "fundsachen", "fakten", "loot", "fact", "funfact", "fun", "tip", "tipp"])) {
             if codes {
                 let links = codeFacts(guide.linked.compactMap(\.point.id), guide.codes, title: guide.name, route: .missionGuide)
                 return links.isEmpty ? [noCode(guide.name, route: .missionGuide)] : links
@@ -339,7 +357,13 @@ struct AskFacts: Sendable {
         if codes || eggs {
             let pins = atPins(asked: asked, eggs: eggs)
             let clues = codes ? devices(asked) : []
-            return pins.first?.privateCode == true ? pins + clues : clues + pins
+            // The same bank can occur at several locations and in a mission. A specific
+            // named branch is more useful than examples in a general bank briefing.
+            let namedPin = pins.first.map { pin in
+                let specific = asked.subtracting(["tresor", "tresore", "code", "safe", "türcode", "safecode"])
+                return Self.words(pin.title).intersection(specific).count >= 2
+            } ?? false
+            return namedPin || pins.first?.privateCode == true ? pins + clues : clues + pins
         }
         if !asked.isDisjoint(with: ["fortschritt", "progress", "prozent", "fehlt", "percent"]) {
             let overall = AskFact(id: "overall", kind: ui("Progress"), title: ui("%lld%% complete", play.percentDone), detail: state, route: .chapterPlan)

@@ -179,7 +179,50 @@ struct ChapterPlan {
             trip.append(next)
             here = next.marker.position
         }
-        stops = trip
+        let order = Self.visitOrder(from: origin.point, points: trip.map { $0.marker.position },
+                                    deadlines: trip.map { $0.deadline?.number ?? .max })
+        stops = order.map { trip[$0] }
+    }
+
+    /// Select stops by relevance first. Among those stops, minimize the entire open path,
+    /// not just the next leg. A later deadline must never jump ahead of an earlier one.
+    static func visitOrder(from start: CGPoint, points: [CGPoint], deadlines: [Int]) -> [Int] {
+        let n = points.count
+        guard (2...12).contains(n), n == deadlines.count else { return Array(points.indices) }
+        let all = (1 << n) - 1
+        let origins = points + [start]
+        let distance = origins.map { source in points.map { StoryRoute.distance(source, $0) } }
+        let before = deadlines.map { deadline in
+            points.indices.reduce(0) { mask, i in deadlines[i] < deadline ? mask | (1 << i) : mask }
+        }
+        // State is the current pin and the set of unvisited pins. No return leg.
+        var costs = [Double](repeating: .infinity, count: (n + 1) * (all + 1))
+        var next = [Int](repeating: -1, count: costs.count)
+        func cost(_ here: Int, _ left: Int) -> Double {
+            guard left != 0 else { return 0 }
+            let key = (here << n) | left
+            if next[key] >= 0 { return costs[key] }
+            var candidates = left
+            while candidates != 0 {
+                let i = candidates.trailingZeroBitCount
+                candidates &= candidates - 1
+                guard before[i] & left == 0 else { continue }
+                let length = distance[here][i] + cost(i, left ^ (1 << i))
+                if length < costs[key] {
+                    costs[key] = length
+                    next[key] = i
+                }
+            }
+            return costs[key]
+        }
+        var here = n, left = all, order: [Int] = []
+        guard cost(here, left).isFinite else { return Array(points.indices) }
+        while left != 0 {
+            here = next[(here << n) | left]
+            order.append(here)
+            left ^= 1 << here
+        }
+        return order
     }
 
     private static func isHome(_ id: String, chapter: Int) -> Bool {

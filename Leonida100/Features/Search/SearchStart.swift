@@ -9,6 +9,7 @@ struct SearchStart: View {
     @Environment(ProgressStore.self) private var progress
     @Environment(Router.self) private var router
     @State private var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let pins = progress.play(data).personalPlaces
@@ -52,7 +53,8 @@ struct SearchStart: View {
             }
         }
         if data.points[MapLayerInfo.safes]?.contains(where: { $0.code != nil }) == true {
-            HStack(spacing: 10) {
+            let layout = typeSize >= .xLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 Button { router.open(.codeBook("")) } label: { Label("Safe codes", systemImage: "lock.fill") }
                 Button { search(ui("Easter eggs")) } label: { Label("Easter eggs", systemImage: "sparkles") }
             }
