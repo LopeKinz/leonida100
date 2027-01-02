@@ -423,6 +423,7 @@
 "Lives around here" = "Lives around here";
 "Loading" = "Loading";
 "Loading animals" = "Loading animals";
+"Loading streets…" = "Loading streets…";
 "Location" = "Location";
 "Looking at your progress" = "Looking at your progress";
 "Looks only" = "Looks only";
@@ -569,6 +570,7 @@
 "Now" = "Now";
 "OK" = "OK";
 "Off" = "Off";
+"Offline. Markers are available. Streets appear in saved areas." = "Offline. Markers are available. Streets appear in saved areas.";
 "Offline. Parts of the map you have not seen before stay empty." = "Offline. Parts of the map you have not seen before stay empty.";
 "Old progress file could not be read" = "Old progress file could not be read";
 "On" = "On";

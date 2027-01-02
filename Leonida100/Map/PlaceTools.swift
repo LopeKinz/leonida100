@@ -89,7 +89,7 @@ private struct SafeCodeEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(title).headingFont(26).foregroundStyle(.ink)
-                    TextField("4 to 6 digits", text: $value)
+                    TextField("4 to 6 digits", text: $value, prompt: Text("4 to 6 digits").foregroundColor(.inkSecondary))
                         .accessibilityIdentifier("place.codeInput")
                         .keyboardType(.numberPad)
                         .focused($focused)

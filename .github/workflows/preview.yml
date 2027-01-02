@@ -61,9 +61,11 @@ jobs:
           set -o pipefail
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100
+          # Initialize the simulator's display before XCTest takes its first screenshot.
+          xcrun simctl io "$UDID" screenshot /tmp/preview-ready.png || echo "Simulator display is still starting"
           TESTS=()
           if [ "$SMOKE" = true ]; then
-            for name in testHomeFlow testFirstMission testNavigation testLanguageSwitch testActiveGuide testTrip testGermanGuide testBackupReview; do
+            for name in testHomeFlow testFirstMission testNavigation testLanguageSwitch testActiveGuide testTrip testGermanGuide testOwnSafe testBackupReview; do
               TESTS+=("-only-testing:PreviewTests/PreviewTests/$name")
             done
           fi

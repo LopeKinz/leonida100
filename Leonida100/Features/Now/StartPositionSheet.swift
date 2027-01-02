@@ -27,8 +27,10 @@ struct StartPositionSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .pageBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                ActionBar {
-                    if leftBehind.isEmpty { confirm(play) } else { Button("Continue") { finish() }.buttonStyle(.primary) }
+                if !isSearching {
+                    ActionBar {
+                        if leftBehind.isEmpty { confirm(play) } else { Button("Continue") { finish() }.buttonStyle(.primary) }
+                    }
                 }
             }
             .toolbar {
@@ -47,15 +49,24 @@ struct StartPositionSheet: View {
     }
 
     @ViewBuilder private func picker(_ play: Playthrough) -> some View {
-        intro
+        // On compact phones, leave space for the matching rows above the keyboard.
+        if !isSearching { intro }
         SegmentedSwitch(title: ui("Story position"), options: [(true, ui("Playing now")), (false, ui("Last finished"))], selection: $starting)
         .padding(.horizontal, Space.margin)
         .padding(.top, 14)
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(.inkSecondary)
-            TextField("Mission name or number", text: $query).foregroundStyle(.ink).autocorrectionDisabled()
+            TextField("Mission name or number", text: $query, prompt: Text("Mission name or number").foregroundColor(.inkSecondary))
+                .foregroundStyle(.ink).autocorrectionDisabled()
                 .focused($isSearching)
                 .submitLabel(.done)
+                .onSubmit {
+                    if !query.isEmpty {
+                        let matches = matchingMissions
+                        if matches.count == 1 { last = matches.first }
+                    }
+                    isSearching = false
+                }
                 .accessibilityIdentifier("position.search")
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
@@ -76,16 +87,22 @@ struct StartPositionSheet: View {
                 .padding(.top, 16)
                 .accessibilityAddTraits(.isHeader)
         }
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
-        let rows = query.isEmpty ? data.missions(in: chapter) : data.missions.filter { mission in
-            Int(term) == mission.number || mission.name.localizedStandardContains(term) || data.text.alias(mission.name)?.localizedStandardContains(term) == true
-        }
+        let rows = matchingMissions
         if rows.isEmpty { Text("No matching missions").padding(Space.margin).foregroundStyle(.inkSecondary) }
         ForEach(rows) { mission in
             PositionRow(mission: mission, isSelected: mission.id == last?.id, isDone: play.isDone(mission.id)) {
                 last = mission
                 isSearching = false
             }
+        }
+    }
+
+    private var matchingMissions: [Mission] {
+        let term = query.replacingOccurrences(of: "#", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty { return data.missions(in: chapter) }
+        if let number = Int(term) { return data.missions.filter { $0.number == number } }
+        return data.missions.filter { mission in
+            mission.name.localizedStandardContains(term) || data.text.alias(mission.name)?.localizedStandardContains(term) == true
         }
     }
 

@@ -8,8 +8,12 @@ enum MapArt {
     // MARK: - Tiles
 
     /// Draws the tiles for a camera and asks for the missing ones. Coarser tiles fill the gaps meanwhile.
-    static func tiles(_ context: GraphicsContext, size: CGSize, camera: MapCamera, store: TileStore) {
+    static func tiles(_ context: GraphicsContext, size: CGSize, camera: MapCamera, store: TileStore, data: GameData, isDay: Bool) {
         let sharp = TileGrid.sharpLevel(for: camera.zoom)
+        let base = TileGrid.levels.lowerBound
+        // Request the whole state first. It covers the next pan and all intermediate zooms.
+        let root = TileStore.Tile(z: base, x: TileGrid.base, y: TileGrid.base)
+        if store.image(root) == nil { store.request(root) }
         var missing = false
         let fine = tiles(at: sharp, size: size, camera: camera).map { tile, rect -> (UIImage?, CGRect) in
             let image = store.image(tile)
@@ -17,13 +21,41 @@ enum MapArt {
             return (image, rect)
         }
         if missing {
-            for level in [sharp - 4, sharp - 2] where level >= TileGrid.levels.lowerBound {
+            overview(context, size: size, camera: camera, store: store, data: data, isDay: isDay)
+            // Reuse every available parent, including an adjacent zoom saved on an earlier visit.
+            for level in max(base, sharp - 5)..<sharp {
+                var coarse = context
+                if level < sharp - 3 { coarse.opacity = 0.48 }
                 for (tile, rect) in tiles(at: level, size: size, camera: camera) {
-                    if let image = store.image(tile) { context.draw(Image(uiImage: image), in: rect) } else { store.request(tile) }
+                    if let image = store.image(tile) { coarse.draw(Image(uiImage: image), in: rect) }
+                    else if level == sharp - 2 || level == sharp - 4 { store.request(tile) }
                 }
             }
         }
         for (image, rect) in fine { if let image { context.draw(Image(uiImage: image), in: rect) } }
+    }
+
+    private static func overview(_ context: GraphicsContext, size: CGSize, camera: MapCamera, store: TileStore, data: GameData, isDay: Bool) {
+        if let backdrop = store.overview(data) {
+            var glow = context.resolve(Image(uiImage: backdrop).renderingMode(.template))
+            glow.shading = .color(isDay ? .well : .go)
+            let origin = camera.screen(0, 0, in: size)
+            var layer = context
+            layer.opacity = 0.62
+            layer.draw(glow, in: CGRect(origin: origin, size: CGSize(width: camera.scale, height: camera.scale)))
+        }
+        let spacing = MapOverview.gridStep(for: camera) * camera.scale
+        let origin = camera.screen(0, 0, in: size)
+        var grid = Path()
+        for x in stride(from: origin.x.truncatingRemainder(dividingBy: spacing), to: size.width, by: spacing) {
+            grid.move(to: CGPoint(x: x, y: 0))
+            grid.addLine(to: CGPoint(x: x, y: size.height))
+        }
+        for y in stride(from: origin.y.truncatingRemainder(dividingBy: spacing), to: size.height, by: spacing) {
+            grid.move(to: CGPoint(x: 0, y: y))
+            grid.addLine(to: CGPoint(x: size.width, y: y))
+        }
+        context.stroke(grid, with: .color(Color.ink.opacity(0.13)), lineWidth: 0.7)
     }
 
     private static func tiles(at level: Int, size: CGSize, camera: MapCamera) -> [(TileStore.Tile, CGRect)] {
@@ -303,7 +335,7 @@ struct TileLayer: View {
             Canvas { context, size in
                 _ = revision
                 context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(isDay ? Color(hex: 0x549CB4) : .page))
-                MapArt.tiles(context, size: size, camera: camera, store: store)
+                MapArt.tiles(context, size: size, camera: camera, store: store, data: data, isDay: isDay)
             }
         } else {
             Color.page

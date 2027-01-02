@@ -423,6 +423,7 @@
 "Lives around here" = "Lebt in dieser Gegend";
 "Loading" = "Wird geladen";
 "Loading animals" = "Tiere werden geladen";
+"Loading streets…" = "Straßen werden geladen …";
 "Location" = "Ort";
 "Looking at your progress" = "Dein Fortschritt wird geprüft";
 "Looks only" = "Nur optisch";
@@ -569,6 +570,7 @@
 "Now" = "Jetzt";
 "OK" = "OK";
 "Off" = "Aus";
+"Offline. Markers are available. Streets appear in saved areas." = "Offline. Die Punkte bleiben sichtbar. Straßen siehst du in gespeicherten Gebieten.";
 "Offline. Parts of the map you have not seen before stay empty." = "Offline. Bisher nicht besuchte Kartenausschnitte bleiben leer.";
 "Old progress file could not be read" = "Alte Fortschrittsdatei konnte nicht gelesen werden";
 "On" = "Ein";

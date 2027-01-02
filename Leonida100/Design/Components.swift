@@ -184,7 +184,7 @@ struct CountBar: View {
                         .overlay(Capsule().strokeBorder(.track, lineWidth: 1))
                         .offset(x: need + 3)
                 }
-                Capsule().fill(Color.track.opacity(0.8)).frame(width: need)
+                Capsule().fill(.track).frame(width: need)
                 Capsule().fill(.go).frame(width: filled)
             }
         }

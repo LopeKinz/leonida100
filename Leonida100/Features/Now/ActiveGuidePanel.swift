@@ -9,7 +9,8 @@ struct ActiveGuidePanel: View {
     var body: some View {
         let linked = guide.linked.filter { !play.isFound($0.point) }
         let useful = linked.first { $0.point.code != nil || $0.layer.key == MapLayerInfo.safes }
-        let warning = play.activeMission.flatMap { play.lost(byStarting: $0).first }
+        let warnings = play.activeMission.map { play.lost(byStarting: $0) } ?? []
+        let warning = warnings.first(where: \.isDuringMission) ?? warnings.first
         VStack(alignment: .leading, spacing: 12) {
             Label("Guide active", systemImage: "play.fill")
                 .font(.subheadline.weight(.bold)).foregroundStyle(.go)

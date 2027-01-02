@@ -12,6 +12,27 @@ import Foundation
     func go(_ number: Int) { store.reset(); store.catchUp(play.path(to: m(number)), data: data) }
     func tick(_ number: Int) { store.toggle(m(number), data: data) }
     func trophy(_ suffix: String) -> Trophy { data.trophies.trophies.first { $0.id == "t-" + suffix }! }
+    let confirmed = Playthrough.Deadline.quest(q("get-shirley-s-rum"))
+    let disputed = Playthrough.Deadline.quest(q("ring-the-bell"))
+    let suggestion = Playthrough.Deadline.quest(q("buy-flowers"))
+    check(confirmed.priority < disputed.priority && disputed.priority < suggestion.priority &&
+          suggestion.priorityLabel == ui("Optional tip"), "a side job retains the confidence of its sources")
+    go(19)
+    let atTouristTrap = play.deadlines.filter { play.lastChance($0)?.number == 20 }
+    check(atTouristTrap.contains { $0.priority == 0 } && atTouristTrap.last?.priority == 2 &&
+          atTouristTrap.map(\.priority) == atTouristTrap.map(\.priority).sorted(), "confirmed tasks come before optional tips at the same deadline")
+    store.reset()
+    let backdrop = data.mapOverview.pixels
+    check(backdrop.count == 4 * MapOverview.side * MapOverview.side && backdrop == de.mapOverview.pixels,
+          "the offline overview covers the same map square in both languages")
+    check(data.points.values.joined().allSatisfy { p in
+        let n = MapOverview.side, x = min(n - 1, Int(p.x * Double(n))), y = min(n - 1, Int(p.y * Double(n)))
+        return x >= 0 && y >= 0 && backdrop[4 * (y * n + x) + 3] >= 45
+    }, "every loaded map point contributes to the fallback when streets are unavailable")
+    check(MapZoom.steps.allSatisfy { zoom in
+        let camera = MapCamera(x: 0.5, y: 0.5, zoom: zoom)
+        return (64...128).contains(MapOverview.gridStep(for: camera) * camera.scale)
+    }, "the overview grid stays legible at all zoom levels")
     let manifest = data.manifest
     check(manifest.hasConsistentFiles && !manifest.shouldDownload(over: manifest), "the file list is consistent and unchanged updates are skipped")
     let legacyIndex = Manifest(schemaVersion: 1, updated: "2020-01-01T00:00:00Z", files: ["missions.json"], sha256: nil)

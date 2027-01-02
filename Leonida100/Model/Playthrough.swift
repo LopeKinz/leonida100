@@ -239,8 +239,19 @@ struct Playthrough {
     /// Something that will be lost: a missable or a side quest with an end.
     enum Deadline: Identifiable, Sendable {
         private var status: String? {
-            if case .missable(let warning) = self { return warning.status }
-            return nil
+            switch self {
+            case .missable(let warning): return warning.status
+            case .quest(let quest): return quest.status
+            }
+        }
+
+        /// When two tasks expire together, do not send the player on an unverified errand first.
+        var priority: Int {
+            switch status {
+            case "unverified": return 2
+            case "disputed": return 1
+            default: return 0
+            }
         }
 
         var priorityLabel: String {
@@ -297,7 +308,7 @@ struct Playthrough {
         let quests = data.items(in: "optional").filter { ($0.availableUntil != nil || data.missable(quest: $0.id) != nil) && isAvailable($0) }
         let all: [(Deadline, Int)] = missables.map { (.missable($0), lastChance($0)?.number ?? Int.max) }
             + quests.map { (.quest($0), lastChance($0)?.number ?? Int.max) }
-        return all.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
+        return all.sorted { ($0.1, $0.0.priority) < ($1.1, $1.0.priority) }.map(\.0)
     }
 
     /// Deadlines attached to the mission, including pickups inside it.
@@ -323,7 +334,9 @@ struct Playthrough {
     }
 
     /// What will be lost if the player goes through this mission without collecting it.
-    func lost(byStarting mission: Mission) -> [Deadline] { endings(with: mission).filter { outcome($0) == .open } }
+    func lost(byStarting mission: Mission) -> [Deadline] {
+        endings(with: mission).filter { outcome($0) == .open }.sorted { $0.priority < $1.priority }
+    }
 
     /// Two alternative start points can close the same task. Count it once when catching up.
     func lost(byCompleting missions: [Mission]) -> [Deadline] {

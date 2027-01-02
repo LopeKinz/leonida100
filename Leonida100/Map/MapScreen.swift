@@ -251,9 +251,9 @@ private struct MapNotes: View {
     let isEmpty: Bool
     let choose: () -> Void
 
-    private var isOffline: Bool {
-        guard let tiles = data.map?.tiles, let url = Net.loadable(model.isDay ? tiles.day : tiles.night) else { return false }
-        return TileStore.shared(url).isOffline
+    private var tileStore: TileStore? {
+        guard let tiles = data.map?.tiles, let url = Net.loadable(model.isDay ? tiles.day : tiles.night) else { return nil }
+        return TileStore.shared(url)
     }
 
     private var hasNoLayers: Bool { model.focus == nil && model.layers(data).isEmpty }
@@ -274,8 +274,10 @@ private struct MapNotes: View {
                     }
                 }
             }
-            if isOffline {
-                note(ui("Offline. Parts of the map you have not seen before stay empty."), symbol: "wifi.slash") { EmptyView() }
+            if let tiles = tileStore, tiles.isOffline {
+                note(ui("Offline. Markers are available. Streets appear in saved areas."), symbol: "wifi.slash") { EmptyView() }
+            } else if let tiles = tileStore, tiles.revision == 0, !isEmpty {
+                note(ui("Loading streets…"), symbol: "map") { ProgressView().tint(.go) }
             }
             if let map = data.map, let url = webURL(map.sourceUrl) {
                 Link(destination: url) {

@@ -21,6 +21,7 @@ final class GameData: Sendable {
     let choices: ChoicesFile
     let map: MapIndex?
     let mapPlaces: [MapPlace]
+    let mapOverview: MapOverview
     /// Points of all layers that are decoded at launch; the rest is in `lazyFiles`.
     let points: [String: [MapPoint]]
     /// Map files that are only decoded once one of their layers is shown (wildlife alone has
@@ -129,6 +130,7 @@ final class GameData: Sendable {
             }
         }
         self.points = points
+        mapOverview = MapOverview(points: points)
 
         // Lookups. Ids are unique (checked in the data repository); on a clash the first wins.
         missionsByChapter = Dictionary(grouping: missions, by: \.chapter)

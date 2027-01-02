@@ -11,9 +11,9 @@ extension Color {
     /// Wells, road casing, the band behind warnings.
     static let well = Color(hex: 0x081423)
     /// Unlit road, empty part of a bar.
-    static let track = Color(hex: 0x536E89, increased: 0x95ABC3)
+    static let track = Color(hex: 0x597690, increased: 0x95ABC3)
     /// Behind the cross of something missed. Like `track`, but it stays dark with Increase Contrast, for the light cross on it.
-    static let missed = Color(hex: 0x536E89)
+    static let missed = Color(hex: 0x597690)
     /// The road ahead, on the map and in plans.
     static let road = Color(hex: 0x95ABC3)
 
@@ -24,7 +24,7 @@ extension Color {
     static let inkOnColor = Color(hex: 0x081423)
     static let hairline = Color(hex: 0xC4D3E5).opacity(0.2)
 
-    static let go = Color(hex: 0x60E1C1)
+    static let go = Color(hex: 0x62E4C4)
     static let caution = Color(hex: 0xFFD07B)
     static let jason = Color(hex: 0x8CC8FF)
     static let lucia = Color(hex: 0xFF9E8A)

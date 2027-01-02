@@ -104,7 +104,7 @@ struct AskFacts: Sendable {
             let row: AskFact
             switch task {
             case .missable(let warning): row = fact(warning)
-            case .quest(let quest): row = fact(quest)
+            case .quest(let quest): row = fact(quest, includeDeadline: false)
             }
             return [AskFact(id: row.id, kind: task.priorityLabel, title: row.title,
                             detail: task.timingLabel(before: mission) + " " + row.detail, route: row.route)]
@@ -479,13 +479,18 @@ struct AskFacts: Sendable {
                        detail: "\(state) \(missable.deadline). \(clip(missable.trigger ?? "", 160)) \(clip(missable.consequence, 160))", route: .missable(missable.id))
     }
 
-    private func fact(_ item: Item) -> AskFact {
+    private func fact(_ item: Item) -> AskFact { fact(item, includeDeadline: true) }
+
+    private func fact(_ item: Item, includeDeadline: Bool) -> AskFact {
         let category = data.category(ofItem: item.id)
         let isQuest = category?.id == "optional"
         let isLocked = isQuest ? !play.isAvailable(item) : (item.chapter ?? category?.unlockChapter ?? 0) > play.chapter
         var parts = [play.isDone(item.id) ? ui("Done.") : play.isGone(item) ? ui("The chance is gone.") : isLocked ? ui("Not open yet.") : ui("Still open.")]
         if let timing = item.timing { parts.append(timing) }
-        if let end = data.mission(item.availableUntil) { parts.append(ui("Gone once “%@” starts.", end.name)) }
+        if includeDeadline, let end = data.mission(item.availableUntil) {
+            let deadline = Playthrough.Deadline.quest(item)
+            parts.append(deadline.priority == 0 ? ui("Gone once “%@” starts.", end.name) : deadline.timingLabel(before: end))
+        }
         if let place = item.location ?? item.region { parts.append(ui("Place: %@", sentence(clip(place, 120)))) }
         if let text = item.goal ?? item.trigger ?? item.tip { parts.append(clip(text, 180)) }
         if let tip = item.tip, tip != parts.last, item.goal != nil { parts.append(clip(tip, 160)) }

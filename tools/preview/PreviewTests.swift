@@ -178,8 +178,15 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 8))
         search.tap()
         search.typeText("5")
-        try reveal("position.mission.5").tap()
-        let choose = try reveal("position.confirm")
+        let result = app.buttons["position.mission.5"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 8))
+        try picture("position-search-de")
+        XCTAssertTrue(result.isHittable)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists { XCTAssertLessThanOrEqual(result.frame.maxY, keyboard.frame.minY) }
+        result.tap()
+        let choose = app.buttons["position.confirm"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 8))
         XCTAssertTrue(choose.isEnabled)
         try picture("position-picked-de")
         choose.tap()
@@ -292,6 +299,33 @@ final class PreviewTests: XCTestCase {
         XCTAssertTrue(selected.waitForExistence(timeout: 8))
         XCTAssertTrue(selected.label.contains("62"))
         try picture("safe-map-de")
+    }
+
+    func testOwnSafe() throws {
+        try open("chapter1", tab: "search", [["codeBook": ["_0": "8046"]]], language: "de")
+        try reveal("codes.map").tap()
+        let edit = app.buttons["place.editCode"].firstMatch
+        let combination = app.descendants(matching: .any)["8 0 4 6"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 12))
+        XCTAssertTrue(combination.waitForExistence(timeout: 8))
+        try picture("safe-details-de")
+        edit.tap()
+        let field = app.textFields["place.codeInput"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        field.tap()
+        field.typeText("0007")
+        let save = app.buttons["place.saveCode"].firstMatch
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        let mine = app.descendants(matching: .any)["Mein Code · 0 0 0 7"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 8))
+        XCTAssertTrue(combination.exists, "The player's entry must leave the fixed combination in place")
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        if undo.exists { undo.tap() }
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: mine)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(combination.exists)
     }
 
     func testChapterGuide() throws {
