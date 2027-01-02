@@ -304,6 +304,7 @@ let file = sandbox.appendingPathComponent("progress.json")
     print("language change during a mission")
     let de = try GameData(directory: dir, language: .de) { try Data(contentsOf: dir.appendingPathComponent($0)) }
     try testChapters(data, german: de, in: sandbox)
+    testGuidePaths(data, german: de)
     let german = Playthrough(data: de, profile: store.active)
     check(de.category("story")?.name == "Storyfortschritt", "German categories loaded")
     check(de.missions.map(\.id) == data.missions.map(\.id), "mission IDs stay the same")

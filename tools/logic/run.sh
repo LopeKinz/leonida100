@@ -8,4 +8,4 @@ OUT=$(mktemp -d)
 swiftc -swift-version 5 -O Leonida100/Model/{Language,Content,GameData,ChapterPlan,CodeBook,MissionGuide,Playthrough,ProgressStore,StoryRoute}.swift Leonida100/Features/Progress/CategoryLister.swift \
     Leonida100/App/Routes.swift Leonida100/Map/MarkerField.swift Leonida100/Features/{Ask/AskFacts,Search/SearchIndex,Trophies/TrophyState}.swift \
     tools/logic/*.swift -o "$OUT/logic.exe"
-"$OUT/logic.exe" "$1"
+"$OUT/logic.exe" "$@"
